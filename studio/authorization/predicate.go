@@ -161,6 +161,7 @@ type SessionRead struct{ InputBinding }
 type SessionRevoke struct{ InputBinding }
 
 func (p *ConnectorRead) Compute(ctx context.Context, _ any) (*xpredicate.Criteria, error) {
+	ctx = oauth.WithBearer(ctx, strings.TrimPrefix(p.ManagerAuthorization, "Bearer "))
 	return connectorCriteria(ctx, p.Input, "connectors.name", "connectors.owner_id", permissionView)
 }
 func (p *ConnectorEdit) Compute(ctx context.Context, _ any) (*xpredicate.Criteria, error) {
@@ -361,6 +362,9 @@ func connectorCriteria(ctx context.Context, input any, nameColumn, ownerColumn, 
 	subject, err := subject(ctx, input)
 	if err != nil {
 		return nil, err
+	}
+	if (permission == permissionView || permission == "can_run") && namespacevisibility.IsAdministrator(ctx, subject) {
+		return &xpredicate.Criteria{Expression: "1 = 1"}, nil
 	}
 	return connectorCriteriaForSubject(subject, nameColumn, ownerColumn, permission), nil
 }

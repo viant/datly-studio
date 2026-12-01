@@ -14,7 +14,8 @@ import (
 )
 
 // IsAdministrator accepts only configured exact roles in verified provider
-// facts. It grants namespace administration, never component execution.
+// facts. It grants namespace administration and connector read/use access,
+// never an independent grant to execute component readers.
 func IsAdministrator(ctx context.Context, subject string) bool {
 	role := os.Getenv("STUDIO_NAMESPACE_ADMIN_ROLE")
 	if role == "" || role == "*" || strings.TrimSpace(role) != role || subject == "" || ctx.Err() != nil {

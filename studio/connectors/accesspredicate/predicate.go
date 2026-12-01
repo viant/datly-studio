@@ -4,6 +4,7 @@ package accesspredicate
 import (
 	"context"
 	"errors"
+	"github.com/viant/datly-studio/internal/namespacevisibility"
 	"strings"
 
 	xpredicate "github.com/viant/xdatly/predicate"
@@ -28,6 +29,9 @@ func (p *ConnectorAccess) Compute(ctx context.Context, _ any) (*xpredicate.Crite
 	subject, name = strings.TrimSpace(subject), strings.TrimSpace(name)
 	if subject == "" || name == "" {
 		return nil, forbidden("connector access identity is required")
+	}
+	if (strings.TrimSpace(permission) == "view" || strings.TrimSpace(permission) == "run") && namespacevisibility.IsAdministrator(ctx, subject) {
+		return &xpredicate.Criteria{Expression: "c.name = ?", Placeholders: []any{name}}, nil
 	}
 	column := "can_view"
 	switch strings.TrimSpace(permission) {

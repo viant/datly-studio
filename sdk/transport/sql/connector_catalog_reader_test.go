@@ -4,6 +4,8 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"github.com/viant/authz"
+	"github.com/viant/datly-studio/runtime/accessprovider"
 	"path/filepath"
 	"testing"
 	"time"
@@ -118,4 +120,36 @@ func TestAvailableConnectorNamesPaginatesGeneratedCatalog(t *testing.T) {
 	if err != nil || len(names) != 1 || names[0] != "outside" {
 		t.Fatalf("other active connector names=%v err=%v", names, err)
 	}
+}
+
+func TestAdministratorCatalogDoesNotExtendConnectorMutation(t *testing.T) {
+	t.Setenv("STUDIO_NAMESPACE_ADMIN_ROLE", "DATA_ADMIN")
+	f := newImportFixture(t)
+	provider := &catalogAdministratorFacts{facts: authz.Facts{Subject: "operator", Issuer: "fixture", Tenant: "fixture", Roles: []string{"DATA_ADMIN"}, ValidUntil: time.Now().Add(time.Minute)}}
+	ctx := accessprovider.WithProvider(sdk.WithPrincipal(f.ctx, sdk.Principal{Subject: "operator"}), provider)
+	page, err := f.client.Connectors().List(ctx, sdk.ListConnectorsInput{Limit: 100})
+	if err != nil || len(page.Items) == 0 {
+		t.Fatalf("administrator catalog: %+v %v", page, err)
+	}
+	connector := page.Items[0]
+	description := "must not be saved"
+	_, err = f.client.Connectors().Update(ctx, connector.Name, sdk.UpdateConnectorInput{ETag: connector.ETag, Description: &description})
+	if err == nil {
+		t.Fatal("administrator read grant became an edit grant")
+	}
+	var stored string
+	if err = f.db.QueryRowContext(f.ctx, "SELECT COALESCE(description,'') FROM connectors WHERE name=?", connector.Name).Scan(&stored); err != nil || stored == description {
+		t.Fatalf("mutation changed connector: %q %v", stored, err)
+	}
+	provider.facts.Roles = nil
+	page, err = f.client.Connectors().List(ctx, sdk.ListConnectorsInput{Limit: 100})
+	if err != nil || len(page.Items) != 0 {
+		t.Fatalf("removed administrator catalog: %+v %v", page, err)
+	}
+}
+
+type catalogAdministratorFacts struct{ facts authz.Facts }
+
+func (p *catalogAdministratorFacts) Resolve(context.Context) (authz.Facts, error) {
+	return p.facts, nil
 }

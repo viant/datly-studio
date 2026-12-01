@@ -17,6 +17,21 @@ records, resource files, folders and component skill roots.
 | Permissions | Component authoring ACLs and separate `viant/authz` resource policies |
 | Embedding | Reusable `app/studioapi`, `app/datlycmd`, runtime host and UI entry points |
 
+Configured Studio administrators also have connector read/use authority across
+connector ownership. The decision uses the existing server-verified identity
+provider and exact roles configured by `STUDIO_NAMESPACE_ADMIN_ROLE`; role fields
+in operation arguments confer no authority. This extends namespace administration
+to connector catalogs and preview/warmup loading, including child-view and
+warmup-only connectors. Catalog filters and credential redaction remain unchanged;
+execution still requires active, non-deleted connectors.
+
+This grant does not add connector editing or ownership rights, or replace
+component/namespace admission and native reader authorization. Ordinary owner and
+shared-user access is unchanged. Scheduled jobs resolve authority through their
+verified service credentials and the configured host provider. Changes take effect
+according to that provider's existing token/fact freshness semantics; they do not
+promise cancellation of accepted work or introduce a separate revocation cache.
+
 The standard executables link MySQL, BigQuery, Oracle (`go-ora/v2`) and SQLite
 (`modernc.org/sqlite`), plus PostgreSQL. Oracle and SQLite do not require CGO.
 Driver registration/build checks are separate from live-database acceptance;

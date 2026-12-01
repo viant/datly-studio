@@ -44,10 +44,10 @@ type privateRequestValue struct{}
 type identityInput struct {
 	JWT *jwt.Claims `parameter:"JWT,kind=header,in=Authorization,dataType=string,required,errorCode=401" codec:"JwtClaim"`
 }
-type identityHandler struct{}
+type identityHandler struct{ additionalSubject string }
 
-func (identityHandler) Exec(_ context.Context, _ xhandler.Session, input *identityInput, output *jwt.Claims) error {
-	if input.JWT == nil || input.JWT.Subject != "alice" && input.JWT.Subject != sdk.SystemPrincipal().Subject {
+func (h identityHandler) Exec(_ context.Context, _ xhandler.Session, input *identityInput, output *jwt.Claims) error {
+	if input.JWT == nil || input.JWT.Subject != "alice" && input.JWT.Subject != sdk.SystemPrincipal().Subject && (h.additionalSubject == "" || input.JWT.Subject != h.additionalSubject) {
 		return fmt.Errorf("identity rejected")
 	}
 	*output = *input.JWT
@@ -55,6 +55,10 @@ func (identityHandler) Exec(_ context.Context, _ xhandler.Session, input *identi
 }
 
 func TestMCPWarmupRetainsAuthorizedContextAfterClientDisconnect(t *testing.T) {
+	testWarmupFixture(t, false)
+}
+
+func testWarmupFixture(t *testing.T, administrator bool) {
 	ctx := t.Context()
 	directory := t.TempDir()
 	dbPath := filepath.Join(directory, "studio.db")
@@ -98,11 +102,29 @@ func TestMCPWarmupRetainsAuthorizedContextAfterClientDisconnect(t *testing.T) {
 		t.Fatal(err)
 	}
 	ids := []string{"accepted", "rejected", "missing", "named-root", "named-child", "named-multiple", "named-plural", "named-shared", "named-indexmeta", "named-rejected", "no-policy", "unresolved", "cache-unavailable"}
+	if administrator {
+		ids = append(ids, "admin-connectors")
+	}
 	readerCaches := map[string]*spec.CacheSettings{
 		"shared-storage":   {Name: "not-the-key", Enabled: true, Provider: "aerospike://unreachable.invalid:3000/test", Location: "PRIVATE_HOST_STORAGE", TTL: "1m"},
 		"combined-storage": {Enabled: true, Location: "PRIVATE_HOST_COMBINED", TTL: "1m", Warmup: &spec.CacheWarmupSettings{IndexColumn: "ID"}},
 		"policy-only":      {Warmup: &spec.CacheWarmupSettings{IndexColumn: "ID"}},
 		"disabled-storage": {Enabled: false, Location: "PRIVATE_HOST_DISABLED", TTL: "1m"}, "nil-storage": nil,
+	}
+
+	if administrator {
+		childDSN := "file:" + filepath.Join(directory, "child.db") + "?cache=shared"
+		childDB, e := sql.Open("sqlite", childDSN)
+		if e != nil {
+			t.Fatal(e)
+		}
+		if _, e = childDB.ExecContext(ctx, "CREATE TABLE RECORDS(ID INTEGER PRIMARY KEY, OWNER INTEGER, NAME TEXT); INSERT INTO RECORDS VALUES(1,1,'ChildOne'),(2,1,'ChildTwo')"); e != nil {
+			t.Fatal(e)
+		}
+		_ = childDB.Close()
+		if _, e = db.ExecContext(ctx, "INSERT INTO connectors(name,driver,dsn_template,owner_id,status,options_json,etag,created_at,updated_at) VALUES('child-only','sqlite',?,'alice','active','{}',1,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)", childDSN); e != nil {
+			t.Fatal(e)
+		}
 	}
 	for _, id := range ids {
 		scope := "example.com/fixture/" + strings.ReplaceAll(id, "-", "_")
@@ -131,7 +153,7 @@ SELECT records.*, type(records,'Record') FROM (SELECT ID, NAME FROM RECORDS ${pr
 			readerCaches[rootPolicy] = &spec.CacheSettings{Warmup: &spec.CacheWarmupSettings{Name: rootPolicy, IndexColumn: "ID", Connector: "batch", MaxCases: &one, Limit: &zero}}
 			readerCaches[childPolicy] = &spec.CacheSettings{Warmup: &spec.CacheWarmupSettings{Name: childPolicy, IndexColumn: "ID", Connector: "batch", MaxCases: &one, Limit: &zero}}
 			projection := "SELECT records.*, type(records,'Record')"
-			if id == "named-root" || id == "named-rejected" || id == "named-multiple" || id == "named-plural" || id == "named-shared" || id == "named-indexmeta" || id == "unresolved" || id == "cache-unavailable" {
+			if id == "admin-connectors" || id == "named-root" || id == "named-rejected" || id == "named-multiple" || id == "named-plural" || id == "named-shared" || id == "named-indexmeta" || id == "unresolved" || id == "cache-unavailable" {
 				if id == "unresolved" {
 					rootPolicy = "undefined-policy"
 				}
@@ -162,11 +184,15 @@ SELECT records.*, type(records,'Record') FROM (SELECT ID, NAME FROM RECORDS ${pr
 				summary := fmt.Sprintf("#define($_ = $Summary<?>(output/summary) /* SELECT COUNT(*) AS ID, use_cache(parent,'%s') FROM ($View.NonWindowSQL) parent */)\n", childCache)
 				dql = strings.Replace(dql, "#define($_ = $Records", summary+"#define($_ = $Records", 1)
 			}
-			if id == "named-child" || id == "named-multiple" || id == "named-shared" {
+			if id == "admin-connectors" || id == "named-child" || id == "named-multiple" || id == "named-shared" {
 				if id == "named-shared" {
 					childPolicy = rootPolicy
 				}
 				dql = strings.Replace(dql, projection, projection+fmt.Sprintf(", child.*, type(child,'Child'), use_cache(child,'%s'), cache_warmup(child,'%s')", childCache, childPolicy), 1)
+				if id == "admin-connectors" {
+					readerCaches[childPolicy].Warmup.Connector = "child-only"
+					dql = strings.Replace(dql, "child.*, type(child,'Child')", "child.*, type(child,'Child'), use_connector(child,'child-only')", 1)
+				}
 				dql += `
 LEFT JOIN (SELECT ID, NAME FROM RECORDS ${predicate.Builder().CombineAnd($predicate.FilterGroup(0,"AND")).Build("WHERE")}) child ON child.ID=records.ID`
 			}
@@ -188,6 +214,10 @@ LEFT JOIN (SELECT ID, NAME FROM RECORDS ${predicate.Builder().CombineAnd($predic
 	t.Setenv("STUDIO_ACCESS_AUDIENCE", "studio")
 	t.Setenv("STUDIO_ACCESS_PUBLIC_KEY_FILE", publicPath)
 	t.Setenv("STUDIO_ACCESS_USER_INFO_URL", "")
+	var adminAuthority *atomic.Bool
+	if administrator {
+		adminAuthority = installAdministratorAuthority(ctx, t)
+	}
 	reached, release := make(chan struct{}, 1), make(chan struct{})
 	defer func() {
 		select {
@@ -213,7 +243,7 @@ LEFT JOIN (SELECT ID, NAME FROM RECORDS ${predicate.Builder().CombineAnd($predic
 			return nil, fmt.Errorf("authorized namespace lost")
 		}
 		principal, ok := sdk.PrincipalFromContext(ctx)
-		if !ok || (principal.Subject != "alice" && principal.Subject != sdk.SystemPrincipal().Subject) {
+		if !ok || (principal.Subject != "alice" && principal.Subject != sdk.SystemPrincipal().Subject && !(administrator && (principal.Subject == "operator" || principal.Subject == "ordinary"))) {
 			return nil, fmt.Errorf("verified principal lost")
 		}
 		credential, ok := sdk.VerifiedCredentialFromContext(ctx)
@@ -258,7 +288,11 @@ LEFT JOIN (SELECT ID, NAME FROM RECORDS ${predicate.Builder().CombineAnd($predic
 		if e != nil {
 			return nil, e
 		}
-		entry, e := artifact.Registration(registry.RegisteredComponent{Handler: custom.New[identityInput, jwt.Claims](identityHandler{})})
+		identity := identityHandler{}
+		if administrator {
+			identity.additionalSubject = "operator"
+		}
+		entry, e := artifact.Registration(registry.RegisteredComponent{Handler: custom.New[identityInput, jwt.Claims](identity)})
 		if e != nil {
 			return nil, e
 		}
@@ -345,6 +379,11 @@ LEFT JOIN (SELECT ID, NAME FROM RECORDS ${predicate.Builder().CombineAnd($predic
 			}
 		}
 		return run, ok
+	}
+
+	if administrator {
+		testAdministratorConnectors(ctx, t, db, namespace, authoring, jwtFixture, callRaw, adminAuthority, &previewing, &cleaned, filepath.Join(directory, "admin-connectors", "cache"))
+		return
 	}
 	args := func(id, selected string) map[string]any {
 		return map[string]any{"namespaceId": selected, "reportId": id, "versionNo": 1}

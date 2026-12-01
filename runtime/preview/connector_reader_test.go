@@ -2,8 +2,11 @@ package preview
 
 import (
 	"context"
+	"github.com/viant/authz"
+	"github.com/viant/datly-studio/runtime/accessprovider"
 	"reflect"
 	"testing"
+	"time"
 
 	"github.com/viant/datly-studio/internal/datatest"
 )
@@ -90,4 +93,39 @@ func connectorNames(rows []connectorDefinition) []string {
 		names = append(names, row.Name)
 	}
 	return names
+}
+
+func TestAdministratorRuntimeConnectorsRemainActiveAndLive(t *testing.T) {
+	t.Setenv("STUDIO_NAMESPACE_ADMIN_ROLE", "DATA_ADMIN")
+	db := datatest.OpenSQLite(t, "admin_runtime_connectors", "studio")
+	ctx := t.Context()
+	if _, err := db.ExecContext(ctx, `INSERT INTO connectors(name,driver,dsn_template,owner_id,status,options_json,etag,created_at,updated_at) VALUES
+ ('foreign','sqlite','file:foreign.db','owner','active','{}',1,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP),
+ ('inactive','sqlite','file:inactive.db','owner','disabled','{}',1,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP),
+ ('deleted','sqlite','file:deleted.db','owner','active','{}',1,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP);
+ UPDATE connectors SET deleted_at=CURRENT_TIMESTAMP WHERE name='deleted'`); err != nil {
+		t.Fatal(err)
+	}
+	provider := &runtimeAdministratorFacts{facts: authz.Facts{Subject: "operator", Issuer: "fixture", Tenant: "fixture", Roles: []string{"DATA_ADMIN"}, ValidUntil: time.Now().Add(time.Minute)}}
+	ctx = accessprovider.WithProvider(ctx, provider)
+	reader, err := NewConnectorReader(db)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer reader.Close(ctx)
+	rows, err := reader.ListForPrincipal(ctx, "operator")
+	if err != nil || !reflect.DeepEqual(connectorNames(rows), []string{"foreign"}) {
+		t.Fatalf("admin active connectors: %v %v", connectorNames(rows), err)
+	}
+	provider.facts.Roles = nil
+	rows, err = reader.ListForPrincipal(ctx, "operator")
+	if err != nil || len(rows) != 0 {
+		t.Fatalf("removed authority retained: %+v %v", rows, err)
+	}
+}
+
+type runtimeAdministratorFacts struct{ facts authz.Facts }
+
+func (p *runtimeAdministratorFacts) Resolve(context.Context) (authz.Facts, error) {
+	return p.facts, nil
 }

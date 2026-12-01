@@ -9,6 +9,7 @@ import (
 	"sort"
 
 	"github.com/viant/bindly/resource"
+	"github.com/viant/datly-studio/internal/namespacevisibility"
 	"github.com/viant/datly-studio/internal/readercomponent"
 	active "github.com/viant/datly-studio/studio/connectors/store_active"
 	scoped "github.com/viant/datly-studio/studio/connectors/store_preview_scoped"
@@ -85,6 +86,9 @@ func (r *ConnectorReader) ListAll(ctx context.Context) ([]connectorDefinition, e
 func (r *ConnectorReader) ListForPrincipal(ctx context.Context, subject string) ([]connectorDefinition, error) {
 	if r == nil || r.runtime == nil || subject == "" {
 		return nil, fmt.Errorf("preview connector reader requires a verified subject")
+	}
+	if namespacevisibility.IsAdministrator(ctx, subject) {
+		return r.ListAll(ctx)
 	}
 	input := &scoped.Input{Subject: subject, Has: &scoped.InputHas{Subject: true}}
 	value, err := r.runtime.InvokeComponent(ctx, dexec.ComponentRequest{Target: r.scoped, Input: input})

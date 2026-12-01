@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/viant/bindly/resource"
+	"github.com/viant/datly-studio/internal/namespacevisibility"
 	"github.com/viant/datly-studio/internal/readercomponent"
 	"github.com/viant/datly-studio/sdk"
 	stored "github.com/viant/datly-studio/studio/connectors/store_catalog"
@@ -19,7 +20,9 @@ import (
 
 type connectorCatalogRequest struct {
 	Name, Query, Status, OwnerID, Driver string
-	Limit, Offset                        int
+	// Permission is the owning operation, never a request-supplied grant.
+	Permission    string
+	Limit, Offset int
 }
 
 func (t *Transport) readConnectorCatalog(ctx context.Context, request connectorCatalogRequest) (items []*sdk.Connector, err error) {
@@ -42,6 +45,10 @@ func (t *Transport) readConnectorCatalog(ctx context.Context, request connectorC
 	}
 	defer func() { err = errors.Join(err, runtime.Shutdown(context.Background())) }()
 	principal, scoped := sdk.PrincipalFromContext(ctx)
+	if scoped && (request.Permission == "view" || request.Permission == "run") && namespacevisibility.IsAdministrator(ctx, principal.Subject) {
+		scoped = false
+	}
+
 	search := ""
 	if query := strings.TrimSpace(request.Query); query != "" {
 		search = "%" + strings.ToLower(query) + "%"

@@ -381,7 +381,7 @@ func (t *Transport) connectorCatalog(ctx context.Context, operation string, inpu
 	if err := decode(input, &envelope); err != nil {
 		return invalid(err)
 	}
-	connector, err := t.getConnectorValue(ctx, envelope.Name)
+	connector, err := t.getConnectorValue(ctx, envelope.Name, "run")
 	if err != nil {
 		return err
 	}
@@ -615,7 +615,7 @@ func (t *Transport) getConnector(ctx context.Context, input, output any) error {
 	if err := decode(input, &in); err != nil {
 		return invalid(err)
 	}
-	value, err := t.getConnectorValue(ctx, in.Name)
+	value, err := t.getConnectorValue(ctx, in.Name, "view")
 	if err != nil {
 		return err
 	}
@@ -642,7 +642,7 @@ func (t *Transport) listConnectors(ctx context.Context, input, output any) error
 	if in.Offset < 0 {
 		in.Offset = 0
 	}
-	items, err := t.readConnectorCatalog(ctx, connectorCatalogRequest{Query: in.Query, Status: in.Status,
+	items, err := t.readConnectorCatalog(ctx, connectorCatalogRequest{Permission: "view", Query: in.Query, Status: in.Status,
 		OwnerID: in.OwnerID, Driver: in.Driver, Limit: limit, Offset: in.Offset})
 	if err != nil {
 		return internal(err)
@@ -668,7 +668,7 @@ func (t *Transport) updateConnector(ctx context.Context, input, output any) erro
 	if in.Input.ETag <= 0 {
 		return invalid(errors.New("etag is required"))
 	}
-	current, err := t.getConnectorValue(ctx, in.Name)
+	current, err := t.getConnectorValue(ctx, in.Name, "edit")
 	if err != nil {
 		return err
 	}
@@ -721,7 +721,7 @@ func (t *Transport) setConnectorStatus(ctx context.Context, operation string, in
 	if operation == sdk.OperationConnectorDisable {
 		statusOperation = "disable"
 	} else {
-		current, err := t.getConnectorValue(ctx, in.Name)
+		current, err := t.getConnectorValue(ctx, in.Name, "edit")
 		if err != nil {
 			return err
 		}
@@ -782,7 +782,7 @@ func (t *Transport) testConnector(ctx context.Context, input, output any) error 
 	if err := decode(input, &in); err != nil {
 		return invalid(err)
 	}
-	value, err := t.getConnectorValue(ctx, in.Name)
+	value, err := t.getConnectorValue(ctx, in.Name, "edit")
 	if err != nil {
 		return err
 	}
@@ -822,11 +822,11 @@ func (t *Transport) testConnector(ctx context.Context, input, output any) error 
 
 type connectorValue struct{ sdk.Connector }
 
-func (t *Transport) getConnectorValue(ctx context.Context, name string) (*connectorValue, error) {
+func (t *Transport) getConnectorValue(ctx context.Context, name, permission string) (*connectorValue, error) {
 	if name == "" {
 		return nil, mapReadError(sql.ErrNoRows, "connector", name)
 	}
-	items, err := t.readConnectorCatalog(ctx, connectorCatalogRequest{Name: name, Limit: 2})
+	items, err := t.readConnectorCatalog(ctx, connectorCatalogRequest{Name: name, Permission: permission, Limit: 2})
 	if err != nil {
 		return nil, internal(err)
 	}
@@ -888,7 +888,7 @@ func (t *Transport) createReport(ctx context.Context, input, output any) error {
 	if hasPrincipal || strings.TrimSpace(in.ComponentName) == "" {
 		in.ComponentName = "reader"
 	}
-	connector, err := t.getConnectorValue(ctx, in.DefaultConnectorName)
+	connector, err := t.getConnectorValue(ctx, in.DefaultConnectorName, "run")
 	if err != nil {
 		return err
 	}
@@ -1049,7 +1049,7 @@ func (t *Transport) updateReport(ctx context.Context, input, output any) error {
 			return invalid(errors.New("default connector name is required"))
 		}
 		if requested != current.DefaultConnectorName {
-			connector, connectorErr := t.getConnectorValue(ctx, requested)
+			connector, connectorErr := t.getConnectorValue(ctx, requested, "run")
 			if connectorErr != nil {
 				return connectorErr
 			}
@@ -2124,7 +2124,7 @@ func (t *Transport) availableConnectorNames(ctx context.Context) ([]string, erro
 	var result []string
 	const pageSize = 500
 	for offset := 0; ; {
-		items, err := t.readConnectorCatalog(ctx, connectorCatalogRequest{Status: "active", Limit: pageSize, Offset: offset})
+		items, err := t.readConnectorCatalog(ctx, connectorCatalogRequest{Permission: "run", Status: "active", Limit: pageSize, Offset: offset})
 		if err != nil {
 			return nil, internal(err)
 		}
