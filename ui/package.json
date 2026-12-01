@@ -21,7 +21,7 @@
   },
   "dependencies": {
     "@blueprintjs/core": "^6.0.0-alpha.1",
-    "forge": "https://codeload.github.com/viant/forge/tar.gz/904d810c091bc8daa813593fa4b5cc7b75b735f9",
+    "forge": "https://codeload.github.com/viant/forge/tar.gz/83973d4a11b2b387c550b3211fd6768a103d87da",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
     "yaml": "2.9.1"
