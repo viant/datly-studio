@@ -1076,6 +1076,8 @@ github.com/googleapis/enterprise-certificate-proxy v0.2.1/go.mod h1:AwSRAtLfXpU5
 github.com/googleapis/enterprise-certificate-proxy v0.2.3/go.mod h1:AwSRAtLfXpU5Nm3pW+v7rGDHp09LsPtGY9MduiEsR9k=
 github.com/googleapis/enterprise-certificate-proxy v0.3.16 h1:F/VPrx0YPBdksZJQdCAp0WUsqnNmZpUZszzfYt0M5Dw=
 github.com/googleapis/enterprise-certificate-proxy v0.3.16/go.mod h1:9Yb0eAkH/Xqhvv3zbeKf/+wMJqCeocWc6KIhDvEAuYE=
+github.com/googleapis/enterprise-certificate-proxy v0.3.17 h1:73NfMHdiqo9JFU9+7a5ExpVa10/R29pXfZIaW559nrg=
+github.com/googleapis/enterprise-certificate-proxy v0.3.17/go.mod h1:rSEsBUemEBZEexP2y6jPp16LUmUbjmSbcPMQizR0o4k=
 github.com/googleapis/gax-go v2.0.0+incompatible/go.mod h1:SFVmujtThgffbyetf+mdk2eWhX2bMyUtNHzFKcPA9HY=
 github.com/googleapis/gax-go/v2 v2.0.3/go.mod h1:LLvjysVCY1JZeum8Z6l8qUty8fiNwE08qbEPm1M08qg=
 github.com/googleapis/gax-go/v2 v2.0.4/go.mod h1:0Wqv26UfaUD9n4G6kQubkQ+KchISgw+vpHVxEJEs9eg=
@@ -1417,6 +1419,8 @@ github.com/viant/bindly v0.5.1-0.20261113195222-531abbb2409d h1:yWyX4PytRbNl0k9I
 github.com/viant/bindly v0.5.1-0.20261113195222-531abbb2409d/go.mod h1:KQvuS7/I8g5IzKw5DvuoJgE7zqJ5745oldzCGfylg1Y=
 github.com/viant/bindly v0.5.1-0.20261118030149-d9141ec9af96 h1:OgPZCWkryXbTvFBH/Xg6iAIabQBwVCn6PNiYOX+GcqE=
 github.com/viant/bindly v0.5.1-0.20261118030149-d9141ec9af96/go.mod h1:EW0VJdpEj5HT7KIfP5ACy3CzUK801emt3ZMI8K6LqJI=
+github.com/viant/bindly v0.5.1-0.20261124233754-ed0b94afa48f h1:SmpvATvyGQm4TanBegnO6KDeBXnp04H6DdpCd7xydhU=
+github.com/viant/bindly v0.5.1-0.20261124233754-ed0b94afa48f/go.mod h1:EW0VJdpEj5HT7KIfP5ACy3CzUK801emt3ZMI8K6LqJI=
 github.com/viant/bintly v0.2.0 h1:vmsDUh/+V2a1zDc2YL4SpwoUG9m/7zYKxB8Yw10D2Sk=
 github.com/viant/bintly v0.2.0/go.mod h1:IpiWi1GsRJebOKID8b65euhXMg4FPvfGUvLntaSt7I8=
 github.com/viant/datly v1.1.1-0.20261015003331-f8fe295597c2 h1:CPd0Ie6sC5zF0J1KOfLcybKljyAv0WfxheXzsiIIo+Y=
@@ -1499,6 +1503,8 @@ github.com/viant/datly v1.1.1-0.20261117190951-d46387b90d6a h1:ylfDiIV2cTEA4a0OB
 github.com/viant/datly v1.1.1-0.20261117190951-d46387b90d6a/go.mod h1:QkHoZmjjhSoMGmcJorLdXQT0gcrMqyHXSLvTnAYlhDQ=
 github.com/viant/datly v1.1.1-0.20261119180304-bbbaacaa2e78 h1:zYXFAKiigpFgkQPhKuZCySpcvKSMt1gM1E9FJwEsHb0=
 github.com/viant/datly v1.1.1-0.20261119180304-bbbaacaa2e78/go.mod h1:W5cK6ctGeIna1TioFKPF13vTqAW8EDhgoCovsR7QfNw=
+github.com/viant/datly v1.1.1-0.20261203011828-1901af4d9ec5 h1:ynMIh88r/m7A/7btgBWWQqCfiNsXpryk+yC3NABZuPg=
+github.com/viant/datly v1.1.1-0.20261203011828-1901af4d9ec5/go.mod h1:QtDxUX/wQ96qQ+QFlpdmbJz8NuJVsC6TUS8stIa2ZmQ=
 github.com/viant/embedius v0.5.8-0.20261108015858-2dbb2e0a515a h1:eXzl4VD68u7buXfxTortru6xKjVtC6XPEcJHmDER92I=
 github.com/viant/embedius v0.5.8-0.20261108015858-2dbb2e0a515a/go.mod h1:BkCf4YWLtLF079Px+UKzDzigdKQX5uEfCpsFOxUpkMs=
 github.com/viant/forge v0.3.45-0.20261015011117-38bb1cf13641 h1:yA6VXuZfTdnbkxDY3MN6NKiKavfsg/fjxQmlKqS5KDw=
@@ -1637,6 +1643,8 @@ github.com/viant/mcp-protocol v0.19.2-0.20261113180806-de65252f3921 h1:OrlOqR12y
 github.com/viant/mcp-protocol v0.19.2-0.20261113180806-de65252f3921/go.mod h1:x2jdXKhYed8shL9loDWPdNWAjHKwTHxDFgO7OlnXlXg=
 github.com/viant/mcp-protocol v0.19.2-0.20261114220942-9489f5fccb2b h1:5JJHhiDvxQUa0HHyTYygNeh4HL9wGP/ypfO5JFAR41g=
 github.com/viant/mcp-protocol v0.19.2-0.20261114220942-9489f5fccb2b/go.mod h1:Kkedyx7NfyPfyeJ4Ga71KtlwJaKmKW6659H4z0WWn+E=
+github.com/viant/mcp-protocol v0.19.2-0.20261120030440-3a539e7c1818 h1:/XN3B88+YMDOQXGKacM9h1PBLULA66zOnjffv3RQDEk=
+github.com/viant/mcp-protocol v0.19.2-0.20261120030440-3a539e7c1818/go.mod h1:Kkedyx7NfyPfyeJ4Ga71KtlwJaKmKW6659H4z0WWn+E=
 github.com/viant/parsly v0.3.3 h1:7ytgfLOG4Ils+wviGacWxRD0gAUvVEH/iGsSE+UI8YM=
 github.com/viant/parsly v0.3.3/go.mod h1:85fneXJbErKMGhSQto3A5ElTQCwl3t74U9cSV0waBHw=
 github.com/viant/scache v0.5.1-0.20241014222741-4367658dff4f h1:dWVuenSFFeAqWPslOXhCj+ND5CwiCVBaAyq3vefDvBs=
@@ -1717,6 +1725,8 @@ github.com/viant/tagly v0.4.2-0.20261116201554-3f045edeac17 h1:HVFmIysXdQlfd56Jy
 github.com/viant/tagly v0.4.2-0.20261116201554-3f045edeac17/go.mod h1:PauQQkHmAvL5lFGr4gIgi+PE0aUPggBIBYN34sX2Oes=
 github.com/viant/tagly v0.4.2-0.20261118043522-59b70f8850c5 h1:HqMX0b+7raf/SdcIrD8l4s2/07VzhpWYrKHZXJVSUZs=
 github.com/viant/tagly v0.4.2-0.20261118043522-59b70f8850c5/go.mod h1:PauQQkHmAvL5lFGr4gIgi+PE0aUPggBIBYN34sX2Oes=
+github.com/viant/tagly v0.4.2-0.20261120031257-b562b1198c35 h1:mghl3UY2cgTMapMDilXOmZvU/YlHdbI8Uht8+hIxwx0=
+github.com/viant/tagly v0.4.2-0.20261120031257-b562b1198c35/go.mod h1:6Ouh7p/TNXAaxh/WImC6/HLHhnhTcQ3lVlsg7RUUpW4=
 github.com/viant/toolbox v0.24.0/go.mod h1:OxMCG57V0PXuIP2HNQrtJf2CjqdmbrOx5EkMILuUhzM=
 github.com/viant/toolbox v0.34.5/go.mod h1:OxMCG57V0PXuIP2HNQrtJf2CjqdmbrOx5EkMILuUhzM=
 github.com/viant/toolbox v0.39.0 h1:za80N68bwfMNbdt9MbzegGY/4j6GWaMR2Pk/edl7jmI=
@@ -1749,6 +1759,8 @@ github.com/viant/xdatly v1.0.1-0.20261113190124-9ad673c8f3b5 h1:DZ7WmOv2FYYdIgt4
 github.com/viant/xdatly v1.0.1-0.20261113190124-9ad673c8f3b5/go.mod h1:BjRu2N3yexqbnzp/NoFqvp1RYtqNIggQ5Q7edpC65j4=
 github.com/viant/xdatly v1.0.1-0.20261119180022-ca086e831377 h1:Xoc4gyNjzg19Zfk4ZvyH2n30V/bbdVTAnBWiomt2/Ew=
 github.com/viant/xdatly v1.0.1-0.20261119180022-ca086e831377/go.mod h1:BjRu2N3yexqbnzp/NoFqvp1RYtqNIggQ5Q7edpC65j4=
+github.com/viant/xdatly v1.0.1-0.20261120212912-e82b9d2b3724 h1:c0Xf7u25h00jCCEvFw5s67rkJIAOcGQbfa3r6TSfQ0c=
+github.com/viant/xdatly v1.0.1-0.20261120212912-e82b9d2b3724/go.mod h1:BjRu2N3yexqbnzp/NoFqvp1RYtqNIggQ5Q7edpC65j4=
 github.com/viant/xlsy v0.3.1 h1:KwA7PxOTVg+ns4CCPOdfNy5aEA9OUlIByUbuNC9ju0s=
 github.com/viant/xlsy v0.3.1/go.mod h1:RajfF9HkL/PfIxRCvZSubpNlpdMUNDKYZp8C1o3vF4Q=
 github.com/viant/xlsy v0.3.2-0.20261113010534-151b55bf6abc h1:fzl4gipi5VffeYfhTYIHqvCCRzyhflFXpe84KTaPDdo=
@@ -2340,6 +2352,8 @@ google.golang.org/api v0.124.0/go.mod h1:xu2HQurE5gi/3t1aFCvhPD781p0a3p11sdunTJ2
 google.golang.org/api v0.126.0/go.mod h1:mBwVAtz+87bEN6CbA1GtZPDOqY2R5ONPqJeIlvyo4Aw=
 google.golang.org/api v0.283.0 h1:0lkp8u0MPwJVHqRL+nJlMAoZVVzbmiXmFHXMOTmSPik=
 google.golang.org/api v0.283.0/go.mod h1:6Wssta4c5n9qHq5CBhmlai5h/PUa1djdDAIhYEHyvcM=
+google.golang.org/api v0.288.0 h1:glhO/J88obKP5I269W3hB73dvBKrjU56ZfmNlNXpgTU=
+google.golang.org/api v0.288.0/go.mod h1:lM2kYRzYUCBY91P9h6VF1PYmvhxii3O5hji37qRvIcY=
 google.golang.org/appengine v1.1.0/go.mod h1:EbEs0AVv82hx2wNQdGPgUI5lhzA/G0D9YwlJXL52JkM=
 google.golang.org/appengine v1.2.0/go.mod h1:xpcJRLb0r/rnEns0DIKYYv+WjYCduHsrkT7/EB5XEv4=
 google.golang.org/appengine v1.3.0/go.mod h1:xpcJRLb0r/rnEns0DIKYYv+WjYCduHsrkT7/EB5XEv4=
@@ -2507,6 +2521,8 @@ google.golang.org/genproto/googleapis/rpc v0.0.0-20230526203410-71b5a4ffd15e/go.
 google.golang.org/genproto/googleapis/rpc v0.0.0-20230530153820-e85fd2cbaebc/go.mod h1:66JfowdXAEgad5O9NnYcsNPLCPZJD++2L9X0PCMODrA=
 google.golang.org/genproto/googleapis/rpc v0.0.0-20260526163538-3dc84a4a5aaa h1:mZHHdPZl0dbGHCflZgAq/Q468DWVFcU2whhB2KAo8fk=
 google.golang.org/genproto/googleapis/rpc v0.0.0-20260526163538-3dc84a4a5aaa/go.mod h1:4Hqkh8ycfw05ld/3BWL7rJOSfebL2Q+DVDeRgYgxUU8=
+google.golang.org/genproto/googleapis/rpc v0.0.0-20260630182238-925bb5da69e7 h1:eM/YSd5bBFagF51o1E745Ta7RwzpW0h+z+QDNZOgmQ8=
+google.golang.org/genproto/googleapis/rpc v0.0.0-20260630182238-925bb5da69e7/go.mod h1:4Hqkh8ycfw05ld/3BWL7rJOSfebL2Q+DVDeRgYgxUU8=
 google.golang.org/grpc v1.14.0/go.mod h1:yo6s7OP7yaDglbqo1J04qKzAhqBH6lvTonzMVmEdcZw=
 google.golang.org/grpc v1.16.0/go.mod h1:0JHn/cJsOMiMfNA9+DeHDlAU7KAAB5GDlYFpa9MZMio=
 google.golang.org/grpc v1.17.0/go.mod h1:6QZJwpn2B+Zp71q/5VxRsJ6NXXVCE5NRUHRo+f3cWCs=
@@ -2553,6 +2569,8 @@ google.golang.org/grpc v1.54.0/go.mod h1:PUSEXI6iWghWaB6lXM4knEgpJNu2qUcKfDtNci3
 google.golang.org/grpc v1.55.0/go.mod h1:iYEXKGkEBhg1PjZQvoYEVPTDkHo1/bjTnfwTeGONTY8=
 google.golang.org/grpc v1.81.1 h1:VnnIIZ88UzOOKLukQi+ImGz8O1Wdp8nAGGnvOfEIWQQ=
 google.golang.org/grpc v1.81.1/go.mod h1:xGH9GfzOyMTGIOXBJmXt+BX/V0kcdQbdcuwQ/zNw42I=
+google.golang.org/grpc v1.82.0 h1:vguDnZUPjE26w09A63VoxZPnvPjB5Riyc0mkXPFmAIU=
+google.golang.org/grpc v1.82.0/go.mod h1:yzTZ1TB1Z3SG+LIYaI+WiE8D5+PZ3ArnrSp8zF3+/ZA=
 google.golang.org/grpc/cmd/protoc-gen-go-grpc v1.1.0/go.mod h1:6Kw0yEErY5E/yWrBtf03jp27GLLJujG4z/JK95pnjjw=
 google.golang.org/grpc/examples v0.0.0-20250407062114-b368379ef8f6/go.mod h1:6ytKWczdvnpnO+m+JiG9NjEDzR1FJfsnmJdG7B8QVZ8=
 google.golang.org/protobuf v0.0.0-20200109180630-ec00e32a8dfd/go.mod h1:DFci5gLYBciE7Vtevhsrf46CRTquxDuWsQurQQe4oz8=
