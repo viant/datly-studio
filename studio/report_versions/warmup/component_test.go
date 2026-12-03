@@ -19,6 +19,7 @@ import (
 	"time"
 
 	jwtv5 "github.com/golang-jwt/jwt/v5"
+	"github.com/viant/datly-studio/internal/connectorkey"
 	"github.com/viant/datly-studio/internal/datatest"
 	_ "github.com/viant/datly-studio/internal/dependencylink"
 	"github.com/viant/datly-studio/internal/namespaceaccess"
@@ -95,8 +96,12 @@ func testWarmupFixture(t *testing.T, administrator bool) {
 	namespace := namespaceaccess.ID("alice", "alpha")
 	other := namespaceaccess.ID("alice", "beta")
 	now := "2026-09-29 00:00:00"
+	globalBatchDSN := batchDSN
+	if administrator {
+		globalBatchDSN = sourceDSN
+	}
 	if err = datatest.Hydrate(ctx, db,
-		datatest.Table{Name: "connectors", Rows: []datatest.Row{{"name": "main", "driver": "sqlite", "dsn_template": sourceDSN, "owner_id": "alice", "status": "active", "options_json": "{}", "created_at": now, "updated_at": now}, {"name": "batch", "driver": "sqlite", "dsn_template": batchDSN, "owner_id": "alice", "status": "active", "options_json": "{}", "created_at": now, "updated_at": now}}},
+		datatest.Table{Name: "connectors", Rows: []datatest.Row{{"name": "main", "driver": "sqlite", "dsn_template": sourceDSN, "owner_id": "alice", "status": "active", "options_json": "{}", "created_at": now, "updated_at": now}, {"name": "batch", "driver": "sqlite", "dsn_template": globalBatchDSN, "owner_id": "alice", "status": "active", "options_json": "{}", "created_at": now, "updated_at": now}}},
 		datatest.Table{Name: "namespaces", Rows: []datatest.Row{{"namespace_id": namespace, "owner_id": "alice", "name": "alpha", "title": "Alpha", "status": "active", "created_at": now, "updated_at": now}, {"namespace_id": other, "owner_id": "alice", "name": "beta", "title": "Beta", "status": "active", "created_at": now, "updated_at": now}}},
 	); err != nil {
 		t.Fatal(err)
@@ -122,8 +127,18 @@ func testWarmupFixture(t *testing.T, administrator bool) {
 			t.Fatal(e)
 		}
 		_ = childDB.Close()
-		if _, e = db.ExecContext(ctx, "INSERT INTO connectors(name,driver,dsn_template,owner_id,status,options_json,etag,created_at,updated_at) VALUES('child-only','sqlite',?,'alice','active','{}',1,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)", childDSN); e != nil {
+		if _, e = db.ExecContext(ctx, "INSERT INTO connectors(name,driver,dsn_template,owner_id,status,options_json,etag,created_at,updated_at) VALUES('child-only','sqlite',?,'alice','active','{}',1,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)", sourceDSN); e != nil {
 			t.Fatal(e)
+		}
+		// Both global bindings work, but only the scoped databases contain the markers.
+		for name, destination := range map[string]string{"batch": batchDSN, "child-only": childDSN} {
+			key, err := connectorkey.Local(namespace, name)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := db.ExecContext(ctx, "INSERT INTO connectors(name,driver,dsn_template,owner_id,status,options_json,etag,created_at,updated_at) VALUES(?,'sqlite',?,'alice','active','{}',1,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)", key, destination); err != nil {
+				t.Fatal(err)
+			}
 		}
 	}
 	for _, id := range ids {

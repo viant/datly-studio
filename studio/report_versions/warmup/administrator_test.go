@@ -22,6 +22,7 @@ import (
 	jwtv5 "github.com/golang-jwt/jwt/v5"
 	"github.com/viant/authz"
 	"github.com/viant/authz/oauth"
+	"github.com/viant/datly-studio/internal/connectorkey"
 	"github.com/viant/datly-studio/internal/datatest"
 	"github.com/viant/datly-studio/runtime/accessprovider"
 	studiocodecs "github.com/viant/datly-studio/runtime/codecs"
@@ -246,6 +247,7 @@ func testAdministratorConnectors(ctx context.Context, t *testing.T, db *sql.DB, 
 	credentials := func(context.Context) (sdk.VerifiedCredential, error) {
 		return sdk.VerifiedCredential{Bearer: service, Claims: jwtv5.RegisteredClaims{Subject: sdk.SystemPrincipal().Subject, Issuer: "warmup-test", Audience: jwtv5.ClaimStrings{"studio"}, ExpiresAt: jwtv5.NewNumericDate(time.Now().Add(time.Hour))}}, nil
 	}
+	beforePreparation := snapshot()
 	schedulerCtx, stop := context.WithCancel(ctx)
 	done := make(chan error, 1)
 	go func() {
@@ -273,10 +275,25 @@ func testAdministratorConnectors(ctx context.Context, t *testing.T, db *sql.DB, 
 		t.Fatal("scheduler did not consume occurrence")
 		return sdk.WarmupRun{}
 	}
-	beforePreparation := snapshot()
 	run := scheduledRun("", "completed")
-	if run.Entries == 0 || run.CompletedCases == 0 || len(snapshot()) == 0 || reflect.DeepEqual(beforePreparation, snapshot()) {
+	prepared := snapshot()
+	if run.Entries == 0 || run.CompletedCases == 0 || len(prepared) == 0 || reflect.DeepEqual(beforePreparation, prepared) {
 		t.Fatalf("scheduled warmup did not prepare cache: %+v", run)
+	}
+	var localBatch, localChild bool
+	for path, fingerprint := range prepared {
+		if beforePreparation[path] == fingerprint {
+			continue
+		}
+		payload, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		localBatch = localBatch || bytes.Contains(payload, []byte("BatchTwo"))
+		localChild = localChild || bytes.Contains(payload, []byte("ChildTwo"))
+	}
+	if !localBatch || !localChild {
+		t.Fatalf("scheduled warmup cache missing scoped data: batch=%t child=%t", localBatch, localChild)
 	}
 	// With zero native user-info caching, new admissions see changed provider
 	// authority even though the signed service token and running host are unchanged.
@@ -293,7 +310,11 @@ func testAdministratorConnectors(ctx context.Context, t *testing.T, db *sql.DB, 
 	}
 	authority.Store(true)
 	t.Run("administrator cannot execute inactive or deleted connectors", func(t *testing.T) {
-		if _, err := db.ExecContext(ctx, "UPDATE connectors SET status='disabled' WHERE name='child-only'"); err != nil {
+		childKey, err := connectorkey.Local(namespace, "child-only")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := db.ExecContext(ctx, "UPDATE connectors SET status='disabled' WHERE name IN ('child-only',?)", childKey); err != nil {
 			t.Fatal(err)
 		}
 		raw, ok := call(ctx, "studio.sdk.connectors.get", operator, map[string]any{"name": "child-only"})
@@ -302,7 +323,7 @@ func testAdministratorConnectors(ctx context.Context, t *testing.T, db *sql.DB, 
 		}
 		before, closed := snapshot(), cleaned.Load()
 		assertDenied(t, warmup(t, operator, args(), "failed"), before, closed)
-		if _, err := db.ExecContext(ctx, "UPDATE connectors SET status='active',deleted_at=CURRENT_TIMESTAMP WHERE name='child-only'"); err != nil {
+		if _, err := db.ExecContext(ctx, "UPDATE connectors SET status='active',deleted_at=CURRENT_TIMESTAMP WHERE name IN ('child-only',?)", childKey); err != nil {
 			t.Fatal(err)
 		}
 		if raw, ok = call(ctx, "studio.sdk.connectors.get", operator, map[string]any{"name": "child-only"}); ok {
