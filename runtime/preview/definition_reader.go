@@ -9,6 +9,7 @@ import (
 
 	"github.com/viant/bindly/resource"
 	"github.com/viant/datly-studio/internal/readercomponent"
+	"github.com/viant/datly-studio/sdk"
 	stored "github.com/viant/datly-studio/studio/report_versions/store_preview_definition"
 	dexec "github.com/viant/datly/exec"
 	druntime "github.com/viant/datly/runtime"
@@ -63,6 +64,9 @@ func (r *DefinitionReader) Get(ctx context.Context, reportID string, versionNo i
 	}
 	if len(output.Definitions) != 1 || output.Definitions[0] == nil || output.Definitions[0].ReportId != reportID || output.Definitions[0].VersionNo != versionNo {
 		return nil, fmt.Errorf("preview definition reader returned an ambiguous or mismatched version")
+	}
+	if output.Definitions[0].Driver == "" {
+		return nil, &sdk.Error{Code: sdk.ErrorConflict, Field: "defaultConnectorName", Message: "Required reader connector is unavailable"}
 	}
 	if output.Definitions[0].DsnTemplate == nil && strings.TrimSpace(output.Definitions[0].SecretRef) == "" {
 		return nil, fmt.Errorf("preview definition %s v%d has no connector DSN or secret reference", reportID, versionNo)

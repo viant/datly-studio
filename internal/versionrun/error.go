@@ -32,6 +32,9 @@ func PublicError(err error, operation string) error {
 			}
 			return publisherguard.PublicError(400, operation+" input or reader contract is invalid", err)
 		case sdk.ErrorConflict:
+			if sdkErr.Field == "defaultConnectorName" {
+				return publisherguard.PublicError(409, "Required reader connector is unavailable", err)
+			}
 			return publisherguard.PublicError(409, operation+" conflicts with the reader contract", err)
 		case sdk.ErrorUnavailable:
 			return publisherguard.PublicError(503, operation+" is unavailable", err)

@@ -12,6 +12,6 @@ type StoredConnector struct {
 	Driver      string          `json:"driver" sqlx:"driver"`
 	DsnTemplate *string         `json:"dsnTemplate" sqlx:"dsn_template"`
 	SecretRef   string          `json:"secretRef" sqlx:"secret_ref"`
-	Etag        int64           `json:"etag" sqlx:"etag"`
 	OptionsJson json.RawMessage `json:"optionsJson" sqlx:"options_json,enc=JSON"`
+	Etag        int64           `json:"etag" sqlx:"etag"`
 }

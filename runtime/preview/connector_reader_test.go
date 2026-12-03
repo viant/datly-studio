@@ -8,7 +8,11 @@ import (
 	"testing"
 	"time"
 
+	"github.com/stretchr/testify/require"
+	"github.com/viant/datly-studio/internal/connectorkey"
 	"github.com/viant/datly-studio/internal/datatest"
+	"github.com/viant/datly-studio/internal/datatest/connectorfixture"
+	"github.com/viant/datly-studio/internal/namespaceaccess"
 )
 
 func TestConnectorReaderKeepsPrincipalVisibilityAndPublicMode(t *testing.T) {
@@ -128,4 +132,39 @@ type runtimeAdministratorFacts struct{ facts authz.Facts }
 
 func (p *runtimeAdministratorFacts) Resolve(context.Context) (authz.Facts, error) {
 	return p.facts, nil
+}
+
+func TestScopedPreviewConnectorRouting(t *testing.T) {
+	ctx := t.Context()
+	db := connectorfixture.ConnectorDB(ctx, t, "STUDIO_PREVIEW_ROUTING_MYSQL_DSN")
+	eastID, westID := namespaceaccess.ID("owner", "east"), namespaceaccess.ID("owner", "west")
+	key, err := connectorkey.Local(eastID, "analytics")
+	require.NoError(t, err)
+	for _, binding := range []struct{ name, owner, dsn string }{{"analytics", "global-owner", "global-db"}, {key, "east-owner", "east-db"}} {
+		_, err = db.ExecContext(ctx, `INSERT INTO connectors(name,driver,dsn_template,owner_id,status,created_at,updated_at) VALUES(?,'sqlite',?,?,'active',CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)`, binding.name, binding.dsn, binding.owner)
+		require.NoError(t, err)
+	}
+	reader, err := NewConnectorReader(db)
+	require.NoError(t, err)
+	defer reader.Close(ctx)
+	for _, tc := range []struct{ namespace, owner, dsn string }{{eastID, "east-owner", "east-db"}, {eastID, "global-owner", ""}, {westID, "global-owner", "global-db"}, {westID, "east-owner", ""}} {
+		rows, err := reader.listForPrincipal(ctx, tc.owner, tc.namespace)
+		require.NoError(t, err)
+		if tc.dsn == "" {
+			require.Empty(t, rows)
+			continue
+		}
+		require.Len(t, rows, 1)
+		require.Equal(t, "analytics", rows[0].Name)
+		require.Equal(t, tc.dsn, rows[0].DSN)
+	}
+	_, err = db.ExecContext(ctx, `UPDATE connectors SET status='disabled' WHERE name=?`, key)
+	require.NoError(t, err)
+	east, err := reader.listAll(ctx, eastID)
+	require.NoError(t, err)
+	require.Empty(t, east)
+	west, err := reader.listAll(ctx, westID)
+	require.NoError(t, err)
+	require.Len(t, west, 1)
+	require.Equal(t, "global-db", west[0].DSN)
 }

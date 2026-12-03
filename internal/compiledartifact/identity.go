@@ -183,3 +183,18 @@ type Connector struct {
 	Options                []byte
 	Etag                   int64
 }
+
+// DataIdentity partitions business data by namespace and the captured reader connections.
+func DataIdentity(namespace string, bindings map[string]Connector) string {
+	fingerprint := map[string][]string{}
+	for name, c := range bindings {
+		// Connector readers may project absent options as either NULL or {}.
+		options := string(c.Options)
+		if options == "" {
+			options = "{}"
+		}
+		fingerprint[name] = []string{c.Driver, privateSHA(c.DSN), privateSHA(options)}
+	}
+	encoded, _ := json.Marshal(fingerprint)
+	return privateSHA(namespace + "\x00" + string(encoded))
+}

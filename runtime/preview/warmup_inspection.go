@@ -23,17 +23,17 @@ type initializedWarmup struct {
 
 func (r *initializedWarmup) Close() { _ = r.pool.Close() }
 
-func (d Dynamic) initializeWarmup(ctx context.Context, sources *sources, contract *transcribe.RuntimeContract) (*initializedWarmup, error) {
+func (d Dynamic) initializeWarmup(ctx context.Context, sources *sources, namespaceID string, contract *transcribe.RuntimeContract) (*initializedWarmup, error) {
 	artifact, err := bootstrap.BuildArtifact(bootstrap.ArtifactInput{Const: d.Const, Component: contract.Component, InputType: contract.InputType, OutputType: contract.OutputType, Types: contract.Types, Resources: contract.Resources, CodecFactory: codecs.FromContext(ctx)})
 	if err != nil {
 		return nil, &sdk.Error{Code: sdk.ErrorInvalidArgument, Message: "build dynamic reader artifact", Cause: err}
 	}
-	return d.initializeWarmupArtifact(sources, artifact)
+	return d.initializeWarmupArtifact(sources, namespaceID, artifact)
 }
 
-func (d Dynamic) initializeWarmupArtifact(sources *sources, artifact *bootstrap.Artifact) (*initializedWarmup, error) {
+func (d Dynamic) initializeWarmupArtifact(sources *sources, namespaceID string, artifact *bootstrap.Artifact) (*initializedWarmup, error) {
 	pool := &aerospike.Pool{}
-	config := bootstrap.ReaderRuntimeConfig{SQL: sources.SQL, CacheSettings: d.ReaderCaches, Aerospike: pool}
+	config := bootstrap.ReaderRuntimeConfig{SQL: sources.SQL, CacheIdentity: sources.dataIdentity(namespaceID), CacheSettings: d.ReaderCaches, Aerospike: pool}
 	reader, err := artifact.ReaderCompilation().NewExecution(config)
 	if err != nil {
 		_ = pool.Close()

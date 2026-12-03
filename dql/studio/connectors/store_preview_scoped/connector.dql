@@ -10,6 +10,7 @@
 #setting($_ = $sql_dest('connector', 'sql/read.sql'))
 
 #define($_ = $Subject<string>(query/subject).Required())
+#define($_ = $NamespaceId<string>(query/namespaceId))
 #define($_ = $Connectors<[]*PreviewConnector>(output/view))
 
 SELECT connector.*, type(connector, 'PreviewConnector'),

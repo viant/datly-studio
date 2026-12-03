@@ -57,10 +57,13 @@ func NewConnectorReader(db *sql.DB) (*ConnectorReader, error) {
 }
 
 func (r *ConnectorReader) ListAll(ctx context.Context) ([]connectorDefinition, error) {
+	return r.listAll(ctx, "")
+}
+func (r *ConnectorReader) listAll(ctx context.Context, ns string) ([]connectorDefinition, error) {
 	if r == nil || r.runtime == nil {
 		return nil, fmt.Errorf("preview connector reader is unavailable")
 	}
-	value, err := r.runtime.InvokeComponent(ctx, dexec.ComponentRequest{Target: r.all, Input: &active.Input{}})
+	value, err := r.runtime.InvokeComponent(ctx, dexec.ComponentRequest{Target: r.all, Input: &active.Input{NamespaceId: ns, Has: &active.InputHas{NamespaceId: true}}})
 	if err != nil {
 		return nil, err
 	}
@@ -84,13 +87,16 @@ func (r *ConnectorReader) ListAll(ctx context.Context) ([]connectorDefinition, e
 }
 
 func (r *ConnectorReader) ListForPrincipal(ctx context.Context, subject string) ([]connectorDefinition, error) {
+	return r.listForPrincipal(ctx, subject, "")
+}
+func (r *ConnectorReader) listForPrincipal(ctx context.Context, subject, ns string) ([]connectorDefinition, error) {
 	if r == nil || r.runtime == nil || subject == "" {
 		return nil, fmt.Errorf("preview connector reader requires a verified subject")
 	}
 	if namespacevisibility.IsAdministrator(ctx, subject) {
-		return r.ListAll(ctx)
+		return r.listAll(ctx, ns)
 	}
-	input := &scoped.Input{Subject: subject, Has: &scoped.InputHas{Subject: true}}
+	input := &scoped.Input{NamespaceId: ns, Subject: subject, Has: &scoped.InputHas{NamespaceId: true, Subject: true}}
 	value, err := r.runtime.InvokeComponent(ctx, dexec.ComponentRequest{Target: r.scoped, Input: input})
 	if err != nil {
 		return nil, err

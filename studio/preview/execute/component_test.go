@@ -17,7 +17,14 @@ import (
 	"github.com/viant/bindly/resource"
 	"github.com/viant/datly-studio/internal/datatest"
 	"github.com/viant/datly-studio/internal/readercomponent"
+	"github.com/viant/datly-studio/internal/writercomponent"
+	cactivate "github.com/viant/datly-studio/studio/connectors/activate"
+	creation "github.com/viant/datly-studio/studio/connectors/create"
+	cget "github.com/viant/datly-studio/studio/connectors/get"
+	caccess "github.com/viant/datly-studio/studio/connectors/store_access"
 	connectorcatalog "github.com/viant/datly-studio/studio/connectors/store_catalog"
+	cstatus "github.com/viant/datly-studio/studio/connectors/store_status"
+	cprobe "github.com/viant/datly-studio/studio/connectors/test"
 	versionget "github.com/viant/datly-studio/studio/report_versions/get"
 	inspection "github.com/viant/datly-studio/studio/report_versions/inspect"
 	versioncatalog "github.com/viant/datly-studio/studio/report_versions/store_catalog"
@@ -28,6 +35,7 @@ import (
 	gateway "github.com/viant/datly/gateway/http"
 	"github.com/viant/datly/mcp"
 	druntime "github.com/viant/datly/runtime"
+	rhandler "github.com/viant/datly/runtime/handler"
 	"github.com/viant/datly/runtime/registry"
 	dsql "github.com/viant/datly/sql"
 	dtag "github.com/viant/datly/tag"
@@ -109,6 +117,8 @@ SELECT records.*,type(records,'Record') FROM (SELECT * FROM records) records`
 		holder  embeddedHolder
 		in, out reflect.Type
 	}{
+		{cget.ConnectorComponent{}, reflect.TypeFor[cget.ConnectorGetInput](), reflect.TypeFor[cget.ConnectorGetOutput]()},
+		{caccess.ConnectorComponent{}, reflect.TypeFor[caccess.Input](), reflect.TypeFor[caccess.Output]()},
 		{versionget.VersionComponent{}, reflect.TypeFor[versionget.VersionGetInput](), reflect.TypeFor[versionget.VersionGetOutput]()},
 		{versioncatalog.VersionComponent{}, reflect.TypeFor[versioncatalog.Input](), reflect.TypeFor[versioncatalog.Output]()},
 		{reportget.ReportComponent{}, reflect.TypeFor[reportget.ReportGetInput](), reflect.TypeFor[reportget.ReportGetOutput]()},
@@ -165,6 +175,49 @@ SELECT records.*,type(records,'Record') FROM (SELECT * FROM records) records`
 		t.Fatal(err)
 	}
 	entries = append(entries, inspectEntry)
+
+	if err = resources.Register(creation.ConnectorDatlyResourceNamespace, creation.ConnectorDatlyResources); err != nil {
+		t.Fatal(err)
+	}
+	if err = resources.Register(cstatus.ConnectorDatlyResourceNamespace, cstatus.ConnectorDatlyResources); err != nil {
+		t.Fatal(err)
+	}
+	statusWriter, _, err := writercomponent.Compile(reflect.TypeFor[cstatus.ConnectorComponent](), reflect.TypeFor[cstatus.Input](), reflect.TypeFor[cstatus.Output](), resources, connector, db, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	entries = append(entries, statusWriter)
+	for _, route := range []struct {
+		holder, in, out reflect.Type
+		factory         func() (rhandler.TypedHandler, error)
+	}{
+		{reflect.TypeFor[creation.ConnectorComponent](), reflect.TypeFor[creation.ConnectorCreateInput](), reflect.TypeFor[creation.ConnectorCreateOutput](), creation.ConnectorComponent{}.DatlyHandler("NewConnectorCreate")},
+		{reflect.TypeFor[cprobe.Component](), reflect.TypeFor[cprobe.Input](), reflect.TypeFor[cprobe.Output](), cprobe.Component{}.DatlyHandler("NewTest")},
+		{reflect.TypeFor[cactivate.Component](), reflect.TypeFor[cactivate.Input](), reflect.TypeFor[cactivate.Output](), cactivate.Component{}.DatlyHandler("NewConnectorActivate")},
+	} {
+		field, _ := route.holder.FieldByName("Contract")
+		tag, _, err := dtag.ParseComponent(field.Tag)
+		if err != nil {
+			t.Fatal(err)
+		}
+		spec, err := (&bootstrap.RouteSource{HolderType: route.holder.Name(), FieldName: field.Name, PackagePath: route.holder.PkgPath(), Tag: tag}).Resolve(route.in, route.out)
+		if err != nil {
+			t.Fatal(err)
+		}
+		h, err := route.factory()
+		if err != nil {
+			t.Fatal(err)
+		}
+		artifact, err := bootstrap.BuildArtifact(bootstrap.ArtifactInput{Component: spec, InputType: route.in, OutputType: route.out, Resources: resources, Types: datatest.StudioAuthorizationTypes(t), CodecFactory: jwt.Factory, Handler: h, HandlerOwnedOutput: true})
+		if err != nil {
+			t.Fatal(err)
+		}
+		entry, err := artifact.Registration(registry.RegisteredComponent{})
+		if err != nil {
+			t.Fatal(err)
+		}
+		entries = append(entries, entry)
+	}
 
 	for _, entry := range entries {
 		entry.Capabilities.Connector = connector
@@ -235,4 +288,7 @@ SELECT records.*,type(records,'Record') FROM (SELECT * FROM records) records`
 	if err = db.QueryRowContext(ctx, `SELECT COUNT(*) FROM component_resource_files WHERE report_id='reader' AND namespace='__datly_compiled'`).Scan(&count); err != nil || count != 1 {
 		t.Fatalf("preview artifact count=%d err=%v", count, err)
 	}
+	t.Run("indexed replay", func(t *testing.T) {
+		checkIndexedReplay(t, db, httpHandler, jwt.Bearer(t, "owner"), source)
+	})
 }

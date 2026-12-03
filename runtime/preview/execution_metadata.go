@@ -49,7 +49,7 @@ func (d Dynamic) InspectExecutionMetadata(ctx context.Context, reportID string, 
 		input, inputErr = inspectPreviewInput(definition, contract, artifact)
 	}
 	if includeEffectiveWarmup {
-		initialized, err := d.initializeWarmupArtifact(sources, artifact)
+		initialized, err := d.initializeWarmupArtifact(sources, definition.NamespaceID, artifact)
 		if err != nil {
 			warmupErr = err
 		} else {

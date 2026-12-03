@@ -1,0 +1,176 @@
+package execute
+
+import (
+	"bytes"
+	"database/sql"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/stretchr/testify/require"
+	"github.com/viant/datly-studio/internal/connectorkey"
+	"github.com/viant/datly-studio/internal/namespaceaccess"
+	"github.com/viant/datly-studio/runtime/preview"
+	"github.com/viant/datly-studio/studio/host"
+	"github.com/viant/datly/observability"
+	druntime "github.com/viant/datly/runtime"
+)
+
+func checkIndexedReplay(t *testing.T, db *sql.DB, handler http.Handler, bearer, source string) {
+	ctx := t.Context()
+	exec := func(q string, args ...any) {
+		t.Helper()
+		_, err := db.ExecContext(ctx, q, args...)
+		require.NoError(t, err)
+	}
+	dest := func(marker string) string {
+		path := filepath.Join(t.TempDir(), "fixture.db")
+		data, err := sql.Open("sqlite", path)
+		require.NoError(t, err)
+		_, err = data.ExecContext(ctx, "CREATE TABLE records(ID INTEGER PRIMARY KEY, NAME TEXT); INSERT INTO records VALUES(1,?),(2,?)", marker, marker+"-cold")
+		require.NoError(t, err)
+		require.NoError(t, data.Close())
+		return path
+	}
+	east, west := namespaceaccess.ID("owner", "east"), namespaceaccess.ID("owner", "west")
+	for _, ns := range []struct{ id, name string }{{east, "east"}, {west, "west"}} {
+		exec("INSERT INTO namespaces(namespace_id,owner_id,name,title,status,created_at,updated_at) VALUES(?,'owner',?,?,'active',CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)", ns.id, ns.name, ns.name)
+	}
+	call := func(op string, args map[string]any, want int) map[string]any {
+		t.Helper()
+		body, err := json.Marshal(args)
+		require.NoError(t, err)
+		req := httptest.NewRequestWithContext(ctx, http.MethodPost, "/v1/studio/sdk/connectors."+op, bytes.NewReader(body))
+		req.Header.Set("Authorization", bearer)
+		req.Header.Set("Content-Type", "application/json")
+		res := httptest.NewRecorder()
+		handler.ServeHTTP(res, req)
+		require.Equal(t, want, res.Code, res.Body.String())
+		var out map[string]any
+		require.NoError(t, json.Unmarshal(res.Body.Bytes(), &out))
+		return out
+	}
+	for _, binding := range []struct{ scope, marker string }{{"", "global-primary"}, {east, "east-primary"}} {
+		path := dest(binding.marker)
+		create := map[string]any{"name": "analytics", "driver": "sqlite", "dsnTemplate": "file:" + path + "?mode=rw"}
+		test := map[string]any{"name": "analytics"}
+		activate := map[string]any{"name": "analytics", "etag": 1}
+		if binding.scope != "" {
+			create["scopeId"], test["scopeId"], activate["scopeId"] = east, east, east
+		}
+		require.Equal(t, "draft", call("create", create, 200)["status"])
+		call("activate", activate, 400)
+		if binding.scope != "" {
+			globalEvidence := func() string {
+				var snapshot string
+				require.NoError(t, db.QueryRowContext(ctx, "SELECT json_array(status,etag,last_test_status,last_test_error_code,last_tested_at,updated_at) FROM connectors WHERE name='analytics'").Scan(&snapshot))
+				return snapshot
+			}
+			before := globalEvidence()
+			require.NoError(t, os.Rename(path, path+".offline"))
+			require.Equal(t, "failed", call("test", test, 200)["status"])
+			call("activate", activate, 400)
+			require.Equal(t, before, globalEvidence())
+			require.NoError(t, os.Rename(path+".offline", path))
+		}
+		require.Equal(t, "passed", call("test", test, 200)["status"])
+		activate["etag"] = 99
+		call("activate", activate, 409)
+		activate["etag"] = 1
+		require.Equal(t, "active", call("activate", activate, 200)["status"])
+	}
+	source = strings.Replace(source, "$connector('main')", "$connector('analytics')", 1)
+	exec("UPDATE components SET default_connector_name='analytics' WHERE id='reader'")
+	physical := func(scope, name string) string {
+		key, err := connectorkey.Local(scope, name)
+		require.NoError(t, err)
+		return key
+	}
+	exec("INSERT INTO connectors(name,driver,dsn_template,owner_id,status,created_at,updated_at) VALUES('batch','sqlite',?,'owner','active',CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)", dest("global-batch"))
+	for _, binding := range []struct{ scope, name, marker string }{{east, "batch", "east-warmed"}, {west, "batch", "west-batch"}} {
+		exec("INSERT INTO connectors(name,driver,dsn_template,owner_id,status,created_at,updated_at) VALUES(?,'sqlite',?,'owner','active',CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)", physical(binding.scope, binding.name), dest(binding.marker))
+	}
+	cacheDir := t.TempDir()
+	dql := strings.Replace(source, "#define", "#setting($_ = $cache('records','10m').WithLocation('"+cacheDir+"'))\n#setting($_ = $cache_warmup('ID','IndexParameter=ID','Connector=batch','Limit=0'))\n#define($_ = $ID<*int>(query/id).Optional().WithPredicate(0,'equal','v','ID'))\n#define", 1)
+	dql = strings.Replace(dql, "SELECT * FROM records", `SELECT ID, NAME FROM records v ${predicate.Builder().CombineAnd($predicate.FilterGroup(0,"AND")).Build("WHERE")}`, 1)
+	exec("UPDATE component_versions SET namespace_id=?,authored_dql=?,generated_dql=?,source_revision=source_revision+1 WHERE report_id='reader'", east, dql, dql)
+	move := func(ns, name string) {
+		exec("UPDATE components SET namespace_id=?,namespace=? WHERE id='reader'", ns, name)
+		exec("UPDATE component_versions SET namespace_id=? WHERE report_id='reader'", ns)
+	}
+	move(east, "east")
+	logfile, err := os.Create(filepath.Join(t.TempDir(), "native.log"))
+	require.NoError(t, err)
+	defer logfile.Close()
+	enabled, sqlText := true, false
+	stdout := os.Stdout
+	os.Stdout = logfile
+	observer, err := druntime.NewObservability(druntime.ObservabilityConfig{Logging: &observability.Logging{EnableAudit: &enabled, EnableTracing: &enabled, IncludeSQL: &sqlText}})
+	os.Stdout = stdout
+	require.NoError(t, err)
+	defer observer.Shutdown(ctx)
+	h, err := host.NewAuthoring(host.AuthoringConfig{Config: host.Config{Observability: observer}})
+	require.NoError(t, err)
+	handler = h.Middleware(handler)
+	previewRequest := func(t *testing.T, ns string, id int) *httptest.ResponseRecorder {
+		t.Helper()
+		body, err := json.Marshal(map[string]any{"reportId": "reader", "versionNo": 1, "input": map[string]any{"input": map[string]int{"id": id}}})
+		require.NoError(t, err)
+		req := httptest.NewRequestWithContext(ctx, http.MethodPost, "/v1/studio/sdk/preview.execute", bytes.NewReader(body))
+		req.Header.Set("Authorization", bearer)
+		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set("X-Studio-Namespace", ns)
+		res := httptest.NewRecorder()
+		handler.ServeHTTP(res, req)
+		return res
+	}
+	request := func(t *testing.T, ns, want string, id int, hit bool) {
+		start, err := logfile.Stat()
+		require.NoError(t, err)
+		res := previewRequest(t, ns, id)
+		require.Equal(t, 200, res.Code, res.Body.String())
+		logs, err := os.ReadFile(logfile.Name())
+		require.NoError(t, err)
+		trace := logs[start.Size():]
+		var out Output
+		require.NoError(t, json.Unmarshal(res.Body.Bytes(), &out))
+		require.Contains(t, string(out.Data), want)
+		require.Contains(t, string(trace), "datly cache read")
+		if id == 2 {
+			require.Contains(t, string(trace), "found_warmup=false found_lazy=false")
+		}
+		require.Equal(t, hit, bytes.Contains(trace, []byte("found_warmup=true")))
+	}
+	t.Run("east local primary", func(t *testing.T) { request(t, east, "east-primary-cold", 2, false) })
+	warm := preview.Dynamic{StudioDB: db, ModulePath: h.ModulePath(), Observability: observer}
+	result, err := warm.Warmup(ctx, "reader", 1)
+	require.NoError(t, err)
+	require.Positive(t, result.Entries)
+	t.Run("east warmed", func(t *testing.T) { request(t, east, "east-warmed", 1, true) })
+	// Relocate the disposable reader to hold the DQL, component key, index and cache path constant.
+	move(west, "west")
+	t.Run("west isolated", func(t *testing.T) { request(t, west, "global-primary", 1, false) })
+	move(east, "east")
+	exec("UPDATE connectors SET dsn_template=? WHERE name=?", dest("east-batch-replaced"), physical(east, "batch"))
+	t.Run("warmup source redirected", func(t *testing.T) { request(t, east, "east-warmed", 1, true) })
+	exec("UPDATE connectors SET status='disabled' WHERE name=?", physical(east, "batch"))
+	t.Run("east batch disabled", func(t *testing.T) {
+		request(t, east, "east-warmed", 1, true)
+	})
+	// Update and disable the fixture binding directly until scoped management supports those operations.
+	primary := physical(east, "analytics")
+	exec("UPDATE connectors SET dsn_template=? WHERE name=?", dest("east-new-primary"), primary)
+	t.Run("redirected east primary", func(t *testing.T) { request(t, east, "east-new-primary-cold", 2, false) })
+	exec("UPDATE connectors SET status='disabled' WHERE name=?", primary)
+	t.Run("disabled east primary", func(t *testing.T) {
+		blocked := previewRequest(t, east, 2)
+		require.Equal(t, http.StatusConflict, blocked.Code, blocked.Body.String())
+		require.Contains(t, blocked.Body.String(), "connector is unavailable")
+	})
+	move(west, "west")
+	request(t, west, "global-primary", 1, false)
+}

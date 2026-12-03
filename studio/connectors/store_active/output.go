@@ -4,5 +4,5 @@ package store_active
 
 // Output is the generated output scaffold for connector.
 type Output struct {
-	Connectors []*StoredConnector `json:"connectors" parameter:"Connectors,kind=output,in=view,dataType=[]*github.com/viant/datly-studio/studio/connectors/store_active.StoredConnector" sql:"uri=studio_connectors_store_active_connector:sql/read.sql" view:"connector,type=StoredConnector,selectorNoLimit=true"`
+	Connectors []*StoredConnector `json:"connectors" parameter:"Connectors,kind=output,in=view,dataType=[]*github.com/viant/datly-studio/studio/connectors/store_active.StoredConnector" sql:"uri=studio_connectors_store_active_connector:sql/read.sql" view:"connector,type=StoredConnector,table=connectors,selectorNoLimit=true"`
 }
