@@ -51,6 +51,9 @@ func checkIndexedReplay(t *testing.T, db *sql.DB, handler http.Handler, bearer, 
 		handler.ServeHTTP(res, req)
 		require.Equal(t, want, res.Code, res.Body.String())
 		require.NotContains(t, res.Body.String(), "scoped:")
+		if want == http.StatusNoContent {
+			return nil
+		}
 		var out map[string]any
 		require.NoError(t, json.Unmarshal(res.Body.Bytes(), &out))
 		return out
@@ -215,5 +218,19 @@ func checkIndexedReplay(t *testing.T, db *sql.DB, handler http.Handler, bearer, 
 		require.Equal(t, "active", call("activate", args, 200)["status"])
 		request(t, east, "east-new-primary", 1, false)
 	})
-
+	t.Run("removed override restores global", func(t *testing.T) {
+		current := call("get", local, 200)
+		args := map[string]any{"scopeId": east, "name": "analytics", "etag": current["etag"]}
+		disabled := call("disable", args, 200)
+		call("delete", args, 409)
+		require.Equal(t, disabled["etag"], call("get", local, 200)["etag"])
+		require.Equal(t, http.StatusConflict, previewRequest(t, east, 1).Code)
+		args["etag"] = disabled["etag"]
+		call("delete", args, 204)
+		call("get", local, 404)
+		request(t, east, "global-primary", 1, false)
+		move(west, "west")
+		request(t, west, "global-primary", 1, false)
+		require.Equal(t, before, call("get", global, 200))
+	})
 }

@@ -68,6 +68,17 @@ func (input *Input) SetEditors(value []*BindingEditor) {
 	input.Has.Editors = true
 }
 
+func (input *Input) SetBlockedDefaults(value []*BlockedDefault) {
+	if input == nil {
+		return
+	}
+	input.BlockedDefaults = value
+	if input.Has == nil {
+		input.Has = &InputHas{}
+	}
+	input.Has.BlockedDefaults = true
+}
+
 func (input *Input) SetConnectors(value []*StoredConnector) {
 	if input == nil {
 		return

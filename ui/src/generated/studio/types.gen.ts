@@ -4632,6 +4632,7 @@ export type PostV1StudioSdkConnectorsDeleteData = {
     body: {
         etag: number;
         name: string;
+        scopeId?: string | null;
     };
     path?: never;
     query?: never;

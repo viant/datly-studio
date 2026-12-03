@@ -796,25 +796,41 @@ func (t *Transport) setConnectorStatus(ctx context.Context, operation string, in
 
 func (t *Transport) deleteConnector(ctx context.Context, input any) error {
 	var in struct {
-		Name string `json:"name"`
-		ETag int64  `json:"etag"`
+		ScopeID *string `json:"scopeId"`
+		Name    string  `json:"name"`
+		ETag    int64   `json:"etag"`
 	}
 	if err := decode(input, &in); err != nil {
 		return invalid(err)
 	}
-	used, err := t.connectorUsage(ctx, in.Name)
-	if err != nil {
-		return internal(err)
-	}
-	if used > 0 {
-		return &sdk.Error{Code: sdk.ErrorConflict, Message: "connector is referenced by a report"}
+	scope := ""
+	if in.ScopeID == nil {
+		used, err := t.connectorUsage(ctx, in.Name)
+		if err != nil {
+			return internal(err)
+		}
+		if used > 0 {
+			return &sdk.Error{Code: sdk.ErrorConflict, Message: "connector is referenced by a report"}
+		}
+	} else {
+		binding, err := t.exactConnector(ctx, in.Name, in.ScopeID, "edit")
+		if err != nil {
+			return err
+		}
+		scope = binding.ScopeID
 	}
 	now, etag := t.now(), in.ETag
-	err = t.writeConnectorStatus(ctx, "delete", "", &connectorstatus.StoredConnector{Name: in.Name, Etag: &etag, UpdatedAt: &now, DeletedAt: &now,
+	err := t.writeConnectorStatus(ctx, "delete", scope, &connectorstatus.StoredConnector{Name: in.Name, Etag: &etag, UpdatedAt: &now, DeletedAt: &now,
 		Has: &connectorstatus.StoredConnectorHas{Name: true, Etag: true, UpdatedAt: true, DeletedAt: true}})
 	if err != nil {
+		if errors.Is(err, connectorstatus.ErrEditDenied) {
+			return &sdk.Error{Code: sdk.ErrorForbidden, Message: "Studio authorization denied"}
+		}
 		var conflict *xhandler.Conflict
 		if errors.As(err, &conflict) {
+			if scope != "" {
+				return &sdk.Error{Code: sdk.ErrorConflict, Message: conflict.Reason}
+			}
 			return &sdk.Error{Code: sdk.ErrorNotFound, Message: "connector not found"}
 		}
 		return internal(err)

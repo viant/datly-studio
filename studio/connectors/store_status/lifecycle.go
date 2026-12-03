@@ -59,6 +59,9 @@ func (hooks *ConnectorStatusRules) Init(ctx context.Context, entity *StoredConne
 	case "disable":
 		entity.SetStatus("disabled")
 	case "delete":
+		if in.ScopeId != "" && len(in.BlockedDefaults) > 0 {
+			return &xhandler.Conflict{Entity: "connector", Field: "name", Reason: "binding is in use"}
+		}
 		if entity.DeletedAt == nil {
 			return fmt.Errorf("connector deletion timestamp is required")
 		}

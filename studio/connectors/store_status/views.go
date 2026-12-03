@@ -36,6 +36,11 @@ type BindingEditor struct {
 	GrantDocument string `json:"grantDocument,omitempty" sqlx:"grant_document"`
 }
 
+// BlockedDefault is generated canonical view metadata for connector.
+type BlockedDefault struct {
+	Id string `json:"id,omitempty" sqlx:"id"`
+}
+
 // CurrentConnectorView is generated canonical view metadata for connector.
 type CurrentConnectorView struct {
 	Name              string     `json:"name,omitempty" sqlx:"name,primaryKey"`

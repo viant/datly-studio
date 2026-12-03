@@ -16,6 +16,9 @@
 #define($_ = $Editors<[]*BindingEditor>(view/Editors).WithConnector('studio').WithColumnType('owner_id','string').WithColumnType('grant_document','string').WithLimit(0) /*
 ${embed:sql/editors.sql}
 */)
+#define($_ = $BlockedDefaults<[]*BlockedDefault>(view/BlockedDefaults).WithConnector('studio').WithColumnType('id','string').WithLimit(0) /*
+${embed:sql/blocked_defaults.sql}
+*/)
 #define($_ = $Connectors<[]*StoredConnector>(body/data))
 
 SELECT connector.*, type(connector, 'StoredConnector'),

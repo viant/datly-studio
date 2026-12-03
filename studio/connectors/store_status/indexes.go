@@ -106,6 +106,55 @@ func (index ConnectorHandlerEditorsGroupedByGrantDocument) Has(key string) bool 
 	return ok
 }
 
+type ConnectorHandlerBlockedDefaultsSlice []*BlockedDefault
+
+func ConnectorHandlerBlockedDefaultsIndexByIdKey(value *BlockedDefault) (string, bool) {
+	var zero string
+	if value == nil {
+		return zero, false
+	}
+	return value.Id, true
+}
+
+type ConnectorHandlerBlockedDefaultsIndexedById map[string]*BlockedDefault
+
+func (rows ConnectorHandlerBlockedDefaultsSlice) IndexById() (ConnectorHandlerBlockedDefaultsIndexedById, error) {
+	result := make(ConnectorHandlerBlockedDefaultsIndexedById)
+	for _, row := range rows {
+		key, ok := ConnectorHandlerBlockedDefaultsIndexByIdKey(row)
+		if !ok {
+			continue
+		}
+		if _, exists := result[key]; exists {
+			return nil, fmt.Errorf("ambiguous application index ConnectorHandlerBlockedDefaultsSlice.IndexById")
+		}
+		result[key] = row
+	}
+	return result, nil
+}
+func (index ConnectorHandlerBlockedDefaultsIndexedById) Has(key string) bool {
+	_, ok := index[key]
+	return ok
+}
+
+type ConnectorHandlerBlockedDefaultsGroupedById map[string][]*BlockedDefault
+
+func (rows ConnectorHandlerBlockedDefaultsSlice) GroupById() ConnectorHandlerBlockedDefaultsGroupedById {
+	result := make(ConnectorHandlerBlockedDefaultsGroupedById)
+	for _, row := range rows {
+		key, ok := ConnectorHandlerBlockedDefaultsIndexByIdKey(row)
+		if !ok {
+			continue
+		}
+		result[key] = append(result[key], row)
+	}
+	return result
+}
+func (index ConnectorHandlerBlockedDefaultsGroupedById) Has(key string) bool {
+	_, ok := index[key]
+	return ok
+}
+
 type ConnectorHandlerCurrentConnectorSlice []*CurrentConnectorView
 
 func ConnectorHandlerCurrentConnectorIndexByNameKey(value *CurrentConnectorView) (string, bool) {
@@ -497,6 +546,7 @@ func (index ConnectorHandlerCurrentConnectorGroupedByDeletedAt) Has(key time.Tim
 
 type ConnectorHandlerReadIndexes struct {
 	Editors                ConnectorHandlerEditorsSlice
+	BlockedDefaults        ConnectorHandlerBlockedDefaultsSlice
 	CurrentConnector       ConnectorHandlerCurrentConnectorSlice
 	CurrentConnectorByName ConnectorHandlerCurrentConnectorIndexedByName
 }
@@ -576,6 +626,70 @@ func BuildConnectorHandlerReadIndexes(ctx context.Context, input *Input) (*Conne
 			return nil, err
 		}
 		result.Editors = ConnectorHandlerEditorsSlice(cloned.([]*BindingEditor))
+	}
+	{
+		projection, err := metadata.Projection("BlockedDefaults")
+		if err != nil {
+			return nil, err
+		}
+		if (xshape.Runtime{}).IsNil(projection) {
+			return nil, fmt.Errorf("application read projection is unavailable: BlockedDefaults")
+		}
+		inputAccess, err := xshape.Linked(reflect.TypeOf((*Input)(nil)).Elem()).Accessor("BlockedDefaults")
+		if err != nil {
+			return nil, err
+		}
+		carrier, err := inputAccess.Get(input)
+		if err != nil {
+			return nil, err
+		}
+		value := carrier.Interface()
+		if projection.DirectOutput() && projection.RootHolder() != "" {
+			return nil, fmt.Errorf("direct application read cannot declare a root holder")
+		}
+		if !projection.DirectOutput() {
+			holder := projection.RootHolder()
+			if holder == "" {
+				return nil, fmt.Errorf("wrapped read projection requires a canonical root holder")
+			}
+			accessor, err := xshape.Linked(carrier.Type()).Accessor(holder)
+			if err != nil {
+				return nil, err
+			}
+			if _, err := (xshape.Collection[BlockedDefault]{}).Pointers(reflect.Zero(accessor.Type()).Interface()); err != nil {
+				return nil, err
+			}
+			root, present, err := accessor.GetOptional(value)
+			if err != nil {
+				return nil, err
+			}
+			if present {
+				value = root.Interface()
+			} else {
+				value = []*BlockedDefault(nil)
+			}
+		}
+		rows, err := (xshape.Collection[BlockedDefault]{}).Pointers(value)
+		if err != nil {
+			return nil, err
+		}
+		for ordinal, row := range rows {
+			if row == nil {
+				continue
+			}
+			loaded, err := projection.Fields(ordinal)
+			if err != nil {
+				return nil, err
+			}
+			if (xshape.Runtime{}).IsNil(loaded) || !loaded.Has("Id") {
+				return nil, fmt.Errorf("application index field was not loaded: BlockedDefaults.Id")
+			}
+		}
+		cloned, err := (xshape.Runtime{}).CloneValue(rows, xshape.CloneOptions{})
+		if err != nil {
+			return nil, err
+		}
+		result.BlockedDefaults = ConnectorHandlerBlockedDefaultsSlice(cloned.([]*BlockedDefault))
 	}
 	{
 		projection, err := metadata.Projection("CurrentConnector")

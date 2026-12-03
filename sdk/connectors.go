@@ -114,6 +114,7 @@ type ConnectorService interface {
 	DisableScoped(ctx context.Context, scopeID, name string, etag int64) (*Connector, error)
 	Disable(context.Context, string, int64) (*Connector, error)
 	Delete(context.Context, string, int64) error
+	DeleteScoped(ctx context.Context, scopeID, name string, etag int64) error
 }
 
 type connectorClient struct{ transport Transport }
@@ -170,6 +171,9 @@ func (c connectorClient) DisableScoped(ctx context.Context, scopeID, name string
 }
 func (c connectorClient) Disable(ctx context.Context, name string, etag int64) (*Connector, error) {
 	return invoke[Connector](ctx, c.transport, OperationConnectorDisable, connectorIdentity{Name: name, ETag: etag})
+}
+func (c connectorClient) DeleteScoped(ctx context.Context, scopeID, name string, etag int64) error {
+	return invokeEmpty(ctx, c.transport, OperationConnectorDelete, connectorIdentity{ScopeID: &scopeID, Name: name, ETag: etag})
 }
 func (c connectorClient) Delete(ctx context.Context, name string, etag int64) error {
 	return invokeEmpty(ctx, c.transport, OperationConnectorDelete, connectorIdentity{Name: name, ETag: etag})
