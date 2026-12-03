@@ -12,6 +12,7 @@ type Input struct {
 	OwnerId     string    `parameter:"OwnerId,kind=query,in=ownerId,dataType=string,required=true"`
 	Driver      string    `parameter:"Driver,kind=query,in=driver,dataType=string,required=true"`
 	Subject     string    `parameter:"Subject,kind=query,in=subject,dataType=string,required=true"`
+	ForView     bool      `parameter:"ForView,kind=query,in=forView,dataType=bool,required=false"`
 	Scoped      bool      `parameter:"Scoped,kind=query,in=scoped,dataType=bool,required=true"`
 	PageLimit   int       `parameter:"PageLimit,kind=query,in=pageLimit,dataType=int,required=true"`
 	PageOffset  int       `parameter:"PageOffset,kind=query,in=pageOffset,dataType=int,required=true"`
@@ -27,6 +28,7 @@ type InputHas struct {
 	OwnerId     bool
 	Driver      bool
 	Subject     bool
+	ForView     bool
 	Scoped      bool
 	PageLimit   bool
 	PageOffset  bool

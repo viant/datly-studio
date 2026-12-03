@@ -90,6 +90,17 @@ func (input *Input) SetSubject(value string) {
 	input.Has.Subject = true
 }
 
+func (input *Input) SetForView(value bool) {
+	if input == nil {
+		return
+	}
+	input.ForView = value
+	if input.Has == nil {
+		input.Has = &InputHas{}
+	}
+	input.Has.ForView = true
+}
+
 func (input *Input) SetScoped(value bool) {
 	if input == nil {
 		return

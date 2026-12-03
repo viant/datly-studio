@@ -18,6 +18,7 @@
 #define($_ = $OwnerId<string>(query/ownerId).Required())
 #define($_ = $Driver<string>(query/driver).Required())
 #define($_ = $Subject<string>(query/subject).Required())
+#define($_ = $ForView<bool>(query/forView))
 #define($_ = $Scoped<bool>(query/scoped).Required())
 #define($_ = $PageLimit<int>(query/pageLimit).Required())
 #define($_ = $PageOffset<int>(query/pageOffset).Required())

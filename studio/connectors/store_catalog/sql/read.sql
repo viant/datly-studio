@@ -3,7 +3,7 @@ SELECT connector.* FROM  (SELECT COALESCE(ns.namespace_id,'') AS scope_id, ns.ow
        c.last_test_error_code, c.last_tested_at, c.etag, c.created_at, c.updated_at
 FROM connectors c
 LEFT JOIN namespaces ns ON $ScopeId<>'' AND ns.namespace_id=$ScopeId AND ns.status='active' AND ns.deleted_at IS NULL
-WHERE (($ScopeId='' AND HEX(SUBSTR(c.name,1,7))<>HEX('scoped:')) OR ($ScopeId<>'' AND ns.owner_id IS NOT NULL AND HEX(c.name)=HEX($Name) AND $Scoped=TRUE)) AND c.deleted_at IS NULL
+WHERE (($ScopeId='' AND HEX(SUBSTR(c.name,1,7))<>HEX('scoped:')) OR ($ScopeId<>'' AND ns.owner_id IS NOT NULL AND HEX(c.name)=HEX($Name))) AND c.deleted_at IS NULL
   AND ($Name = '' OR c.name = $Name)
   AND ($Query = '' OR LOWER(c.name) LIKE $Query OR LOWER(c.description) LIKE $Query
        OR LOWER(c.driver) LIKE $Query OR LOWER(c.owner_id) LIKE $Query)
@@ -18,7 +18,7 @@ WHERE (($ScopeId='' AND HEX(SUBSTR(c.name,1,7))<>HEX('scoped:')) OR ($ScopeId<>'
         AND studio_sdk_acl.subject_type = 'user'
         AND studio_sdk_acl.subject_id = $Subject
         AND (($ScopeId='' AND studio_sdk_acl.can_view=TRUE) OR
-             ($ScopeId=studio_sdk_report.namespace_id AND $ScopeId<>'' AND studio_sdk_acl.can_edit=TRUE))
+             ($ScopeId=studio_sdk_report.namespace_id AND $ScopeId<>'' AND (($ForView=TRUE AND studio_sdk_acl.can_view=TRUE) OR ($ForView=FALSE AND studio_sdk_acl.can_edit=TRUE))))
   ))
 ORDER BY c.updated_at DESC, c.name ASC
 LIMIT $PageLimit OFFSET $PageOffset

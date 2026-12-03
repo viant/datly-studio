@@ -15,6 +15,7 @@
 
 #define($_ = $Jwt<string,*jwt.Claims>(header/Authorization).Required().WithCodec(JwtClaim).WithStatusCode(401))
 #define($_ = $Auth<*studioauth.Output>(component/GET:/v1/studio/auth/context).Required().WithPredicate(3, 'handler', 'studioauthorization.ConnectorRead'))
+#define($_ = $ScopeId<*string>(body/scopeId).WithTag('json:"scopeId,omitempty"'))
 #define($_ = $Name<string>(body/name).WithTag('json:"name"').Required().WithPredicate(2, 'equal', 'c', 'name'))
 #define($_ = $Item<*Connector>(output/view).WithTag('json:"-"'))
 #define($_ = $ResponseName<string>(output/body).WithTag('json:"name"'))
@@ -35,7 +36,7 @@
 #define($_ = $UpdatedAt<time.Time>(output/body).WithTag('json:"updatedAt"'))
 
 SELECT connectors.*, type(connectors, 'Connector'),
-       CAST(connectors.name AS string), CAST(connectors.driver AS string),
+       CAST(connectors.scope_id AS string), CAST(connectors.name AS string), CAST(connectors.driver AS string),
        CAST(connectors.dsn_template AS *string), CAST(connectors.secret_ref AS *string),
        CAST(connectors.dsn_configured AS bool), CAST(connectors.secret_configured AS bool),
        CAST(connectors.description AS *string), CAST(connectors.owner_id AS string),

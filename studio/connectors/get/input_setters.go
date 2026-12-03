@@ -29,6 +29,17 @@ func (input *ConnectorGetInput) SetAuth(value *studioauth.Output) {
 	input.Has.Auth = true
 }
 
+func (input *ConnectorGetInput) SetScopeId(value *string) {
+	if input == nil {
+		return
+	}
+	input.ScopeId = value
+	if input.Has == nil {
+		input.Has = &ConnectorGetInputHas{}
+	}
+	input.Has.ScopeId = true
+}
+
 func (input *ConnectorGetInput) SetName(value string) {
 	if input == nil {
 		return

@@ -9,6 +9,7 @@ import (
 
 	"github.com/viant/bindly/resource"
 
+	"github.com/viant/datly-studio/internal/connectorkey"
 	"github.com/viant/datly-studio/internal/namespacevisibility"
 	"github.com/viant/datly-studio/internal/readercomponent"
 	"github.com/viant/datly-studio/sdk"
@@ -50,22 +51,29 @@ func (t *Transport) readConnectorCatalog(ctx context.Context, request connectorC
 		scoped = false
 	}
 
-	if request.ScopeID != "" {
+	if request.ScopeID != "" && request.Permission == "edit" {
 		row, err := stored.LocalForEdit(ctx, runtime, principal.Subject, request.ScopeID, request.Name)
 		if err != nil {
 			return nil, err
 		}
 		return []*sdk.Connector{stored.Describe(row)}, nil
 	}
+	physicalName := request.Name
+	if request.ScopeID != "" {
+		physicalName, err = connectorkey.Local(request.ScopeID, request.Name)
+		if err != nil {
+			return nil, stored.ErrLocalEditDenied
+		}
+	}
 	search := ""
 	if query := strings.TrimSpace(request.Query); query != "" {
 		search = "%" + strings.ToLower(query) + "%"
 	}
 	value, err := runtime.InvokeComponent(ctx, dexec.ComponentRequest{Target: target,
-		Input: &stored.Input{Name: request.Name, Query: search, Status: request.Status,
+		Input: &stored.Input{ScopeId: request.ScopeID, ForView: request.Permission == "view", Name: physicalName, LogicalName: request.Name, Query: search, Status: request.Status,
 			OwnerId: request.OwnerID, Driver: request.Driver, Subject: principal.Subject, Scoped: scoped,
 			PageLimit: request.Limit, PageOffset: request.Offset,
-			Has: &stored.InputHas{Name: true, Query: true, Status: true, OwnerId: true,
+			Has: &stored.InputHas{LogicalName: true, ScopeId: true, ForView: true, Name: true, Query: true, Status: true, OwnerId: true,
 				Driver: true, Subject: true, Scoped: true, PageLimit: true, PageOffset: true}}})
 	if err != nil {
 		return nil, err
@@ -76,7 +84,7 @@ func (t *Transport) readConnectorCatalog(ctx context.Context, request connectorC
 	}
 	items = make([]*sdk.Connector, 0, len(output.Connectors))
 	for _, row := range output.Connectors {
-		if row == nil || request.Name != "" && row.Name != request.Name {
+		if row == nil || row.ScopeId != request.ScopeID || request.Name != "" && row.Name != request.Name {
 			return nil, errors.New("connector catalog returned a mismatched row")
 		}
 		item := stored.Describe(row)

@@ -631,12 +631,13 @@ func (t *Transport) createConnector(ctx context.Context, input, output any) erro
 
 func (t *Transport) getConnector(ctx context.Context, input, output any) error {
 	var in struct {
-		Name string `json:"name"`
+		ScopeID *string `json:"scopeId"`
+		Name    string  `json:"name"`
 	}
 	if err := decode(input, &in); err != nil {
 		return invalid(err)
 	}
-	value, err := t.getConnectorValue(ctx, in.Name, "view")
+	value, err := t.exactConnector(ctx, in.Name, in.ScopeID, "view")
 	if err != nil {
 		return err
 	}
@@ -673,8 +674,9 @@ func (t *Transport) listConnectors(ctx context.Context, input, output any) error
 }
 
 type connectorUpdate struct {
-	Name  string `json:"name"`
-	Input struct {
+	ScopeID *string `json:"scopeId"`
+	Name    string  `json:"name"`
+	Input   struct {
 		Driver, DSNTemplate, SecretRef, Description *string
 		Options                                     *json.RawMessage
 		ETag                                        int64
@@ -689,7 +691,7 @@ func (t *Transport) updateConnector(ctx context.Context, input, output any) erro
 	if in.Input.ETag <= 0 {
 		return invalid(errors.New("etag is required"))
 	}
-	current, err := t.getConnectorValue(ctx, in.Name, "edit")
+	current, err := t.exactConnector(ctx, in.Name, in.ScopeID, "edit")
 	if err != nil {
 		return err
 	}
@@ -711,7 +713,7 @@ func (t *Transport) updateConnector(ctx context.Context, input, output any) erro
 	}
 	now := t.now()
 	etag := in.Input.ETag
-	err = t.writeConnectorConfig(ctx, &connectorconfig.StoredConnector{
+	err = t.writeConnectorConfig(ctx, current.ScopeID, &connectorconfig.StoredConnector{
 		Name: in.Name, Driver: current.Driver, DsnTemplate: namespaceOptionalDescription(current.DSNTemplate),
 		SecretRef: namespaceOptionalDescription(current.SecretRef), Description: namespaceOptionalDescription(current.Description),
 		OptionsJson: options, Etag: &etag, UpdatedAt: &now,
@@ -719,11 +721,21 @@ func (t *Transport) updateConnector(ctx context.Context, input, output any) erro
 			SecretRef: true, Description: true, OptionsJson: true, Etag: true, UpdatedAt: true},
 	})
 	if err != nil {
+		if errors.Is(err, connectorconfig.ErrEditDenied) {
+			return &sdk.Error{Code: sdk.ErrorForbidden, Message: "Studio authorization denied"}
+		}
 		var conflict *xhandler.Conflict
 		if errors.As(err, &conflict) {
 			return &sdk.Error{Code: sdk.ErrorConflict, Message: "connector etag does not match"}
 		}
 		return internal(err)
+	}
+	if in.ScopeID != nil {
+		fresh, err := t.exactConnector(ctx, in.Name, in.ScopeID, "edit")
+		if err != nil {
+			return err
+		}
+		return assign(output, &fresh.Connector)
 	}
 	return t.getConnector(ctx, struct {
 		Name string `json:"name"`
@@ -744,7 +756,7 @@ func (t *Transport) setConnectorStatus(ctx context.Context, operation string, in
 	if operation == sdk.OperationConnectorDisable {
 		statusOperation = "disable"
 	} else {
-		current, err := t.statusConnector(ctx, in.Name, in.ScopeID)
+		current, err := t.exactConnector(ctx, in.Name, in.ScopeID, "edit")
 		if err != nil {
 			return err
 		}
@@ -770,7 +782,7 @@ func (t *Transport) setConnectorStatus(ctx context.Context, operation string, in
 		return internal(err)
 	}
 	if scope != "" {
-		current, err := t.statusConnector(ctx, in.Name, in.ScopeID)
+		current, err := t.exactConnector(ctx, in.Name, in.ScopeID, "edit")
 		if err != nil {
 			return err
 		}
@@ -817,7 +829,7 @@ func (t *Transport) testConnector(ctx context.Context, input, output any) error 
 	if err := decode(input, &in); err != nil {
 		return invalid(err)
 	}
-	value, err := t.statusConnector(ctx, in.Name, in.ScopeID)
+	value, err := t.exactConnector(ctx, in.Name, in.ScopeID, "edit")
 	if err != nil {
 		return err
 	}
@@ -858,19 +870,28 @@ func (t *Transport) testConnector(ctx context.Context, input, output any) error 
 	return assign(output, result)
 }
 
-func (t *Transport) statusConnector(ctx context.Context, name string, scope *string) (*connectorValue, error) {
+func (t *Transport) exactConnector(ctx context.Context, name string, scope *string, permission string) (*connectorValue, error) {
 	if scope == nil {
-		return t.getConnectorValue(ctx, name, "edit")
+		return t.getConnectorValue(ctx, name, permission)
 	}
 	if *scope == "" {
 		return nil, invalid(errors.New("local connector scopeId is required"))
 	}
-	rows, err := t.readConnectorCatalog(ctx, connectorCatalogRequest{Name: name, ScopeID: *scope, Permission: "edit", Limit: 2})
+	if principal, ok := sdk.PrincipalFromContext(ctx); !ok || principal.Subject == "" {
+		return nil, &sdk.Error{Code: sdk.ErrorForbidden, Message: "Studio principal is required"}
+	}
+	rows, err := t.readConnectorCatalog(ctx, connectorCatalogRequest{Name: name, ScopeID: *scope, Permission: permission, Limit: 2})
 	if errors.Is(err, exact.ErrLocalEditDenied) {
 		return nil, &sdk.Error{Code: sdk.ErrorForbidden, Message: "Studio authorization denied"}
 	}
 	if err != nil {
 		return nil, internal(err)
+	}
+	if len(rows) == 0 {
+		return nil, mapReadError(sql.ErrNoRows, "connector", name)
+	}
+	if len(rows) != 1 {
+		return nil, internal(errors.New("ambiguous connector binding"))
 	}
 	return &connectorValue{*rows[0]}, nil
 }

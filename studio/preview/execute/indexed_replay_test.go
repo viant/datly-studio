@@ -50,6 +50,7 @@ func checkIndexedReplay(t *testing.T, db *sql.DB, handler http.Handler, bearer, 
 		res := httptest.NewRecorder()
 		handler.ServeHTTP(res, req)
 		require.Equal(t, want, res.Code, res.Body.String())
+		require.NotContains(t, res.Body.String(), "scoped:")
 		var out map[string]any
 		require.NoError(t, json.Unmarshal(res.Body.Bytes(), &out))
 		return out
@@ -161,11 +162,34 @@ func checkIndexedReplay(t *testing.T, db *sql.DB, handler http.Handler, bearer, 
 	t.Run("east batch disabled", func(t *testing.T) {
 		request(t, east, "east-warmed", 1, true)
 	})
-	// Update and disable the fixture binding directly until scoped management supports those operations.
-	primary := physical(east, "analytics")
-	exec("UPDATE connectors SET dsn_template=? WHERE name=?", dest("east-new-primary"), primary)
+	local := map[string]any{"scopeId": east, "name": "analytics"}
+	global := map[string]any{"name": "analytics"}
+	before := call("get", global, 200)
+	old := call("get", local, 200)
+	require.Equal(t, before["etag"], old["etag"])
+	require.Equal(t, "active", old["status"])
+	patch := map[string]any{"scopeId": east, "name": "analytics", "input": map[string]any{"etag": old["etag"], "dsnTemplate": dest("east-new-primary")}}
+	updated := call("update", patch, 200)
+	require.Equal(t, "analytics", updated["name"])
+	require.Equal(t, "draft", updated["status"])
+	edited := call("get", local, 200)
+	patch["input"].(map[string]any)["dsnTemplate"] = "stale-destination"
+	call("update", patch, 409)
+	require.Equal(t, edited, call("get", local, 200))
+	require.Equal(t, "draft", edited["status"])
+	require.Equal(t, old["etag"].(float64)+1, edited["etag"])
+	require.Empty(t, edited["lastTestStatus"])
+	require.Empty(t, edited["lastTestedAt"])
+	activate := map[string]any{"scopeId": east, "name": "analytics", "etag": edited["etag"]}
+	call("activate", activate, 400)
+	move(west, "west")
+	request(t, west, "global-primary-cold", 2, false)
+	move(east, "east")
+	require.Equal(t, "passed", call("test", local, 200)["status"])
+	require.Equal(t, "active", call("activate", activate, 200)["status"])
+	require.Equal(t, before, call("get", global, 200))
 	t.Run("redirected east primary", func(t *testing.T) { request(t, east, "east-new-primary-cold", 2, false) })
-	exec("UPDATE connectors SET status='disabled' WHERE name=?", primary)
+	exec("UPDATE connectors SET status='disabled' WHERE name=?", physical(east, "analytics"))
 	t.Run("disabled east primary", func(t *testing.T) {
 		blocked := previewRequest(t, east, 2)
 		require.Equal(t, http.StatusConflict, blocked.Code, blocked.Body.String())

@@ -14484,6 +14484,10 @@
                 "properties": {
                   "name": {
                     "type": "string"
+                  },
+                  "scopeId": {
+                    "type": "string",
+                    "nullable": true
                   }
                 },
                 "required": [
@@ -14852,6 +14856,10 @@
                   },
                   "name": {
                     "type": "string"
+                  },
+                  "scopeId": {
+                    "type": "string",
+                    "nullable": true
                   }
                 },
                 "required": [

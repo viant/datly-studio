@@ -5,12 +5,15 @@ import (
 	"fmt"
 	"github.com/viant/datly-studio/internal/connectorinit"
 	"github.com/viant/datly-studio/internal/connectorkey"
+	"github.com/viant/datly-studio/internal/namespacevisibility"
 	xhandler "github.com/viant/xdatly/handler"
 	reflect "reflect"
 )
 
 // ConnectorConfigRules customizes role Input.Connectors.
-type ConnectorConfigRules struct{}
+type ConnectorConfigRules struct {
+	Input *Input `bind:"kind=input,required"`
+}
 
 func ConnectorConfigRulesDatlyType() reflect.Type {
 	return reflect.TypeOf((*ConnectorConfigRules)(nil)).Elem()
@@ -21,16 +24,31 @@ var (
 	ConnectorConfigRulesDatly = ConnectorConfigRulesDatlyType()
 )
 
-func (hooks *ConnectorConfigRules) Init(_ context.Context, entity *StoredConnector, state xhandler.LifecycleContext[StoredConnector, xhandler.NoParent, Output]) error {
-	if entity == nil || entity.Name == "" || entity.Etag == nil || entity.UpdatedAt == nil ||
-		entity.Has == nil || !entity.Has.Name || !entity.Has.Driver || !entity.Has.DsnTemplate ||
-		!entity.Has.SecretRef || !entity.Has.Description || !entity.Has.OptionsJson ||
-		!entity.Has.Etag || !entity.Has.UpdatedAt {
+func (hooks *ConnectorConfigRules) Init(ctx context.Context, entity *StoredConnector, state xhandler.LifecycleContext[StoredConnector, xhandler.NoParent, Output]) error {
+	if entity == nil || entity.Name == "" || entity.Etag == nil || entity.UpdatedAt == nil || state.Original == nil || !state.Original.Available() {
 		return fmt.Errorf("connector config requires a complete configuration snapshot and expected etag")
 	}
+	for _, field := range []string{"Name", "Driver", "DsnTemplate", "SecretRef", "Description", "OptionsJson", "Etag", "UpdatedAt"} {
+		if !state.Original.Has(field) {
+			return fmt.Errorf("connector config snapshot missing %s", field)
+		}
+	}
 	previous := state.Previous
-	if previous == nil || previous.DeletedAt != nil || connectorkey.ValidateName(previous.Name) != nil {
+	if previous == nil || previous.DeletedAt != nil {
 		return &xhandler.Conflict{Entity: "connector", Field: "name", Reason: "connector is absent or deleted"}
+	}
+	in := hooks.Input
+	if in != nil && in.ScopeId != "" {
+		key, err := connectorkey.Local(in.ScopeId, in.BindingName)
+		if err != nil || entity.Name != key || previous.Name != key || in.PhysicalName != key || len(in.Editors) != 1 || in.Editors[0] == nil {
+			return ErrEditDenied
+		}
+		editor := in.Editors[0]
+		if !namespacevisibility.CanManage(ctx, in.Actor, editor.OwnerId, &editor.GrantDocument) {
+			return ErrEditDenied
+		}
+	} else if connectorkey.ValidateName(previous.Name) != nil {
+		return ErrEditDenied
 	}
 	if previous.Etag == nil || *previous.Etag != *entity.Etag {
 		return &xhandler.Conflict{Entity: "connector", Field: "etag", Reason: "expected etag does not match"}

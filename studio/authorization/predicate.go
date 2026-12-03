@@ -172,7 +172,7 @@ func (p *ConnectorEdit) Compute(ctx context.Context, _ any) (*xpredicate.Criteri
 	if err := requireOwnedRows(p.Input, principal, "Connectors"); err != nil {
 		return nil, err
 	}
-	return connectorCriteriaForSubject(principal, "connector.name", "connector.owner_id", permissionEdit), nil
+	return connectorCriteriaForSubject(principal, "connector.name", "connector.owner_id", permissionEdit, ""), nil
 }
 func (p *NamespaceRead) Compute(ctx context.Context, _ any) (*xpredicate.Criteria, error) {
 	principal, err := subject(ctx, p.Input)
@@ -363,17 +363,24 @@ func connectorCriteria(ctx context.Context, input any, nameColumn, ownerColumn, 
 	if err != nil {
 		return nil, err
 	}
+	namespaceFilter := ""
+	if exact, ok := input.(interface{ ConnectorReadScope() *string }); ok && exact.ConnectorReadScope() != nil {
+		if *exact.ConnectorReadScope() == "" {
+			return nil, &xresponse.Error{Code: 400, Cause: errors.New("local connector scopeId is required")}
+		}
+		namespaceFilter = " AND studio_auth_report.namespace_id=connectors.scope_id"
+	}
 	if (permission == permissionView || permission == "can_run") && namespacevisibility.IsAdministrator(ctx, subject) {
 		return &xpredicate.Criteria{Expression: "1 = 1"}, nil
 	}
-	return connectorCriteriaForSubject(subject, nameColumn, ownerColumn, permission), nil
+	return connectorCriteriaForSubject(subject, nameColumn, ownerColumn, permission, namespaceFilter), nil
 }
 
-func connectorCriteriaForSubject(subject, nameColumn, ownerColumn, permission string) *xpredicate.Criteria {
+func connectorCriteriaForSubject(subject, nameColumn, ownerColumn, permission, namespaceFilter string) *xpredicate.Criteria {
 	return &xpredicate.Criteria{Expression: `(` + ownerColumn + ` = ? OR EXISTS (
 SELECT 1 FROM components studio_auth_report
 JOIN component_acl studio_auth_acl ON studio_auth_acl.report_id = studio_auth_report.id
-WHERE studio_auth_report.default_connector_name = ` + nameColumn + `
+WHERE studio_auth_report.default_connector_name = ` + nameColumn + namespaceFilter + `
   AND studio_auth_report.deleted_at IS NULL
   AND studio_auth_acl.subject_type = 'user'
   AND studio_auth_acl.subject_id = ?

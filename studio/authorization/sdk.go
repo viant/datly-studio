@@ -101,8 +101,9 @@ func (a SDKAuthorizer) Authorize(ctx context.Context, request sqltransport.Autho
 		}
 		return err
 	}
-	// Scoped probe and activation check exact edit authority in their native graphs.
-	if request.ConnectorScopeID != "" && (request.Operation == sdk.OperationConnectorTest || request.Operation == sdk.OperationConnectorActivate) {
+	// Scoped reads check binding visibility in the catalog. Scoped mutations
+	// also check edit and namespace management authority in the native writer.
+	if request.ConnectorScopeID != "" && (request.Operation == sdk.OperationConnectorTest || request.Operation == sdk.OperationConnectorActivate || request.Operation == sdk.OperationConnectorGet || request.Operation == sdk.OperationConnectorUpdate) {
 		return nil
 	}
 	if request.ConnectorName != "" {

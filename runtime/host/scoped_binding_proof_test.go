@@ -15,6 +15,9 @@ import (
 	"github.com/viant/datly-studio/internal/namespaceaccess"
 	"github.com/viant/datly-studio/runtime/preview"
 	"github.com/viant/datly-studio/sdk"
+	"github.com/viant/datly-studio/sdk/connectivity"
+	sqltransport "github.com/viant/datly-studio/sdk/transport/sql"
+	"github.com/viant/datly-studio/studio/authorization"
 	"github.com/viant/datly/exec"
 	druntime "github.com/viant/datly/runtime"
 	"github.com/viant/datly/spec"
@@ -95,7 +98,23 @@ func TestPublishedScopedReaderReload(t *testing.T) {
 	entries, err := os.ReadDir(cacheDir)
 	require.NoError(t, err)
 	require.NotEmpty(t, entries)
-	modify("UPDATE connectors SET dsn_template=?,etag=etag+1 WHERE name=?", destination("replacement", "east-replaced"), eastKey)
+	authorizer, err := authorization.NewSDKAuthorizer(s.studio)
+	require.NoError(t, err)
+	defer authorizer.Close(ctx)
+	client, err := sdk.NewClient(&sqltransport.Transport{DB: s.studio, Authorizer: authorizer, Probe: connectivity.SQLProbe{}})
+	require.NoError(t, err)
+	owner := sdk.WithPrincipal(ctx, sdk.Principal{Subject: "owner"})
+	api := client.Connectors()
+	binding, err := api.GetScoped(owner, east, "analytics")
+	require.NoError(t, err)
+	replacement := destination("replacement", "east-replaced")
+	edited, err := api.UpdateScoped(owner, east, "analytics", sdk.UpdateConnectorInput{DSNTemplate: &replacement, ETag: binding.ETag})
+	require.NoError(t, err)
+	probe, err := api.TestScoped(owner, east, "analytics")
+	require.NoError(t, err)
+	require.Equal(t, "passed", probe.Status)
+	_, err = api.ActivateScoped(owner, east, "analytics", edited.ETag)
+	require.NoError(t, err)
 	inspectAndPreview("east", "replacement", "east-replaced")
 	published("east", "east-original", "original")
 	published("west", "alpha-101", "name")

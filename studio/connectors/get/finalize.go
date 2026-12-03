@@ -53,3 +53,5 @@ func (output *ConnectorGetOutput) Finalize(ctx context.Context) error {
 	output.UpdatedAt = connector.UpdatedAt
 	return nil
 }
+
+func (in *ConnectorGetInput) ConnectorReadScope() *string { return in.ScopeId }
