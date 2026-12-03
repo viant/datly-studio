@@ -4596,6 +4596,7 @@ export type PostV1StudioSdkConnectorsActivateData = {
     body: {
         etag: number;
         name: string;
+        scopeId?: string | null;
     };
     path?: never;
     query?: never;
@@ -4806,6 +4807,7 @@ export type PostV1StudioSdkConnectorsTablesResponse = PostV1StudioSdkConnectorsT
 export type PostV1StudioSdkConnectorsTestData = {
     body: {
         name: string;
+        scopeId?: string | null;
     };
     path?: never;
     query?: never;

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"github.com/viant/datly-studio/internal/connectorkey"
+	"github.com/viant/datly-studio/internal/namespacevisibility"
 	xhandler "github.com/viant/xdatly/handler"
 	reflect "reflect"
 )
@@ -25,13 +26,26 @@ var (
 	ConnectorStatusRulesDatly = ConnectorStatusRulesDatlyType()
 )
 
-func (hooks *ConnectorStatusRules) Init(_ context.Context, entity *StoredConnector, state xhandler.LifecycleContext[StoredConnector, xhandler.NoParent, Output]) error {
+func (hooks *ConnectorStatusRules) Init(ctx context.Context, entity *StoredConnector, state xhandler.LifecycleContext[StoredConnector, xhandler.NoParent, Output]) error {
 	if hooks.Input == nil || entity == nil || entity.Name == "" || entity.UpdatedAt == nil || entity.Etag == nil {
 		return fmt.Errorf("connector status requires operation, name, timestamp and expected etag")
 	}
 	previous := state.Previous
-	if previous == nil || previous.DeletedAt != nil || connectorkey.ValidateName(previous.Name) != nil {
+	if previous == nil || previous.DeletedAt != nil {
 		return &xhandler.Conflict{Entity: "connector", Field: "name", Reason: "connector is absent or deleted"}
+	}
+	in := hooks.Input
+	if in.ScopeId != "" {
+		key, err := connectorkey.Local(in.ScopeId, in.BindingName)
+		if err != nil || entity.Name != key || previous.Name != key || in.PhysicalName != key || len(in.Editors) != 1 || in.Editors[0] == nil {
+			return ErrEditDenied
+		}
+		editor := in.Editors[0]
+		if !namespacevisibility.CanManage(ctx, in.Actor, editor.OwnerId, &editor.GrantDocument) {
+			return ErrEditDenied
+		}
+	} else if connectorkey.ValidateName(previous.Name) != nil {
+		return ErrEditDenied
 	}
 	if previous.Etag == nil || *previous.Etag != *entity.Etag {
 		return &xhandler.Conflict{Entity: "connector", Field: "etag", Reason: "expected etag does not match"}
@@ -52,8 +66,8 @@ func (hooks *ConnectorStatusRules) Init(_ context.Context, entity *StoredConnect
 		entity.SetDeletedAt(entity.DeletedAt)
 	case "probe":
 		if entity.LastTestStatus == nil || (*entity.LastTestStatus != "passed" && *entity.LastTestStatus != "failed") ||
-			entity.LastTestedAt == nil || entity.Has == nil || !entity.Has.LastTestStatus ||
-			!entity.Has.LastTestErrorCode || !entity.Has.LastTestedAt {
+			entity.LastTestedAt == nil || state.Original == nil || !state.Original.Has("LastTestStatus") ||
+			!state.Original.Has("LastTestErrorCode") || !state.Original.Has("LastTestedAt") {
 			return fmt.Errorf("connector probe requires status, error code and tested timestamp")
 		}
 		// Keep the public etag unchanged while matching the version read before

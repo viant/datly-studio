@@ -5692,8 +5692,9 @@ type POSTv1studiosdkcomponentsUpdateParams struct {
 
 // POSTv1studiosdkconnectorsActivateJSONBody defines parameters for POSTv1studiosdkconnectorsActivate.
 type POSTv1studiosdkconnectorsActivateJSONBody struct {
-	Etag int64  `json:"etag"`
-	Name string `json:"name"`
+	Etag    int64   `json:"etag"`
+	Name    string  `json:"name"`
+	ScopeId *string `json:"scopeId,omitempty"`
 }
 
 // POSTv1studiosdkconnectorsDeleteJSONBody defines parameters for POSTv1studiosdkconnectorsDelete.
@@ -5757,7 +5758,8 @@ type POSTv1studiosdkconnectorsTablesJSONBody struct {
 
 // POSTv1studiosdkconnectorsTestJSONBody defines parameters for POSTv1studiosdkconnectorsTest.
 type POSTv1studiosdkconnectorsTestJSONBody struct {
-	Name string `json:"name"`
+	Name    string  `json:"name"`
+	ScopeId *string `json:"scopeId,omitempty"`
 }
 
 // POSTv1studiosdkconnectorsTestSqlJSONBody defines parameters for POSTv1studiosdkconnectorsTestSql.

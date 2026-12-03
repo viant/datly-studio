@@ -2109,6 +2109,26 @@ FROM (SELECT status,COUNT(*) AS product_count FROM components GROUP BY status) s
 	if status != http.StatusOK || bytes.Contains(body, []byte(`"isError":true`)) || !bytes.Contains(body, []byte(`"status":"passed"`)) || bytes.Contains(body, []byte(dsn)) {
 		t.Fatalf("static MCP connector probe status=%d body=%s", status, body)
 	}
+	t.Run("scoped connector probe and activation", func(t *testing.T) {
+		scope := namespaceaccess.ID("alice", "production.audit")
+		name := "local-probe-example"
+		for _, step := range []struct {
+			op   string
+			args map[string]any
+			want string
+		}{
+			{"create", map[string]any{"name": name, "driver": "sqlite"}, "draft"},
+			{"create", map[string]any{"scopeId": scope, "name": name, "driver": "sqlite", "dsnTemplate": dsn}, "draft"},
+			{"test", map[string]any{"scopeId": scope, "name": name}, "passed"},
+			{"activate", map[string]any{"scopeId": scope, "name": name, "etag": 1}, "active"},
+			{"get", map[string]any{"name": name}, "draft"},
+		} {
+			status, body := mcpCall(staticMCP, "Bearer "+token, nil, "tools/call", "studio.sdk.connectors."+step.op, step.args)
+			if status != http.StatusOK || bytes.Contains(body, []byte(`"isError":true`)) || !bytes.Contains(body, []byte(`"status":"`+step.want+`"`)) {
+				t.Fatalf("%s expected %s: %d %s", step.op, step.want, status, body)
+			}
+		}
+	})
 	for _, literal := range []string{"DATE '2026-11-10'", "TIMESTAMP '2026-11-10 00:00:00+00'"} {
 		status, body = mcpCall(staticMCP, "Bearer "+token, nil, "tools/call", "studio.sdk.connectors.test_sql", map[string]any{"name": "main", "input": map[string]any{"sql": "SELECT " + literal + " AS event_date", "limit": 1}})
 		if status != 200 || !bytes.Contains(body, []byte(`"isError":true`)) || !bytes.Contains(body, []byte("runtime_sql_parse")) || bytes.Contains(body, []byte("2026-11-10")) {

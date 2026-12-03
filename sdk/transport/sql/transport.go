@@ -36,6 +36,7 @@ import (
 	"github.com/viant/datly-studio/sdk/connectivity"
 	publicationstore "github.com/viant/datly-studio/sdk/transport/sql/internal/publications"
 	"github.com/viant/datly-studio/studio/codeccatalog"
+	exact "github.com/viant/datly-studio/studio/connectors/store_catalog"
 	connectorconfig "github.com/viant/datly-studio/studio/connectors/store_config"
 	connectorinsert "github.com/viant/datly-studio/studio/connectors/store_insert"
 	connectorstatus "github.com/viant/datly-studio/studio/connectors/store_status"
@@ -113,13 +114,14 @@ func (f RuntimeHostProbeFunc) ProbeRuntime(ctx context.Context) (*sdk.RuntimeHos
 // AuthorizationRequest describes one SDK operation without leaking storage or
 // generated-component types to the authorization implementation.
 type AuthorizationRequest struct {
-	Operation     string
-	ReportID      string
-	VersionNo     string
-	ConnectorName string
-	NamespaceName string
-	OwnerID       string
-	Permission    string
+	ConnectorScopeID string
+	Operation        string
+	ReportID         string
+	VersionNo        string
+	ConnectorName    string
+	NamespaceName    string
+	OwnerID          string
+	Permission       string
 }
 
 // Authorizer is mandatory for the in-process SQL transport. HTTP transports
@@ -470,6 +472,7 @@ func (t *Transport) authorize(ctx context.Context, operation string, input any) 
 		return &sdk.Error{Code: sdk.ErrorForbidden, Message: "Studio authorization is required"}
 	}
 	var identity struct {
+		ScopeID   string `json:"scopeId"`
 		ReportID  string `json:"reportId"`
 		VersionNo int    `json:"versionNo"`
 		ID        string `json:"id"`
@@ -539,7 +542,7 @@ func (t *Transport) authorize(ctx context.Context, operation string, input any) 
 	if identity.VersionNo > 0 {
 		version = strconv.Itoa(identity.VersionNo)
 	}
-	if err := t.Authorizer.Authorize(ctx, AuthorizationRequest{Operation: operation, ReportID: reportID, VersionNo: version, ConnectorName: connectorName, NamespaceName: namespaceName, OwnerID: identity.OwnerID, Permission: permission}); err != nil {
+	if err := t.Authorizer.Authorize(ctx, AuthorizationRequest{Operation: operation, ReportID: reportID, VersionNo: version, ConnectorName: connectorName, ConnectorScopeID: identity.ScopeID, NamespaceName: namespaceName, OwnerID: identity.OwnerID, Permission: permission}); err != nil {
 		var sdkErr *sdk.Error
 		if errors.As(err, &sdkErr) {
 			return err
@@ -729,28 +732,34 @@ func (t *Transport) updateConnector(ctx context.Context, input, output any) erro
 
 func (t *Transport) setConnectorStatus(ctx context.Context, operation string, input, output any) error {
 	var in struct {
-		Name string `json:"name"`
-		ETag int64  `json:"etag"`
+		ScopeID *string `json:"scopeId"`
+		Name    string  `json:"name"`
+		ETag    int64   `json:"etag"`
 	}
 	if err := decode(input, &in); err != nil {
 		return invalid(err)
 	}
+	scope := ""
 	statusOperation := "activate"
 	if operation == sdk.OperationConnectorDisable {
 		statusOperation = "disable"
 	} else {
-		current, err := t.getConnectorValue(ctx, in.Name, "edit")
+		current, err := t.statusConnector(ctx, in.Name, in.ScopeID)
 		if err != nil {
 			return err
 		}
+		scope = current.ScopeID
 		if current.LastTestStatus != "passed" {
 			return invalid(errors.New("connector must pass a connectivity test before activation"))
 		}
 	}
 	now, etag := t.now(), in.ETag
-	err := t.writeConnectorStatus(ctx, statusOperation, &connectorstatus.StoredConnector{Name: in.Name, Etag: &etag, UpdatedAt: &now,
+	err := t.writeConnectorStatus(ctx, statusOperation, scope, &connectorstatus.StoredConnector{Name: in.Name, Etag: &etag, UpdatedAt: &now,
 		Has: &connectorstatus.StoredConnectorHas{Name: true, Etag: true, UpdatedAt: true}})
 	if err != nil {
+		if errors.Is(err, connectorstatus.ErrEditDenied) {
+			return &sdk.Error{Code: sdk.ErrorForbidden, Message: "Studio authorization denied"}
+		}
 		if errors.Is(err, connectorstatus.ErrProbeRequired) {
 			return invalid(err)
 		}
@@ -759,6 +768,13 @@ func (t *Transport) setConnectorStatus(ctx context.Context, operation string, in
 			return &sdk.Error{Code: sdk.ErrorConflict, Message: "connector etag does not match"}
 		}
 		return internal(err)
+	}
+	if scope != "" {
+		current, err := t.statusConnector(ctx, in.Name, in.ScopeID)
+		if err != nil {
+			return err
+		}
+		return assign(output, &current.Connector)
 	}
 	return t.getConnector(ctx, struct {
 		Name string `json:"name"`
@@ -781,7 +797,7 @@ func (t *Transport) deleteConnector(ctx context.Context, input any) error {
 		return &sdk.Error{Code: sdk.ErrorConflict, Message: "connector is referenced by a report"}
 	}
 	now, etag := t.now(), in.ETag
-	err = t.writeConnectorStatus(ctx, "delete", &connectorstatus.StoredConnector{Name: in.Name, Etag: &etag, UpdatedAt: &now, DeletedAt: &now,
+	err = t.writeConnectorStatus(ctx, "delete", "", &connectorstatus.StoredConnector{Name: in.Name, Etag: &etag, UpdatedAt: &now, DeletedAt: &now,
 		Has: &connectorstatus.StoredConnectorHas{Name: true, Etag: true, UpdatedAt: true, DeletedAt: true}})
 	if err != nil {
 		var conflict *xhandler.Conflict
@@ -795,12 +811,13 @@ func (t *Transport) deleteConnector(ctx context.Context, input any) error {
 
 func (t *Transport) testConnector(ctx context.Context, input, output any) error {
 	var in struct {
-		Name string `json:"name"`
+		ScopeID *string `json:"scopeId"`
+		Name    string  `json:"name"`
 	}
 	if err := decode(input, &in); err != nil {
 		return invalid(err)
 	}
-	value, err := t.getConnectorValue(ctx, in.Name, "edit")
+	value, err := t.statusConnector(ctx, in.Name, in.ScopeID)
 	if err != nil {
 		return err
 	}
@@ -821,11 +838,14 @@ func (t *Transport) testConnector(ctx context.Context, input, output any) error 
 	}
 	now, etag := t.now(), value.ETag
 	status, code, testedAt := result.Status, namespaceOptionalDescription(result.ErrorCode), result.TestedAt
-	err = t.writeConnectorStatus(ctx, "probe", &connectorstatus.StoredConnector{Name: value.Name, Etag: &etag, UpdatedAt: &now,
+	err = t.writeConnectorStatus(ctx, "probe", value.ScopeID, &connectorstatus.StoredConnector{Name: value.Name, Etag: &etag, UpdatedAt: &now,
 		LastTestStatus: &status, LastTestErrorCode: code, LastTestedAt: &testedAt,
 		Has: &connectorstatus.StoredConnectorHas{Name: true, Etag: true, UpdatedAt: true,
 			LastTestStatus: true, LastTestErrorCode: true, LastTestedAt: true}})
 	if err != nil {
+		if errors.Is(err, connectorstatus.ErrEditDenied) {
+			return &sdk.Error{Code: sdk.ErrorForbidden, Message: "Studio authorization denied"}
+		}
 		var conflict *xhandler.Conflict
 		if errors.As(err, &conflict) {
 			return &sdk.Error{Code: sdk.ErrorConflict, Message: "connector changed during connectivity test"}
@@ -836,6 +856,23 @@ func (t *Transport) testConnector(ctx context.Context, input, output any) error 
 		return assign(output, result)
 	}
 	return assign(output, result)
+}
+
+func (t *Transport) statusConnector(ctx context.Context, name string, scope *string) (*connectorValue, error) {
+	if scope == nil {
+		return t.getConnectorValue(ctx, name, "edit")
+	}
+	if *scope == "" {
+		return nil, invalid(errors.New("local connector scopeId is required"))
+	}
+	rows, err := t.readConnectorCatalog(ctx, connectorCatalogRequest{Name: name, ScopeID: *scope, Permission: "edit", Limit: 2})
+	if errors.Is(err, exact.ErrLocalEditDenied) {
+		return nil, &sdk.Error{Code: sdk.ErrorForbidden, Message: "Studio authorization denied"}
+	}
+	if err != nil {
+		return nil, internal(err)
+	}
+	return &connectorValue{*rows[0]}, nil
 }
 
 type connectorValue struct{ sdk.Connector }

@@ -101,6 +101,10 @@ func (a SDKAuthorizer) Authorize(ctx context.Context, request sqltransport.Autho
 		}
 		return err
 	}
+	// Scoped probe and activation check exact edit authority in their native graphs.
+	if request.ConnectorScopeID != "" && (request.Operation == sdk.OperationConnectorTest || request.Operation == sdk.OperationConnectorActivate) {
+		return nil
+	}
 	if request.ConnectorName != "" {
 		return a.connector(ctx, principal.Subject, request.ConnectorName, request.Permission)
 	}

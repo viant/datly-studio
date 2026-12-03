@@ -9,8 +9,10 @@ import (
 
 	"github.com/viant/datly-studio/internal/connectorcatalog"
 	"github.com/viant/datly-studio/internal/publisherguard"
+	"github.com/viant/datly-studio/sdk"
 	"github.com/viant/datly-studio/sdk/connectivity"
 	studioauth "github.com/viant/datly-studio/studio/auth/reader"
+	exact "github.com/viant/datly-studio/studio/connectors/store_catalog"
 	stored "github.com/viant/datly-studio/studio/connectors/store_status"
 	"github.com/viant/datly/exec"
 	rhandler "github.com/viant/datly/runtime/handler"
@@ -22,9 +24,10 @@ import (
 )
 
 type Input struct {
-	Jwt  *jwt.Claims        `parameter:"Jwt,kind=header,in=Authorization,dataType=string,errorCode=401,required=true" codec:"JwtClaim"`
-	Auth *studioauth.Output `parameter:"Auth,kind=component,in=GET:/v1/studio/auth/context,dataType=*studioauth.Output,required=true"`
-	Name string             `parameter:"Name,kind=body,in=name,dataType=string,required=true" json:"name"`
+	Jwt     *jwt.Claims        `parameter:"Jwt,kind=header,in=Authorization,dataType=string,errorCode=401,required=true" codec:"JwtClaim"`
+	Auth    *studioauth.Output `parameter:"Auth,kind=component,in=GET:/v1/studio/auth/context,dataType=*studioauth.Output,required=true"`
+	ScopeID *string            `parameter:"ScopeID,kind=body,in=scopeId,dataType=*string" json:"scopeId,omitempty"`
+	Name    string             `parameter:"Name,kind=body,in=name,dataType=string,required=true" json:"name"`
 }
 
 type Output struct {
@@ -57,7 +60,37 @@ func (*handler) Exec(ctx context.Context, session xhandler.Session, input *Input
 	if input == nil || output == nil {
 		return fmt.Errorf("connector test input and output are required")
 	}
-	connector, err := connectorcatalog.ForProbe(ctx, session, input.Jwt, input.Auth, input.Name)
+	if session == nil || session.Binder() == nil {
+		return fmt.Errorf("connector test handler session is required")
+	}
+	value, found, err := session.Binder().Lookup(ctx, exec.ComponentInvokerKey)
+	if err != nil {
+		return err
+	}
+	invoker, ok := value.(exec.ComponentInvoker)
+	if !found || !ok {
+		return fmt.Errorf("Datly component invoker is unavailable")
+	}
+	var connector *sdk.Connector
+	if input.ScopeID == nil {
+		connector, err = connectorcatalog.ForProbe(ctx, session, input.Jwt, input.Auth, input.Name)
+	} else {
+		if input.Jwt == nil || input.Auth == nil || input.Auth.Auth == nil || input.Jwt.Subject == "" || input.Jwt.Subject != input.Auth.Auth.Subject {
+			return publisherguard.PublicError(403, "verified Studio principal is required")
+		}
+		ctx, err = connectorcatalog.ScopedContext(ctx, session, *input.ScopeID)
+		if err != nil {
+			return err
+		}
+		row, readErr := exact.LocalForEdit(ctx, invoker, input.Jwt.Subject, *input.ScopeID, input.Name)
+		if errors.Is(readErr, exact.ErrLocalEditDenied) {
+			return publisherguard.PublicError(403, "Studio authorization denied")
+		}
+		if readErr != nil {
+			return readErr
+		}
+		connector = exact.Describe(row)
+	}
 	if err != nil {
 		return err
 	}
@@ -70,17 +103,6 @@ func (*handler) Exec(ctx context.Context, session xhandler.Session, input *Input
 		status = result.Status
 	}
 	now := time.Now().UTC()
-	if session == nil || session.Binder() == nil {
-		return fmt.Errorf("connector test handler session is required")
-	}
-	value, found, err := session.Binder().Lookup(ctx, exec.ComponentInvokerKey)
-	if err != nil {
-		return err
-	}
-	invoker, ok := value.(exec.ComponentInvoker)
-	if !found || !ok {
-		return fmt.Errorf("Datly component invoker is unavailable")
-	}
 	etag := connector.ETag
 	row := &stored.StoredConnector{Name: connector.Name, Etag: &etag, UpdatedAt: &now,
 		LastTestStatus: &status, LastTestErrorCode: optional(code), LastTestedAt: &now,
@@ -88,12 +110,21 @@ func (*handler) Exec(ctx context.Context, session xhandler.Session, input *Input
 			LastTestStatus: true, LastTestErrorCode: true, LastTestedAt: true}}
 	write := &stored.Input{}
 	write.SetOperation("probe")
+	if input.ScopeID != nil {
+		ctx = exec.WithTransactionIsolation(ctx, exec.IsolationSerializable)
+		if err = write.SetLocalTarget(connector.ScopeID, connector.Name, input.Jwt.Subject, row); err != nil {
+			return err
+		}
+	}
 	write.SetConnectors([]*stored.StoredConnector{row})
 	value, err = invoker.InvokeComponent(ctx, exec.ComponentRequest{Target: exec.ComponentTarget{
 		Component: spec.Key{Kind: spec.KindComponent, Scope: reflect.TypeFor[stored.ConnectorComponent]().PkgPath(), Name: "connector"},
 		Route:     spec.RouteRef{Method: "PATCH", Path: "/_studio/connector-store/status"},
 	}, Input: write})
 	if err != nil {
+		if errors.Is(err, stored.ErrEditDenied) {
+			return publisherguard.PublicError(403, "Studio authorization denied")
+		}
 		var conflict *xhandler.Conflict
 		if errors.As(err, &conflict) {
 			return publisherguard.PublicError(409, "connector changed during connectivity test")
@@ -101,7 +132,7 @@ func (*handler) Exec(ctx context.Context, session xhandler.Session, input *Input
 		return err
 	}
 	updated, ok := value.(*stored.Output)
-	if !ok || updated == nil || len(updated.Data) != 1 || updated.Data[0] == nil || updated.Data[0].Name != connector.Name {
+	if !ok || updated == nil || len(updated.Data) != 1 || updated.Data[0] == nil || updated.Data[0].Name != row.Name {
 		return fmt.Errorf("connector test writer returned %T without one matching row", value)
 	}
 	*output = Output{Name: connector.Name, Status: status, ErrorCode: code, Message: message, TestedAt: now}
