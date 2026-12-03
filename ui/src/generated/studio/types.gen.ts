@@ -3606,6 +3606,7 @@ export type WireDda9A7E06F8980Ccc3D0D82Eca41C2Ab29259E1288943F9B5F95B433A84A7179
 
 export type WireDdb0758361D7645100D4271Bb6Abcc08E955D5Bf64Bce42081793C40D1A24231 = {
     allowedRoles?: Array<string> | null;
+    canCreateConnector?: boolean;
     canManage?: boolean;
     createdAt?: string;
     description?: string | null;

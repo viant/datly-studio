@@ -163,3 +163,28 @@ test('scoped row actions retain the clicked binding through reload, status chang
   else expect(input).toMatchObject({scopeId:'east-id',name:'analytics'});
  }
 });
+
+test('new connector defaults to Global and Save uses the selected authorized namespace ID',async()=>{
+ const user=userEvent.setup();
+ const calls=[];
+ const namespaces=[
+  {namespaceId:'east-id',name:'east',ownerId:'owner',canCreateConnector:true},
+  {namespaceId:'west-id',name:'west',ownerId:'other',canManage:true,canCreateConnector:false}
+ ];
+ const api={readManagementResource:async()=>managementResourceFixture('connectors'),invoke:async(op,input)=>{
+  calls.push([op,input]);
+  if(op==='namespaces.list')return {items:namespaces};
+  if(op==='connectors.list')return {items:[]};
+  return {name:input.name,etag:1};
+ }};
+ render(<ManagementWindowRuntime api={api} uri="window://datastudio/connectors" instanceKey="new-scoped-binding"/>);
+ await user.click(await screen.findByRole('button',{name:'New connector',exact:true}));
+ const scope=await screen.findByRole('button',{name:'Scope',exact:true});
+ expect(scope.textContent).toContain('Global');
+ await user.click(scope);
+ expect(screen.queryByText('west (other)')).toBeNull();
+ await user.click(await screen.findByRole('menuitem',{name:'east (owner)'}));
+ await user.type(screen.getByLabelText('Name',{exact:true}),'analytics');
+ await user.click(screen.getByRole('button',{name:'Save',exact:true}));
+ await waitFor(()=>expect(calls).toContainEqual(['connectors.create',expect.objectContaining({name:'analytics',scopeId:'east-id'})]));
+});

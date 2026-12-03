@@ -8,20 +8,21 @@ import (
 
 // NamespaceRecord is generated canonical view metadata for namespace.
 type NamespaceRecord struct {
-	AllowedRoles     []string  `sqlx:"-" json:"allowedRoles"`
-	CanManage        bool      `sqlx:"-" json:"canManage"`
-	ManagerRoles     []string  `sqlx:"-" json:"managerRoles"`
-	NamespaceId      string    `json:"namespaceId" sqlx:"namespace_id,required=true"`
-	Visibility       string    `sqlx:"visibility,required=true" json:"visibility"`
-	AllowedRolesJson *string   `sqlx:"allowed_roles_json" json:"-"`
-	McpEnabled       bool      `json:"mcpEnabled" sqlx:"mcp_enabled,required=true"`
-	McpPort          *int      `json:"mcpPort,omitempty" sqlx:"mcp_port"`
-	OwnerId          string    `sqlx:"owner_id,required=true,primaryKey=true" json:"ownerId"`
-	Name             string    `sqlx:"name,required=true,primaryKey=true" json:"name"`
-	Title            string    `sqlx:"title,required=true" json:"title"`
-	Description      *string   `json:"description,omitempty" sqlx:"description"`
-	Status           string    `sqlx:"status,required=true" json:"status"`
-	Etag             int64     `sqlx:"etag,required=true" json:"etag"`
-	CreatedAt        time.Time `sqlx:"created_at,required=true" json:"createdAt"`
-	UpdatedAt        time.Time `sqlx:"updated_at,required=true" json:"updatedAt"`
+	AllowedRoles       []string  `json:"allowedRoles" sqlx:"-"`
+	CanCreateConnector bool      `json:"canCreateConnector" sqlx:"-"`
+	CanManage          bool      `json:"canManage" sqlx:"-"`
+	ManagerRoles       []string  `json:"managerRoles" sqlx:"-"`
+	NamespaceId        string    `json:"namespaceId" sqlx:"namespace_id,required=true"`
+	Visibility         string    `json:"visibility" sqlx:"visibility,required=true"`
+	AllowedRolesJson   *string   `json:"-" sqlx:"allowed_roles_json"`
+	McpEnabled         bool      `json:"mcpEnabled" sqlx:"mcp_enabled,required=true"`
+	McpPort            *int      `json:"mcpPort,omitempty" sqlx:"mcp_port"`
+	OwnerId            string    `json:"ownerId" sqlx:"owner_id,required=true,primaryKey=true"`
+	Name               string    `json:"name" sqlx:"name,required=true,primaryKey=true"`
+	Title              string    `json:"title" sqlx:"title,required=true"`
+	Description        *string   `json:"description,omitempty" sqlx:"description"`
+	Status             string    `json:"status" sqlx:"status,required=true"`
+	Etag               int64     `json:"etag" sqlx:"etag,required=true"`
+	CreatedAt          time.Time `json:"createdAt" sqlx:"created_at,required=true"`
+	UpdatedAt          time.Time `json:"updatedAt" sqlx:"updated_at,required=true"`
 }

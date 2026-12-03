@@ -11667,6 +11667,9 @@
             },
             "nullable": true
           },
+          "canCreateConnector": {
+            "type": "boolean"
+          },
           "canManage": {
             "type": "boolean"
           },

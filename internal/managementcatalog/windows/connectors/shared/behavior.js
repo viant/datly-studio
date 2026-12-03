@@ -51,7 +51,8 @@ export default function connectorBehavior() {
     if (!form.editing || url || form.clearSecret || referenceChanged) {
       input.secretRef = form.clearSecret ? '' : url ? url + (key ? '|' + key : '') : reference;
     }
-    return form.editing ? {operation: 'update', parameters: {...identity({...form, name}), input: {...input, etag: form.etag}}} : {operation: 'create', parameters: {name, ...input}};
+    const target = identity({scopeId:form.scopeId, name});
+    return form.editing ? {operation: 'update', parameters: {...target, input: {...input, etag: form.etag}}} : {operation: 'create', parameters: {...target, ...input}};
   }
   return {identity, yamlPatch, saveRequest, discoveryDraft};
 }

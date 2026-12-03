@@ -353,6 +353,10 @@ An unqualified `connectors.list` returns global bindings. With
 namespaces, applying visibility before pagination. Local rows carry `scopeId`
 and `namespaceName`. The Connectors window displays the namespace name and sends
 the selected row’s scope ID on reads and mutations. Global actions omit `scopeId`.
+New connector defaults to Global. Its scope picker uses `canCreateConnector` from
+`namespaces.list`, which requires an active namespace and the same management
+authority checked by the connector writer. Namespace settings use the separate
+`canManage` field.
 
 `connectors.get` has its own native reader at the SDK POST path. It returns
 one direct connector DTO or 404, derives only `dsnConfigured` and

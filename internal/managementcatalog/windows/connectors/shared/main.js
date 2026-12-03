@@ -38,7 +38,26 @@
    const row=props?.row||selected();if(!row)throw new Error('Select a connector.');
    await call(row.status==='active'?'disable':'activate',{...rules.identity(row),etag:row.etag});await refresh();
   }),
-  newConnector: () => open({name:'',scopeLabel:'Global',driver:'mysql',dsnTemplate:'',secretURL:'',secretKey:'',description:'',options:'{}',catalogRows:[],schemaRows:[],editing:false,outcome:''}),
+  newConnector: () => run(async () => {
+   const choices = [{scopeId:'', label:'Global'}];
+   let outcome = '';
+   try {
+    const pageSize = 500;
+    for (let offset = 0; ; offset += pageSize) {
+     const result = await ds('connector_namespaces').fetchRecords({parameters:{status:'active',limit:pageSize,offset}});
+     const page = record(result).items;
+     for (const row of page) {
+      if (row.canCreateConnector) choices.push({scopeId:row.namespaceId, label:row.name, owner:row.ownerId});
+     }
+     if (page.length < pageSize) break;
+    }
+   } catch (error) {
+    choices.length = 1;
+    outcome = 'Could not load namespace choices. ' + error.message;
+   }
+   ds('connector_scopes').setCollection(choices.map(row=>({...row,id:row.scopeId || 'global',display:row.owner ? row.label+' ('+row.owner+')' : row.label})));
+   open({name:'',scopeId:'',scopeLabel:'Global',driver:'mysql',dsnTemplate:'',secretURL:'',secretKey:'',description:'',options:'{}',catalogRows:[],schemaRows:[],editing:false,outcome});
+  }),
   editConnector: props => run(async () => {
    const row = props?.row||selected(); if (!row) throw new Error('Select a connector.');
    const current = await reload(row);
@@ -59,10 +78,12 @@
    const form=draft().getFormData();
    const {operation,parameters}=rules.saveRequest(form);
    await call(operation,parameters);
-   showSaved(await reload(form),'Configuration saved. Testing connection (30-second timeout)…');
+   const choice=ds('connector_scopes').getCollection().find(row=>row.scopeId===parameters.scopeId);
+   const target={...rules.identity(parameters), namespaceName:form.namespaceName || choice?.label};
+   showSaved(await reload(target),'Configuration saved. Testing connection (30-second timeout)…');
    await refresh();
-   const result=record(await call('test',rules.identity(form)));
-   showSaved(await reload(form),probeOutcome(result));
+   const result=record(await call('test',rules.identity(target)));
+   showSaved(await reload(target),probeOutcome(result));
    await refresh();
   }),
   testConnector: props => run(async () => {

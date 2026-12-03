@@ -23,8 +23,9 @@ func TestNamespaceWindowPortableContract(t *testing.T) {
 			}
 			// Includes two component deletion bindings, two catalog deletion
 			// datasources, the workbench version-deletion datasource, and three
-			// warmup-schedule datasources (get, save, delete).
-			if len(definitions) != 276 || definitions[1].URI != "window://"+namespace+"/namespaces" {
+			// warmup-schedule datasources (get, save, delete), plus the two
+			// namespace picker datasources used during connector creation.
+			if len(definitions) != 278 || definitions[1].URI != "window://"+namespace+"/namespaces" {
 				t.Fatalf("unexpected resource count: %d", len(definitions))
 			}
 			var envelope types.WindowResourceEnvelope

@@ -1,1 +1,1 @@
-Edit and probe one of two same-named connector bindings through the Connectors window.
+Create, probe, and edit a namespace-local connector in the Connectors window while a same-named global binding remains untouched.

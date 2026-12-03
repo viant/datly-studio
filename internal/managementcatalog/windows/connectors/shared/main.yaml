@@ -89,7 +89,16 @@ window:
         id: connector-form
         items:
           - {id: outcome, label: Outcome, dataField: outcome, type: textarea, readOnly: true}
-          - {id: scopeLabel, label: Scope, dataField: scopeLabel, type: text, readOnly: true}
+          - {id: scopeLabel, label: Scope, dataField: scopeLabel, type: text, readOnly: true, visibleWhen: {selector: editing, equals: true}}
+          - id: scopeId
+            label: Scope
+            dataField: scopeId
+            type: select
+            visibleWhen: {selector: editing, equals: false}
+            optionsDataSourceRef: connector_scopes
+            optionValueField: scopeId
+            optionLabelField: display
+            optionsFetchMode: never
           - {id: name, label: Name, dataField: name, type: text, readOnlyWhen: {selector: editing, when: true}}
           - id: driver
             label: Driver
@@ -156,5 +165,16 @@ dataSources:
   connector_state:
     id: connector_state
     cardinality: object
+    backend: {kind: inline, rows: []}
+    cache: {enabled: false}
+  connector_namespaces:
+    id: connector_namespaces
+    cardinality: object
+    backend: {kind: mcp_tool, method: studio.sdk.namespaces.list}
+    cache: {enabled: false}
+  connector_scopes:
+    id: connector_scopes
+    cardinality: collection
+    uniqueKey: [{field: id}]
     backend: {kind: inline, rows: []}
     cache: {enabled: false}

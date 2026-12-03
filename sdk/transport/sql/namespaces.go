@@ -117,6 +117,10 @@ func (t *Transport) listNamespaces(ctx context.Context, input, output any) error
 		return internal(err)
 	}
 	principal, _ := sdk.PrincipalFromContext(ctx)
+	for _, item := range items {
+		allowed := sdk.CanManageNamespace(ctx, principal.Subject, *item)
+		item.CanCreateConnector = &allowed
+	}
 	page := &sdk.NamespacePage{CanCreate: namespacevisibility.CanCreate(ctx, principal.Subject), Items: items, Limit: limit, Offset: in.Offset}
 	return assign(output, page)
 }

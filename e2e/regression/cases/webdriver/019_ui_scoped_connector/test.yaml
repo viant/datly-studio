@@ -21,18 +21,44 @@ pipeline:
       driver: sqlite
       description: global
       dsnTemplate: ${runDir}/consumer.db
-  eastCreate:
+  createEast:
+    action: webdriver:run
+    sessionID: $webdriverSessionID
+    autoStart: false
+    browser: chrome
+    failureArtifacts:
+      directory: ${runDir}/artifacts/${caseName}
+    commands:
+      - page.goto("${browserURL}")
+      - page.locator(".studio-nav-connectors").click()
+      - page.getByRole("button", "New connector").click()
+      - expect(page.getByRole("button", "Scope")).toHaveText("Global",15000)
+      - page.getByRole("button", "Scope").click()
+      - page.getByRole("menuitem", "east (owner)").click()
+      - page.getByLabel("Name").fill("ui_scoped_analytics")
+      - page.getByLabel("Description").fill("east")
+      - page.locator("xpath://div[contains(@class,'bp6-dialog')]//button[@aria-label='Driver']").click()
+      - page.getByRole("menuitem", "SQLite").click()
+      - page.getByLabel("DSN").fill("${runDir}/consumer.db")
+      - page.getByRole("button", "Save & test").click()
+      - expect(page.locator("xpath://tr[td[normalize-space(.)='east']]/td[normalize-space(.)='passed']")).toHaveCount(1,30000)
+      - expect(page.getByLabel("Scope")).toHaveValue("east",15000)
+  createdEast:
     action: mcp/runner:call
     url: $nativeMCP
     bearerTokenSecret: $ownerToken
-    '@name': studio.sdk.connectors.create
+    '@name': studio.sdk.connectors.get
     allowToolError: false
     arguments:
       name: ui_scoped_analytics
-      driver: sqlite
-      description: east
-      dsnTemplate: ${runDir}/consumer.db
       scopeId: $namespace.StructuredContent.namespaceId
+  verifyCreatedEast:
+    action: validator:assert
+    actual: $createdEast.StructuredContent
+    expect:
+      description: east
+      etag: 1
+      lastTestStatus: passed
   editEast:
     action: webdriver:run
     sessionID: $webdriverSessionID

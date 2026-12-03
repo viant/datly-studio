@@ -55,6 +55,7 @@ func TestNamespaceReaderUsesVerifiedTypedScope(t *testing.T) {
 	}
 
 	if err := datatest.Hydrate(ctx, db,
+		datatest.Table{Name: "connector_names", Rows: []datatest.Row{{"name": "main"}}},
 		datatest.Table{Name: "connectors", Rows: []datatest.Row{{
 			"name": "main", "driver": "sqlite", "owner_id": "bob", "status": "active", "etag": 1,
 			"created_at": "2026-09-17 09:00:00", "updated_at": "2026-09-17 09:00:00",
@@ -169,6 +170,11 @@ func TestNamespaceReaderUsesVerifiedTypedScope(t *testing.T) {
 		output, readErr := read(check.subject, check.input)
 		if readErr != nil || !reflect.DeepEqual(names(output), check.want) {
 			t.Fatalf("%s input=%v namespaces=%v err=%v", check.subject, check.input, names(output), readErr)
+		}
+		for _, row := range output.Items {
+			if want := row.OwnerId == check.subject; row.CanCreateConnector != want {
+				t.Fatalf("connector creation in %s for %s: got %t want %t", row.Name, check.subject, row.CanCreateConnector, want)
+			}
 		}
 	}
 	for _, check := range []struct {

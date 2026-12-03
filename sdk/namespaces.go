@@ -17,21 +17,22 @@ const (
 )
 
 type Namespace struct {
-	CanManage    bool      `json:"canManage"`
-	NamespaceID  string    `json:"namespaceId"`
-	Visibility   string    `json:"visibility"`
-	AllowedRoles []string  `json:"allowedRoles"`
-	ManagerRoles []string  `json:"managerRoles"`
-	MCPEnabled   bool      `json:"mcpEnabled"`
-	MCPPort      *int      `json:"mcpPort,omitempty"`
-	OwnerID      string    `json:"ownerId"`
-	Name         string    `json:"name"`
-	Title        string    `json:"title"`
-	Description  string    `json:"description,omitempty"`
-	Status       string    `json:"status"`
-	ETag         int64     `json:"etag"`
-	CreatedAt    time.Time `json:"createdAt"`
-	UpdatedAt    time.Time `json:"updatedAt"`
+	CanCreateConnector *bool     `json:"canCreateConnector,omitempty"`
+	CanManage          bool      `json:"canManage"`
+	NamespaceID        string    `json:"namespaceId"`
+	Visibility         string    `json:"visibility"`
+	AllowedRoles       []string  `json:"allowedRoles"`
+	ManagerRoles       []string  `json:"managerRoles"`
+	MCPEnabled         bool      `json:"mcpEnabled"`
+	MCPPort            *int      `json:"mcpPort,omitempty"`
+	OwnerID            string    `json:"ownerId"`
+	Name               string    `json:"name"`
+	Title              string    `json:"title"`
+	Description        string    `json:"description,omitempty"`
+	Status             string    `json:"status"`
+	ETag               int64     `json:"etag"`
+	CreatedAt          time.Time `json:"createdAt"`
+	UpdatedAt          time.Time `json:"updatedAt"`
 }
 
 type CreateNamespaceInput struct {

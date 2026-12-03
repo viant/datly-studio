@@ -106,6 +106,16 @@ func TestNamespaceStoreReadScopeAndPaging(t *testing.T) {
 	if _, err := db.Exec(`UPDATE namespaces SET visibility='public' WHERE owner_id='owner' AND name='alpha'`); err != nil {
 		t.Fatal(err)
 	}
+	for _, check := range []struct {
+		ctx          context.Context
+		status, name string
+		want         bool
+	}{{owner, "active", "alpha", true}, {owner, "archived", "gamma", false}, {viewer, "active", "alpha", false}} {
+		result, err := client.Namespaces().List(check.ctx, sdk.ListNamespacesInput{Query: check.name, Status: check.status})
+		if err != nil || len(result.Items) != 1 || result.Items[0].CanCreateConnector == nil || *result.Items[0].CanCreateConnector != check.want {
+			t.Fatalf("connector creation for %s: page=%+v err=%v", check.name, result, err)
+		}
+	}
 	visible, err := client.Namespaces().Get(viewer, "alpha")
 	if err != nil || visible.OwnerID != "owner" || visible.Name != "alpha" {
 		t.Fatalf("public namespace=%+v err=%v", visible, err)
