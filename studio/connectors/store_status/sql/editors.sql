@@ -1,6 +1,6 @@
 SELECT n.owner_id, CAST(n.allowed_roles_json AS CHAR) AS grant_document
 FROM namespaces n
-WHERE $Operation IN ('delete','probe','activate') AND $ScopeId<>'' AND n.namespace_id=$ScopeId
+WHERE $ScopeId<>'' AND n.namespace_id=$ScopeId
   AND n.status='active' AND n.deleted_at IS NULL
   AND EXISTS (SELECT 1 FROM connectors c WHERE c.scope_id=n.namespace_id AND c.name=$BindingName AND c.deleted_at IS NULL
   AND (c.owner_id=$RemovalActor OR EXISTS (

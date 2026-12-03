@@ -21,6 +21,7 @@ import (
 	"github.com/viant/datly-studio/internal/writercomponent"
 	cactivate "github.com/viant/datly-studio/studio/connectors/activate"
 	creation "github.com/viant/datly-studio/studio/connectors/create"
+	cdisable "github.com/viant/datly-studio/studio/connectors/disable"
 	cget "github.com/viant/datly-studio/studio/connectors/get"
 	caccess "github.com/viant/datly-studio/studio/connectors/store_access"
 	connectorcatalog "github.com/viant/datly-studio/studio/connectors/store_catalog"
@@ -205,6 +206,7 @@ SELECT records.*,type(records,'Record') FROM (SELECT * FROM records) records`
 		{reflect.TypeFor[cupdate.Component](), reflect.TypeFor[cupdate.Input](), reflect.TypeFor[cupdate.Output](), cupdate.Component{}.DatlyHandler("NewConnectorUpdate")},
 		{reflect.TypeFor[creation.ConnectorComponent](), reflect.TypeFor[creation.ConnectorCreateInput](), reflect.TypeFor[creation.ConnectorCreateOutput](), creation.ConnectorComponent{}.DatlyHandler("NewConnectorCreate")},
 		{reflect.TypeFor[cprobe.Component](), reflect.TypeFor[cprobe.Input](), reflect.TypeFor[cprobe.Output](), cprobe.Component{}.DatlyHandler("NewTest")},
+		{reflect.TypeFor[cdisable.Component](), reflect.TypeFor[cdisable.Input](), reflect.TypeFor[cdisable.Output](), cdisable.Component{}.DatlyHandler("NewConnectorDisable")},
 		{reflect.TypeFor[cactivate.Component](), reflect.TypeFor[cactivate.Input](), reflect.TypeFor[cactivate.Output](), cactivate.Component{}.DatlyHandler("NewConnectorActivate")},
 	} {
 		field, _ := route.holder.FieldByName("Contract")
@@ -316,8 +318,10 @@ SELECT records.*,type(records,'Record') FROM (SELECT * FROM records) records`
 			{"create", map[string]any{"scopeId": east, "name": "mcp-source", "driver": "sqlite", "dsnTemplate": dsn}, "draft"},
 			{"test", map[string]any{"scopeId": east, "name": "mcp-source"}, "passed"},
 			{"activate", map[string]any{"scopeId": east, "name": "mcp-source", "etag": 1}, "active"},
+			{"disable", map[string]any{"scopeId": east, "name": "mcp-source", "etag": 2}, "disabled"},
+			{"activate", map[string]any{"scopeId": east, "name": "mcp-source", "etag": 3}, "active"},
 			{"get", map[string]any{"scopeId": east, "name": "mcp-source"}, "active"},
-			{"update", map[string]any{"scopeId": east, "name": "mcp-source", "input": map[string]any{"etag": 2, "dsnTemplate": "file:replacement.db"}}, "draft"},
+			{"update", map[string]any{"scopeId": east, "name": "mcp-source", "input": map[string]any{"etag": 4, "dsnTemplate": "file:replacement.db"}}, "draft"},
 		} {
 			name := "studio.sdk.connectors." + step.op
 			tool, ok := tools.Registry().ToolRegistry.Get(name)

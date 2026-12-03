@@ -30,10 +30,11 @@ import (
 var ConnectorAccessDatlyType = reflect.TypeFor[accesspredicate.ConnectorAccess]()
 
 type Input struct {
-	Jwt  *jwt.Claims        `parameter:"Jwt,kind=header,in=Authorization,dataType=string,errorCode=401,required=true" codec:"JwtClaim"`
-	Auth *studioauth.Output `parameter:"Auth,kind=component,in=GET:/v1/studio/auth/context,dataType=*studioauth.Output,required=true"`
-	Name string             `parameter:"Name,kind=body,in=name,dataType=string,required=true" json:"name"`
-	ETag int64              `parameter:"ETag,kind=body,in=etag,dataType=int64,required=true" json:"etag"`
+	ScopeID *string            `parameter:"ScopeID,kind=body,in=scopeId,dataType=*string" json:"scopeId,omitempty"`
+	Jwt     *jwt.Claims        `parameter:"Jwt,kind=header,in=Authorization,dataType=string,errorCode=401,required=true" codec:"JwtClaim"`
+	Auth    *studioauth.Output `parameter:"Auth,kind=component,in=GET:/v1/studio/auth/context,dataType=*studioauth.Output,required=true"`
+	Name    string             `parameter:"Name,kind=body,in=name,dataType=string,required=true" json:"name"`
+	ETag    int64              `parameter:"ETag,kind=body,in=etag,dataType=int64,required=true" json:"etag"`
 }
 
 type Output struct {
@@ -77,7 +78,10 @@ func Activate(ctx context.Context, session xhandler.Session, input *Input, scope
 }
 
 func (handler *statusHandler) Exec(ctx context.Context, session xhandler.Session, input *Input, output *Output) error {
-	return handler.execute(ctx, session, input, nil, output)
+	if input == nil {
+		return publicError(403, "verified Studio principal is required")
+	}
+	return handler.execute(ctx, session, input, input.ScopeID, output)
 }
 
 func (handler *statusHandler) execute(ctx context.Context, session xhandler.Session, input *Input, scope *string, output *Output) error {

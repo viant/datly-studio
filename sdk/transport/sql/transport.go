@@ -483,7 +483,7 @@ func (t *Transport) authorize(ctx context.Context, operation string, input any) 
 		}
 	}
 	var connectorScopeID string
-	if operation == sdk.OperationConnectorDelete || operation == sdk.OperationConnectorCreate || operation == sdk.OperationConnectorTest || operation == sdk.OperationConnectorActivate || operation == sdk.OperationConnectorGet || operation == sdk.OperationConnectorUpdate {
+	if operation == sdk.OperationConnectorDelete || operation == sdk.OperationConnectorCreate || operation == sdk.OperationConnectorTest || operation == sdk.OperationConnectorActivate || operation == sdk.OperationConnectorDisable || operation == sdk.OperationConnectorGet || operation == sdk.OperationConnectorUpdate {
 		var target struct {
 			ScopeID string `json:"scopeId"`
 		}
@@ -759,13 +759,14 @@ func (t *Transport) setConnectorStatus(ctx context.Context, operation string, in
 	statusOperation := "activate"
 	if operation == sdk.OperationConnectorDisable {
 		statusOperation = "disable"
-	} else {
+	}
+	if statusOperation == "activate" || in.ScopeID != nil {
 		current, err := t.exactConnector(ctx, in.Name, in.ScopeID, "edit")
 		if err != nil {
 			return err
 		}
 		scope = current.ScopeID
-		if current.LastTestStatus != "passed" {
+		if statusOperation == "activate" && current.LastTestStatus != "passed" {
 			return invalid(errors.New("connector must pass a connectivity test before activation"))
 		}
 	}

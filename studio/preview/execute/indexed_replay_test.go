@@ -110,9 +110,8 @@ func checkIndexedReplay(t *testing.T, db *sql.DB, handler http.Handler, bearer, 
 	h, err := host.NewAuthoring(host.AuthoringConfig{Config: host.Config{Observability: observer}})
 	require.NoError(t, err)
 	handler = h.Middleware(handler)
-	request := func(t *testing.T, ns, want string, id int, hit bool) {
-		start, err := logfile.Stat()
-		require.NoError(t, err)
+	previewRequest := func(t *testing.T, ns string, id int) *httptest.ResponseRecorder {
+		t.Helper()
 		body, err := json.Marshal(map[string]any{"reportId": "reader", "versionNo": 1, "input": map[string]any{"input": map[string]int{"id": id}}})
 		require.NoError(t, err)
 		req := httptest.NewRequestWithContext(ctx, http.MethodPost, "/v1/studio/sdk/preview.execute", bytes.NewReader(body))
@@ -121,6 +120,12 @@ func checkIndexedReplay(t *testing.T, db *sql.DB, handler http.Handler, bearer, 
 		req.Header.Set("X-Studio-Namespace", ns)
 		res := httptest.NewRecorder()
 		handler.ServeHTTP(res, req)
+		return res
+	}
+	request := func(t *testing.T, ns, want string, id int, hit bool) {
+		start, err := logfile.Stat()
+		require.NoError(t, err)
+		res := previewRequest(t, ns, id)
 		require.Equal(t, 200, res.Code, res.Body.String())
 		logs, err := os.ReadFile(logfile.Name())
 		require.NoError(t, err)
@@ -174,4 +179,26 @@ func checkIndexedReplay(t *testing.T, db *sql.DB, handler http.Handler, bearer, 
 	t.Run("cold primary read with batch disabled", func(t *testing.T) {
 		request(t, east, "east-new-primary-cold", 2, false)
 	})
+	t.Run("disabled override blocks only east", func(t *testing.T) {
+		current := call("get", local, 200)
+		args := map[string]any{"scopeId": east, "name": "analytics", "etag": current["etag"]}
+		disabled := call("disable", args, 200)
+		require.Equal(t, "disabled", disabled["status"])
+		require.Equal(t, current["etag"].(float64)+1, disabled["etag"])
+		require.Equal(t, "passed", disabled["lastTestStatus"])
+		call("disable", args, 409)
+		blocked := previewRequest(t, east, 2)
+		require.Equal(t, http.StatusConflict, blocked.Code, blocked.Body.String())
+		var response map[string]any
+		require.NoError(t, json.Unmarshal(blocked.Body.Bytes(), &response))
+		require.NotContains(t, response, "data")
+		move(west, "west")
+		request(t, west, "global-primary", 1, false)
+		require.Equal(t, before, call("get", global, 200))
+		move(east, "east")
+		args["etag"] = disabled["etag"]
+		require.Equal(t, "active", call("activate", args, 200)["status"])
+		request(t, east, "east-new-primary", 1, false)
+	})
+
 }

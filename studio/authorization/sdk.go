@@ -103,7 +103,7 @@ func (a SDKAuthorizer) Authorize(ctx context.Context, request sqltransport.Autho
 	}
 	// The scoped catalog enforces exact binding reads. Mutation writers also
 	// verify connector edit and namespace management within their transaction.
-	if request.ConnectorScopeID != "" && (request.Operation == sdk.OperationConnectorDelete || request.Operation == sdk.OperationConnectorTest || request.Operation == sdk.OperationConnectorActivate || request.Operation == sdk.OperationConnectorGet || request.Operation == sdk.OperationConnectorUpdate) {
+	if request.ConnectorScopeID != "" && (request.Operation == sdk.OperationConnectorDelete || request.Operation == sdk.OperationConnectorTest || request.Operation == sdk.OperationConnectorActivate || request.Operation == sdk.OperationConnectorDisable || request.Operation == sdk.OperationConnectorGet || request.Operation == sdk.OperationConnectorUpdate) {
 		return nil
 	}
 	if request.ConnectorName != "" {

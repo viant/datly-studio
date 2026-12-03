@@ -31,7 +31,7 @@ func (hooks *ConnectorStatusRules) Init(ctx context.Context, entity *StoredConne
 	if hooks.Input == nil || entity == nil || entity.Name == "" || entity.UpdatedAt == nil || entity.Etag == nil {
 		return fmt.Errorf("connector status requires operation, name, timestamp and expected etag")
 	}
-	if entity.ScopeId != "" && (hooks.Input.Operation == "delete" || hooks.Input.Operation == "activate" || hooks.Input.Operation == "probe") {
+	if entity.ScopeId != "" {
 		in := hooks.Input
 		if in.ScopeId != entity.ScopeId || in.BindingName != entity.Name || len(in.Editors) != 1 || in.Editors[0] == nil {
 			return ErrRemovalDenied
