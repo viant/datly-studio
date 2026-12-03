@@ -10,6 +10,10 @@
 #setting($_ = $connector('studio'))
 #setting($_ = $sql_dest('logical', 'sql/read.sql'))
 
+#define($_ = $ScopeId<string>(query/scopeId))
+#define($_ = $Managers<[]*NamespaceManager>(view/Managers).WithConnector('studio').WithColumnType('owner_id','string').WithColumnType('grant_document','string').WithLimit(0) /*
+${embed:sql/managers.sql}
+*/)
 #define($_ = $Names<[]*LogicalName>(body/data))
 
 SELECT logical.*, type(logical, 'LogicalName'),

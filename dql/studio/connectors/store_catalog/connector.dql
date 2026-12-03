@@ -10,6 +10,7 @@
 #setting($_ = $connector('studio'))
 #setting($_ = $sql_dest('connector', 'sql/read.sql'))
 
+#define($_ = $ScopeId<string>(query/scopeId))
 #define($_ = $Name<string>(query/name).Required())
 #define($_ = $Query<string>(query/q).Required())
 #define($_ = $Status<string>(query/status).Required())
@@ -22,6 +23,7 @@
 #define($_ = $Connectors<[]*StoredConnector>(output/view))
 
 SELECT connector.*, type(connector, 'StoredConnector'),
+       CAST(connector.scope_id AS string), CAST(connector.namespace_owner AS *string), CAST(connector.namespace_grants AS *string),
        CAST(connector.name AS string), CAST(connector.driver AS string),
        CAST(connector.dsn_template AS *string), CAST(connector.secret_ref AS *string),
        CAST(connector.description AS *string), CAST(connector.owner_id AS string),

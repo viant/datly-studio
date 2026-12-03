@@ -6,6 +6,8 @@ import (
 	"encoding/json"
 	"errors"
 	"github.com/stretchr/testify/require"
+	"github.com/viant/authz/oauth"
+	"github.com/viant/datly-studio/runtime/accessprovider"
 	"os"
 	"path/filepath"
 	"testing"
@@ -59,12 +61,25 @@ func TestConnectorInsertWriterPreservesDefaultsAndRejectsDuplicate(t *testing.T)
 	if !errors.As(err, &sdkErr) || sdkErr.Code != sdk.ErrorConflict {
 		t.Fatalf("duplicate insert error=%v, want conflict", err)
 	}
-	_, err = db.ExecContext(ctx, "INSERT INTO connector_names(name) VALUES ('local-only')")
+	east := "east"
+	_, err = db.ExecContext(ctx, "INSERT INTO namespaces(namespace_id,owner_id,name,title,status,created_at,updated_at) VALUES('east','east-owner','east','East','active',CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)")
 	require.NoError(t, err)
-	_, err = db.ExecContext(ctx, "INSERT INTO connectors(scope_id,name,driver,owner_id,status,created_at,updated_at) VALUES('east','local-only','sqlite','east-owner','active',CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)")
+	local := sdk.CreateConnectorInput{ScopeID: &east, Name: "local-only", Driver: "sqlite"}
+	_, err = client.Connectors().Create(ctx, local)
+	require.ErrorAs(t, err, &sdkErr)
+	require.Equal(t, sdk.ErrorForbidden, sdkErr.Code)
+	value, err := client.Connectors().Create(sdk.WithPrincipal(ctx, sdk.Principal{Subject: "east-owner"}), local)
 	require.NoError(t, err)
+	require.Equal(t, east, value.ScopeID)
 	_, err = client.Connectors().Create(ctx, sdk.CreateConnectorInput{Name: "local-only", Driver: "sqlite"})
 	require.NoError(t, err)
+	_, err = db.ExecContext(ctx, "UPDATE namespaces SET allowed_roles_json=? WHERE namespace_id=?", `{"manage":["READER"]}`, east)
+	require.NoError(t, err)
+	manager := accessprovider.WithProvider(oauth.WithBearer(ctx, "verified-credential"), cubeScopeIdentity{})
+	managed, err := client.Connectors().Create(manager, sdk.CreateConnectorInput{ScopeID: &east, Name: "delegated", Driver: "sqlite"})
+	require.NoError(t, err)
+	require.Equal(t, east, managed.ScopeID)
+	require.Equal(t, "owner", managed.OwnerID)
 	var retained string
 	require.NoError(t, db.QueryRowContext(ctx, "SELECT owner_id FROM connectors WHERE scope_id='east' AND name='local-only'").Scan(&retained))
 	require.Equal(t, "east-owner", retained)

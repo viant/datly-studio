@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/viant/datly-studio/internal/connectorcatalog"
+	exact "github.com/viant/datly-studio/studio/connectors/store_catalog"
 	"reflect"
 	"time"
 
@@ -70,11 +72,15 @@ type statusHandler struct{ operation string }
 func NewConnectorDisable() xhandler.Contract[Input, Output] {
 	return &statusHandler{operation: "disable"}
 }
-func NewConnectorActivate() xhandler.Contract[Input, Output] {
-	return &statusHandler{operation: "activate"}
+func Activate(ctx context.Context, session xhandler.Session, input *Input, scope *string, output *Output) error {
+	return (&statusHandler{operation: "activate"}).execute(ctx, session, input, scope, output)
 }
 
 func (handler *statusHandler) Exec(ctx context.Context, session xhandler.Session, input *Input, output *Output) error {
+	return handler.execute(ctx, session, input, nil, output)
+}
+
+func (handler *statusHandler) execute(ctx context.Context, session xhandler.Session, input *Input, scope *string, output *Output) error {
 	if input == nil || input.Jwt == nil || input.Auth == nil || input.Auth.Auth == nil ||
 		input.Jwt.Subject == "" || input.Auth.Auth.Subject != input.Jwt.Subject {
 		return publicError(403, "verified Studio principal is required")
@@ -93,40 +99,28 @@ func (handler *statusHandler) Exec(ctx context.Context, session xhandler.Session
 	if !found || !ok {
 		return fmt.Errorf("Datly component invoker is unavailable")
 	}
-	guard := &access.Input{}
-	guard.SetName(input.Name)
-	guard.SetSubject(input.Jwt.Subject)
-	guard.SetPermission("edit")
-	value, err = invoker.InvokeComponent(ctx, exec.ComponentRequest{Target: target(reflect.TypeFor[access.ConnectorComponent](), "connector", "GET", "/_studio/connector-store/access"), Input: guard})
-	if err != nil {
-		return err
+	var current *connectors.Connector
+	scopeID := ""
+	if scope == nil {
+		current, err = globalForEdit(ctx, invoker, input)
+		if err != nil {
+			return err
+		}
+	} else {
+		scopeID = *scope
+		ctx, err = connectorcatalog.ScopedContext(ctx, session, scopeID)
+		if err != nil {
+			return err
+		}
+		local, err := exact.LocalForEdit(ctx, invoker, input.Jwt.Subject, scopeID, input.Name)
+		if errors.Is(err, exact.ErrLocalEditDenied) {
+			return publicError(403, "Studio authorization denied")
+		}
+		if err != nil {
+			return err
+		}
+		current = &connectors.Connector{Name: local.Name, Driver: local.Driver, OwnerId: local.OwnerId, Etag: local.Etag, Description: local.Description, Status: local.Status, OptionsJson: local.OptionsJson, LastTestStatus: local.LastTestStatus, LastTestErrorCode: local.LastTestErrorCode, LastTestedAt: local.LastTestedAt, CreatedAt: local.CreatedAt, DsnConfigured: local.DsnTemplate != nil && *local.DsnTemplate != "", SecretConfigured: local.SecretRef != nil && *local.SecretRef != ""}
 	}
-	accessResult, ok := value.(*access.Output)
-	if !ok || accessResult == nil {
-		return fmt.Errorf("connector edit guard returned %T", value)
-	}
-	if len(accessResult.Connectors) == 0 {
-		return publicError(403, "Studio authorization denied")
-	}
-	if len(accessResult.Connectors) != 1 || accessResult.Connectors[0] == nil || accessResult.Connectors[0].Name != input.Name {
-		return fmt.Errorf("connector edit guard returned ambiguous or mismatched rows")
-	}
-	read := &connectors.ConnectorGetInput{}
-	read.SetJwt(input.Jwt)
-	read.SetAuth(input.Auth)
-	read.SetName(input.Name)
-	value, err = invoker.InvokeComponent(ctx, exec.ComponentRequest{Target: target(reflect.TypeFor[connectors.ConnectorComponent](), "connector", "POST", "/v1/studio/sdk/connectors.get"), Input: read})
-	if err != nil {
-		return err
-	}
-	result, ok := value.(*connectors.ConnectorGetOutput)
-	if !ok || result == nil {
-		return fmt.Errorf("connector reader returned %T", value)
-	}
-	if result.Item == nil || result.Item.Name != input.Name || result.Item.OwnerId == "" {
-		return fmt.Errorf("connector reader returned missing or mismatched row")
-	}
-	current := result.Item
 	if current.Etag != input.ETag {
 		return publicError(409, "connector etag does not match")
 	}
@@ -141,13 +135,22 @@ func (handler *statusHandler) Exec(ctx context.Context, session xhandler.Session
 		expectedStatus = "active"
 	}
 	now, etag := time.Now().UTC(), input.ETag
-	row := &stored.StoredConnector{Name: input.Name, Etag: &etag, UpdatedAt: &now,
+	row := &stored.StoredConnector{ScopeId: scopeID, Name: input.Name, Etag: &etag, UpdatedAt: &now,
 		Has: &stored.StoredConnectorHas{ScopeId: true, Name: true, Etag: true, UpdatedAt: true}}
 	write := &stored.Input{}
 	write.SetOperation(handler.operation)
+	if scope != nil {
+		ctx = exec.WithTransactionIsolation(ctx, exec.IsolationSerializable)
+		write.SetScopeId(scopeID)
+		write.SetBindingName(input.Name)
+		write.SetRemovalActor(input.Jwt.Subject)
+	}
 	write.SetConnectors([]*stored.StoredConnector{row})
 	value, err = invoker.InvokeComponent(ctx, exec.ComponentRequest{Target: target(reflect.TypeFor[stored.ConnectorComponent](), "connector", "PATCH", "/_studio/connector-store/status"), Input: write})
 	if err != nil {
+		if errors.Is(err, stored.ErrRemovalDenied) {
+			return publicError(403, "Studio authorization denied")
+		}
 		if errors.Is(err, stored.ErrProbeRequired) {
 			return publicError(400, "connector must pass a connectivity test before activation")
 		}
@@ -159,7 +162,7 @@ func (handler *statusHandler) Exec(ctx context.Context, session xhandler.Session
 	}
 	updated, ok := value.(*stored.Output)
 	if !ok || updated == nil || len(updated.Data) != 1 || updated.Data[0] == nil ||
-		updated.Data[0].Name != input.Name || updated.Data[0].Status != expectedStatus || updated.Data[0].Etag == nil {
+		updated.Data[0].ScopeId != scopeID || updated.Data[0].Name != input.Name || updated.Data[0].Status != expectedStatus || updated.Data[0].Etag == nil {
 		return fmt.Errorf("connector status writer returned %T without one %s row", value, handler.operation)
 	}
 	*output = Output{Name: current.Name, Driver: current.Driver, DsnConfigured: current.DsnConfigured,
@@ -184,4 +187,41 @@ func target(holder reflect.Type, name, method, path string) exec.ComponentTarget
 
 func publicError(code int, message string) error {
 	return &xresponse.Error{Code: code, Cause: errors.New(message), Payload: map[string]string{"message": message}}
+}
+
+func globalForEdit(ctx context.Context, invoker exec.ComponentInvoker, input *Input) (*connectors.Connector, error) {
+	guard := &access.Input{}
+	guard.SetName(input.Name)
+	guard.SetSubject(input.Jwt.Subject)
+	guard.SetPermission("edit")
+	value, err := invoker.InvokeComponent(ctx, exec.ComponentRequest{Target: target(reflect.TypeFor[access.ConnectorComponent](), "connector", "GET", "/_studio/connector-store/access"), Input: guard})
+	if err != nil {
+		return nil, err
+	}
+	accessResult, ok := value.(*access.Output)
+	if !ok || accessResult == nil {
+		return nil, fmt.Errorf("connector edit guard returned %T", value)
+	}
+	if len(accessResult.Connectors) == 0 {
+		return nil, publicError(403, "Studio authorization denied")
+	}
+	if len(accessResult.Connectors) != 1 || accessResult.Connectors[0] == nil || accessResult.Connectors[0].Name != input.Name {
+		return nil, fmt.Errorf("connector edit guard returned ambiguous or mismatched rows")
+	}
+	read := &connectors.ConnectorGetInput{}
+	read.SetJwt(input.Jwt)
+	read.SetAuth(input.Auth)
+	read.SetName(input.Name)
+	value, err = invoker.InvokeComponent(ctx, exec.ComponentRequest{Target: target(reflect.TypeFor[connectors.ConnectorComponent](), "connector", "POST", "/v1/studio/sdk/connectors.get"), Input: read})
+	if err != nil {
+		return nil, err
+	}
+	result, ok := value.(*connectors.ConnectorGetOutput)
+	if !ok || result == nil {
+		return nil, fmt.Errorf("connector reader returned %T", value)
+	}
+	if result.Item == nil || result.Item.Name != input.Name || result.Item.OwnerId == "" {
+		return nil, fmt.Errorf("connector reader returned missing or mismatched row")
+	}
+	return result.Item, nil
 }

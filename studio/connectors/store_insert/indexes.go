@@ -11,6 +11,101 @@ import (
 	time "time"
 )
 
+type ConnectorHandlerManagersSlice []*NamespaceManager
+
+func ConnectorHandlerManagersIndexByOwnerIdKey(value *NamespaceManager) (string, bool) {
+	var zero string
+	if value == nil {
+		return zero, false
+	}
+	return value.OwnerId, true
+}
+
+type ConnectorHandlerManagersIndexedByOwnerId map[string]*NamespaceManager
+
+func (rows ConnectorHandlerManagersSlice) IndexByOwnerId() (ConnectorHandlerManagersIndexedByOwnerId, error) {
+	result := make(ConnectorHandlerManagersIndexedByOwnerId)
+	for _, row := range rows {
+		key, ok := ConnectorHandlerManagersIndexByOwnerIdKey(row)
+		if !ok {
+			continue
+		}
+		if _, exists := result[key]; exists {
+			return nil, fmt.Errorf("ambiguous application index ConnectorHandlerManagersSlice.IndexByOwnerId")
+		}
+		result[key] = row
+	}
+	return result, nil
+}
+func (index ConnectorHandlerManagersIndexedByOwnerId) Has(key string) bool {
+	_, ok := index[key]
+	return ok
+}
+
+type ConnectorHandlerManagersGroupedByOwnerId map[string][]*NamespaceManager
+
+func (rows ConnectorHandlerManagersSlice) GroupByOwnerId() ConnectorHandlerManagersGroupedByOwnerId {
+	result := make(ConnectorHandlerManagersGroupedByOwnerId)
+	for _, row := range rows {
+		key, ok := ConnectorHandlerManagersIndexByOwnerIdKey(row)
+		if !ok {
+			continue
+		}
+		result[key] = append(result[key], row)
+	}
+	return result
+}
+func (index ConnectorHandlerManagersGroupedByOwnerId) Has(key string) bool {
+	_, ok := index[key]
+	return ok
+}
+func ConnectorHandlerManagersIndexByGrantDocumentKey(value *NamespaceManager) (string, bool) {
+	var zero string
+	if value == nil {
+		return zero, false
+	}
+	return value.GrantDocument, true
+}
+
+type ConnectorHandlerManagersIndexedByGrantDocument map[string]*NamespaceManager
+
+func (rows ConnectorHandlerManagersSlice) IndexByGrantDocument() (ConnectorHandlerManagersIndexedByGrantDocument, error) {
+	result := make(ConnectorHandlerManagersIndexedByGrantDocument)
+	for _, row := range rows {
+		key, ok := ConnectorHandlerManagersIndexByGrantDocumentKey(row)
+		if !ok {
+			continue
+		}
+		if _, exists := result[key]; exists {
+			return nil, fmt.Errorf("ambiguous application index ConnectorHandlerManagersSlice.IndexByGrantDocument")
+		}
+		result[key] = row
+	}
+	return result, nil
+}
+func (index ConnectorHandlerManagersIndexedByGrantDocument) Has(key string) bool {
+	_, ok := index[key]
+	return ok
+}
+
+type ConnectorHandlerManagersGroupedByGrantDocument map[string][]*NamespaceManager
+
+func (rows ConnectorHandlerManagersSlice) GroupByGrantDocument() ConnectorHandlerManagersGroupedByGrantDocument {
+	result := make(ConnectorHandlerManagersGroupedByGrantDocument)
+	for _, row := range rows {
+		key, ok := ConnectorHandlerManagersIndexByGrantDocumentKey(row)
+		if !ok {
+			continue
+		}
+		result[key] = append(result[key], row)
+	}
+	return result
+}
+func (index ConnectorHandlerManagersGroupedByGrantDocument) Has(key string) bool {
+	_, ok := index[key]
+	return ok
+}
+
 type ConnectorHandlerCurrentConnectorSlice []*CurrentConnectorView
 
 func ConnectorHandlerCurrentConnectorIndexByNameKey(value *CurrentConnectorView) (string, bool) {
@@ -631,6 +726,7 @@ func (index ConnectorHandlerCurrentBindingGroupedByKey) Has(key ConnectorHandler
 }
 
 type ConnectorHandlerReadIndexes struct {
+	Managers                      ConnectorHandlerManagersSlice
 	CurrentConnector              ConnectorHandlerCurrentConnectorSlice
 	CurrentConnectorByName        ConnectorHandlerCurrentConnectorIndexedByName
 	CurrentConnectorGroupedByName ConnectorHandlerCurrentConnectorGroupedByName
@@ -648,6 +744,73 @@ func BuildConnectorHandlerReadIndexes(ctx context.Context, input *Input) (*Conne
 		return nil, fmt.Errorf("read indexes require bound read metadata")
 	}
 	result := &ConnectorHandlerReadIndexes{}
+	{
+		projection, err := metadata.Projection("Managers")
+		if err != nil {
+			return nil, err
+		}
+		if (xshape.Runtime{}).IsNil(projection) {
+			return nil, fmt.Errorf("application read projection is unavailable: Managers")
+		}
+		inputAccess, err := xshape.Linked(reflect.TypeOf((*Input)(nil)).Elem()).Accessor("Managers")
+		if err != nil {
+			return nil, err
+		}
+		carrier, err := inputAccess.Get(input)
+		if err != nil {
+			return nil, err
+		}
+		value := carrier.Interface()
+		if projection.DirectOutput() && projection.RootHolder() != "" {
+			return nil, fmt.Errorf("direct application read cannot declare a root holder")
+		}
+		if !projection.DirectOutput() {
+			holder := projection.RootHolder()
+			if holder == "" {
+				return nil, fmt.Errorf("wrapped read projection requires a canonical root holder")
+			}
+			accessor, err := xshape.Linked(carrier.Type()).Accessor(holder)
+			if err != nil {
+				return nil, err
+			}
+			if _, err := (xshape.Collection[NamespaceManager]{}).Pointers(reflect.Zero(accessor.Type()).Interface()); err != nil {
+				return nil, err
+			}
+			root, present, err := accessor.GetOptional(value)
+			if err != nil {
+				return nil, err
+			}
+			if present {
+				value = root.Interface()
+			} else {
+				value = []*NamespaceManager(nil)
+			}
+		}
+		rows, err := (xshape.Collection[NamespaceManager]{}).Pointers(value)
+		if err != nil {
+			return nil, err
+		}
+		for ordinal, row := range rows {
+			if row == nil {
+				continue
+			}
+			loaded, err := projection.Fields(ordinal)
+			if err != nil {
+				return nil, err
+			}
+			if (xshape.Runtime{}).IsNil(loaded) || !loaded.Has("OwnerId") {
+				return nil, fmt.Errorf("application index field was not loaded: Managers.OwnerId")
+			}
+			if (xshape.Runtime{}).IsNil(loaded) || !loaded.Has("GrantDocument") {
+				return nil, fmt.Errorf("application index field was not loaded: Managers.GrantDocument")
+			}
+		}
+		cloned, err := (xshape.Runtime{}).CloneValue(rows, xshape.CloneOptions{})
+		if err != nil {
+			return nil, err
+		}
+		result.Managers = ConnectorHandlerManagersSlice(cloned.([]*NamespaceManager))
+	}
 	{
 		projection, err := metadata.Projection("CurrentConnector")
 		if err != nil {

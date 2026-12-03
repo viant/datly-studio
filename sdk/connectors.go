@@ -18,8 +18,9 @@ const (
 )
 
 type Connector struct {
-	Name   string `json:"name"`
-	Driver string `json:"driver"`
+	ScopeID string `json:"scopeId,omitempty"`
+	Name    string `json:"name"`
+	Driver  string `json:"driver"`
 	// DSNTemplate is server-only connection material. It is intentionally
 	// omitted from JSON DTOs returned to Forge or other SDK HTTP consumers.
 	DSNTemplate       string          `json:"-"`
@@ -41,11 +42,12 @@ type Connector struct {
 }
 
 type CreateConnectorInput struct {
-	Name        string `json:"name"`
-	Driver      string `json:"driver"`
-	DSNTemplate string `json:"dsnTemplate,omitempty"`
-	SecretRef   string `json:"secretRef,omitempty"`
-	Description string `json:"description,omitempty"`
+	ScopeID     *string `json:"scopeId,omitempty"`
+	Name        string  `json:"name"`
+	Driver      string  `json:"driver"`
+	DSNTemplate string  `json:"dsnTemplate,omitempty"`
+	SecretRef   string  `json:"secretRef,omitempty"`
+	Description string  `json:"description,omitempty"`
 	// OwnerID is accepted only for trusted in-process callers. The SDK HTTP
 	// host derives ownership from the verified principal when it is omitted.
 	OwnerID string          `json:"ownerId,omitempty"`
@@ -104,6 +106,8 @@ type ConnectorService interface {
 	List(context.Context, ListConnectorsInput) (*ConnectorPage, error)
 	Update(context.Context, string, UpdateConnectorInput) (*Connector, error)
 	Test(context.Context, string) (*ConnectorTestResult, error)
+	TestScoped(ctx context.Context, scopeID, name string) (*ConnectorTestResult, error)
+	ActivateScoped(ctx context.Context, scopeID, name string, etag int64) (*Connector, error)
 	Activate(context.Context, string, int64) (*Connector, error)
 	Disable(context.Context, string, int64) (*Connector, error)
 	Delete(context.Context, string, int64) error
@@ -136,6 +140,15 @@ func (c connectorClient) Test(ctx context.Context, name string) (*ConnectorTestR
 func (c connectorClient) Activate(ctx context.Context, name string, etag int64) (*Connector, error) {
 	return invoke[Connector](ctx, c.transport, OperationConnectorActivate, connectorIdentity{Name: name, ETag: etag})
 }
+func (c connectorClient) TestScoped(ctx context.Context, scopeID, name string) (*ConnectorTestResult, error) {
+	return invoke[ConnectorTestResult](ctx, c.transport, OperationConnectorTest, struct {
+		ScopeID string `json:"scopeId"`
+		Name    string `json:"name"`
+	}{scopeID, name})
+}
+func (c connectorClient) ActivateScoped(ctx context.Context, scopeID, name string, etag int64) (*Connector, error) {
+	return invoke[Connector](ctx, c.transport, OperationConnectorActivate, connectorIdentity{ScopeID: &scopeID, Name: name, ETag: etag})
+}
 func (c connectorClient) Disable(ctx context.Context, name string, etag int64) (*Connector, error) {
 	return invoke[Connector](ctx, c.transport, OperationConnectorDisable, connectorIdentity{Name: name, ETag: etag})
 }
@@ -144,6 +157,7 @@ func (c connectorClient) Delete(ctx context.Context, name string, etag int64) er
 }
 
 type connectorIdentity struct {
-	Name string `json:"name"`
-	ETag int64  `json:"etag"`
+	ScopeID *string `json:"scopeId,omitempty"`
+	Name    string  `json:"name"`
+	ETag    int64   `json:"etag"`
 }

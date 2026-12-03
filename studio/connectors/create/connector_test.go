@@ -129,7 +129,7 @@ func TestConnectorCreateSDKDatlyHTTPMCPAndOpenAPI(t *testing.T) {
 	for _, check := range []struct {
 		subject, body string
 		status        int
-	}{{"alice", `{"name":"other","driver":"sqlite","ownerId":"bob"}`, 403}, {"alice", `{"name":"invalid"}`, 400}, {"", `{"name":"anonymous","driver":"sqlite"}`, 401}} {
+	}{{"alice", `{"name":"other","driver":"sqlite","ownerId":"bob"}`, 403}, {"alice", `{"name":"invalid"}`, 400}, {"alice", `{"scopeId":"","name":"empty","driver":"sqlite"}`, 400}, {"alice", `{"scopeId":"missing","name":"missing","driver":"sqlite"}`, 403}, {"", `{"name":"anonymous","driver":"sqlite"}`, 401}} {
 		denied := httptest.NewRecorder()
 		handler.ServeHTTP(denied, request(check.subject, check.body))
 		if denied.Code != check.status {
@@ -163,7 +163,7 @@ func TestConnectorCreateSDKDatlyHTTPMCPAndOpenAPI(t *testing.T) {
 	}
 	requestBody := document.Components.Schemas[strings.TrimPrefix(requestSchema.Ref, "#/components/schemas/")]
 	responseBody := document.Components.Schemas[strings.TrimPrefix(responseSchema.Ref, "#/components/schemas/")]
-	if requestBody == nil || requestBody.Properties["dsnTemplate"] == nil || requestBody.Properties["secretRef"] == nil || requestBody.Properties["status"] != nil || requestBody.Properties["etag"] != nil || responseBody == nil || responseBody.Properties["dsnTemplate"] != nil || responseBody.Properties["secretRef"] != nil || responseBody.Properties["dsnConfigured"] == nil || responseBody.Properties["secretConfigured"] == nil {
+	if requestBody == nil || requestBody.Properties["scopeId"] == nil || requestBody.Properties["dsnTemplate"] == nil || requestBody.Properties["secretRef"] == nil || requestBody.Properties["status"] != nil || requestBody.Properties["etag"] != nil || responseBody == nil || responseBody.Properties["dsnTemplate"] != nil || responseBody.Properties["secretRef"] != nil || responseBody.Properties["dsnConfigured"] == nil || responseBody.Properties["secretConfigured"] == nil {
 		t.Fatalf("OpenAPI create request=%+v response=%+v", requestBody, responseBody)
 	}
 	tool, ok := tools.Registry().ToolRegistry.Get("studio.sdk.connectors.create")
@@ -171,9 +171,27 @@ func TestConnectorCreateSDKDatlyHTTPMCPAndOpenAPI(t *testing.T) {
 		t.Fatal("MCP create tool is missing")
 	}
 	// A local-only binding can introduce a logical name before the global binding.
-	if _, err = db.ExecContext(ctx, `INSERT INTO connector_names(name) VALUES('analytics');
-	INSERT INTO connectors(scope_id,name,driver,owner_id,status,created_at,updated_at) VALUES('east','analytics','sqlite','alice','active',CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)`); err != nil {
+	if _, err = db.ExecContext(ctx, "INSERT INTO namespaces(namespace_id,owner_id,name,title,status,created_at,updated_at) VALUES('east','alice','east','East','active',CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)"); err != nil {
 		t.Fatal(err)
+	}
+	for _, c := range []struct {
+		subject string
+		want    int
+	}{{"bob", 403}, {"alice", 200}, {"bob", 403}, {"alice", 409}} {
+		res := httptest.NewRecorder()
+		handler.ServeHTTP(res, request(c.subject, `{"scopeId":"east","name":"analytics","driver":"sqlite"}`))
+		if res.Code != c.want {
+			t.Fatalf("local create as %s: %d %s", c.subject, res.Code, res.Body.String())
+		}
+	}
+	localContext := context.WithValue(ctx, authorization.TokenKey, &authorization.Token{Token: jwt.Bearer(t, "alice")})
+	local, callErr := tool.Handler(localContext, &schema.CallToolRequest{Method: schema.MethodToolsCall, Params: schema.CallToolRequestParams{Name: "studio.sdk.connectors.create", Arguments: map[string]any{"scopeId": "east", "name": "secondary", "driver": "sqlite"}}})
+	if callErr != nil || local == nil || local.IsError != nil && *local.IsError {
+		t.Fatalf("local MCP create: %+v err=%v", local, callErr)
+	}
+	localBody, err := json.Marshal(local.StructuredContent)
+	if err != nil || !bytes.Contains(localBody, []byte(`"scopeId":"east"`)) {
+		t.Fatalf("local MCP response=%s err=%v", localBody, err)
 	}
 	callContext := context.WithValue(ctx, authorization.TokenKey, &authorization.Token{Token: jwt.Bearer(t, "bob")})
 	result, rpcErr := tool.Handler(callContext, &schema.CallToolRequest{Method: schema.MethodToolsCall, Params: schema.CallToolRequestParams{Name: "studio.sdk.connectors.create", Arguments: map[string]any{"name": "analytics", "driver": "sqlite", "dsnTemplate": privateDSN, "secretRef": privateSecret}}})

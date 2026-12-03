@@ -25,7 +25,7 @@ import (
 // Its lifecycle hook owns the transition and Datly owns the matched write.
 func (t *Transport) writeConnectorStatus(ctx context.Context, operation string, row *stored.StoredConnector) error {
 	row.SetScopeId(row.ScopeId)
-	if operation == "delete" && row.ScopeId != "" {
+	if row.ScopeId != "" {
 		ctx = dexec.WithTransactionIsolation(ctx, dexec.IsolationSerializable)
 	}
 	resources := resource.New()
@@ -88,7 +88,7 @@ func (t *Transport) writeConnectorStatus(ctx context.Context, operation string, 
 	input.SetOperation(operation)
 	input.SetScopeId(row.ScopeId)
 	input.SetBindingName(row.Name)
-	if operation == "delete" && row.ScopeId != "" {
+	if row.ScopeId != "" {
 		principal, ok := sdk.PrincipalFromContext(ctx)
 		if !ok || principal.Subject == "" {
 			return stored.ErrRemovalDenied

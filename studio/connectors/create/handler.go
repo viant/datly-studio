@@ -3,6 +3,9 @@ package create
 import (
 	"context"
 	"errors"
+	"strings"
+
+	"github.com/viant/authz/oauth"
 
 	"github.com/viant/datly-studio/internal/writercomponent"
 	stored "github.com/viant/datly-studio/studio/connectors/store_insert"
@@ -41,12 +44,25 @@ func (*createHandler) Exec(ctx context.Context, session xhandler.Session, input 
 			Status: true, OptionsJson: true, Etag: true, CreatedAt: true, UpdatedAt: true,
 		},
 	}
+	if row.ScopeId != nil {
+		binding.ScopeId = *row.ScopeId
+		var headers struct {
+			Authorization string `bind:"kind=header,in=Authorization"`
+		}
+		if err := session.Binder().Bind(ctx, &headers); err != nil {
+			return err
+		}
+		ctx = oauth.WithBearer(ctx, strings.TrimPrefix(headers.Authorization, "Bearer "))
+	}
 	db, err := writercomponent.Database(ctx, session)
 	if err != nil {
 		return err
 	}
 	err = stored.Insert(ctx, db, binding)
 	if err != nil {
+		if errors.Is(err, stored.ErrManagementDenied) {
+			return &xresponse.Error{Code: 403, Cause: stored.ErrManagementDenied}
+		}
 		var conflict *xhandler.Conflict
 		if errors.As(err, &conflict) {
 			return &xresponse.Error{Code: 409, Cause: errors.New("connector already exists")}

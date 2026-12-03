@@ -122,6 +122,7 @@ type Input2e06143707781a8502ab8fc97824dec99c9e9b2998f2436174c1d8b57c8d9cdf struc
 	Name        *string     `json:"name,omitempty"`
 	Options     interface{} `json:"options,omitempty"`
 	OwnerId     *string     `json:"ownerId,omitempty"`
+	ScopeId     *string     `json:"scopeId,omitempty"`
 	SecretRef   *string     `json:"secretRef,omitempty"`
 }
 
@@ -1404,6 +1405,7 @@ type Output73a8618e3debe1667f7aafcc74ab58dec2fbd11494bb2e579aae6d2b58f205f3 stru
 	Name              *string     `json:"name,omitempty"`
 	Options           interface{} `json:"options,omitempty"`
 	OwnerId           *string     `json:"ownerId,omitempty"`
+	ScopeId           *string     `json:"scopeId,omitempty"`
 	SecretConfigured  *bool       `json:"secretConfigured,omitempty"`
 	Status            *string     `json:"status,omitempty"`
 	UpdatedAt         *time.Time  `json:"updatedAt,omitempty"`
@@ -5690,8 +5692,9 @@ type POSTv1studiosdkcomponentsUpdateParams struct {
 
 // POSTv1studiosdkconnectorsActivateJSONBody defines parameters for POSTv1studiosdkconnectorsActivate.
 type POSTv1studiosdkconnectorsActivateJSONBody struct {
-	Etag int64  `json:"etag"`
-	Name string `json:"name"`
+	Etag    int64   `json:"etag"`
+	Name    string  `json:"name"`
+	ScopeId *string `json:"scopeId,omitempty"`
 }
 
 // POSTv1studiosdkconnectorsDeleteJSONBody defines parameters for POSTv1studiosdkconnectorsDelete.
@@ -5756,7 +5759,8 @@ type POSTv1studiosdkconnectorsTablesJSONBody struct {
 
 // POSTv1studiosdkconnectorsTestJSONBody defines parameters for POSTv1studiosdkconnectorsTest.
 type POSTv1studiosdkconnectorsTestJSONBody struct {
-	Name string `json:"name"`
+	Name    string  `json:"name"`
+	ScopeId *string `json:"scopeId,omitempty"`
 }
 
 // POSTv1studiosdkconnectorsTestSqlJSONBody defines parameters for POSTv1studiosdkconnectorsTestSql.

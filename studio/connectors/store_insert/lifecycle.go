@@ -2,13 +2,19 @@ package store_insert
 
 import (
 	context "context"
+	"errors"
 	"fmt"
+	"github.com/viant/datly-studio/internal/namespacevisibility"
 	xhandler "github.com/viant/xdatly/handler"
 	reflect "reflect"
 )
 
 // ConnectorInsertRules customizes role Input.Connectors.
-type ConnectorInsertRules struct{}
+type ConnectorInsertRules struct {
+	Input *Input `bind:"kind=input,required"`
+}
+
+var ErrManagementDenied = errors.New("namespace management denied")
 
 func ConnectorInsertRulesDatlyType() reflect.Type {
 	return reflect.TypeOf((*ConnectorInsertRules)(nil)).Elem()
@@ -19,7 +25,17 @@ var (
 	ConnectorInsertRulesDatly = ConnectorInsertRulesDatlyType()
 )
 
-func (hooks *ConnectorInsertRules) Init(_ context.Context, entity *StoredConnector, state xhandler.LifecycleContext[StoredConnector, LogicalName, Output]) error {
+func (hooks *ConnectorInsertRules) Init(ctx context.Context, entity *StoredConnector, state xhandler.LifecycleContext[StoredConnector, LogicalName, Output]) error {
+	if entity != nil && entity.ScopeId != "" {
+		in := hooks.Input
+		if in == nil || in.ScopeId != entity.ScopeId || len(in.Managers) != 1 || in.Managers[0] == nil {
+			return ErrManagementDenied
+		}
+		ns := in.Managers[0]
+		if !namespacevisibility.CanManage(ctx, entity.OwnerId, ns.OwnerId, &ns.GrantDocument) {
+			return ErrManagementDenied
+		}
+	}
 	if state.Previous != nil {
 		return &xhandler.Conflict{Entity: "connector", Field: "name", Reason: "connector already exists"}
 	}

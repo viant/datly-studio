@@ -51,6 +51,12 @@ type StoredConnectorHas struct {
 	UpdatedAt   bool
 }
 
+// NamespaceManager is generated canonical view metadata for connector.
+type NamespaceManager struct {
+	OwnerId       string `json:"ownerId,omitempty" sqlx:"owner_id"`
+	GrantDocument string `json:"grantDocument,omitempty" sqlx:"grant_document"`
+}
+
 // CurrentConnectorView is generated canonical view metadata for connector.
 type CurrentConnectorView struct {
 	Name string `json:"name,omitempty" sqlx:"name,primaryKey"`

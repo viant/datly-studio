@@ -11,6 +11,7 @@ import (
 // ConnectorResponse is the public successful wire shape. It never includes
 // DSN, secret reference, or any other connection material.
 type ConnectorResponse struct {
+	ScopeID           *string         `json:"scopeId,omitempty"`
 	Name              string          `json:"name"`
 	Driver            string          `json:"driver"`
 	DSNConfigured     bool            `json:"dsnConfigured"`
@@ -39,7 +40,7 @@ func (output *ConnectorCreateOutput) MarshalJSON() ([]byte, error) {
 	if row.Name == "" || row.OwnerId == "" || row.CreatedAt.IsZero() || row.UpdatedAt.IsZero() {
 		return nil, fmt.Errorf("created connector response is incomplete")
 	}
-	result := ConnectorResponse{Name: row.Name, Driver: row.Driver, OwnerID: row.OwnerId,
+	result := ConnectorResponse{ScopeID: row.ScopeId, Name: row.Name, Driver: row.Driver, OwnerID: row.OwnerId,
 		Status: row.Status, Options: row.OptionsJson, ETag: row.Etag,
 		CreatedAt: row.CreatedAt, UpdatedAt: row.UpdatedAt}
 	if row.DsnTemplate != nil {

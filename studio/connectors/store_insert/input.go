@@ -4,6 +4,8 @@ package store_insert
 
 // Input is the generated input scaffold for connector.
 type Input struct {
+	ScopeId                      string                       `parameter:"ScopeId,kind=query,in=scopeId,dataType=string,required=false"`
+	Managers                     []*NamespaceManager          `parameter:"Managers,kind=view,in=Managers,dataType=[]*github.com/viant/datly-studio/studio/connectors/store_insert.NamespaceManager,cardinality=many" sql:"uri=studio_connectors_store_insert_connector:sql/managers.sql" view:"Managers,connector=studio,table=namespaces,selectorNoLimit=true"`
 	Names                        []*LogicalName               `parameter:"Names,kind=body,in=data,dataType=[]*github.com/viant/datly-studio/studio/connectors/store_insert.LogicalName" sql:"uri=studio_connectors_store_insert_connector:sql/read.sql" view:"connector,type=LogicalName,table=connector_names"`
 	ConnectorKeys                []ConnectorKeysRow           `codec:"structql,'uri=studio_connectors_store_insert_connector:sql/connector_keys.sql'" parameter:"ConnectorKeys,kind=param,in=Names,cardinality=Many"`
 	CurrentConnector             []*CurrentConnectorView      `parameter:"CurrentConnector,kind=view,in=CurrentConnector,cardinality=Many" sql:"uri=studio_connectors_store_insert_connector:sql/current_connector.sql" view:"CurrentConnector,table=connector_names"`
@@ -13,6 +15,8 @@ type Input struct {
 }
 
 type InputHas struct {
+	ScopeId          bool
+	Managers         bool
 	Names            bool
 	ConnectorKeys    bool
 	CurrentConnector bool

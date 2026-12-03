@@ -7,6 +7,7 @@ func NewBindingInsert(row *StoredConnector) *Input {
 	name.SetName(row.Name)
 	name.SetBinding([]*StoredConnector{row})
 	input := &Input{}
+	input.SetScopeId(row.ScopeId)
 	input.SetNames([]*LogicalName{name})
 	return input
 }

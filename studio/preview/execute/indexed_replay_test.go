@@ -39,8 +39,53 @@ func checkIndexedReplay(t *testing.T, db *sql.DB, handler http.Handler, bearer, 
 	for _, ns := range []struct{ id, name string }{{east, "east"}, {west, "west"}} {
 		exec("INSERT INTO namespaces(namespace_id,owner_id,name,title,status,created_at,updated_at) VALUES(?,'owner',?,?,'active',CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)", ns.id, ns.name, ns.name)
 	}
+	call := func(op string, args map[string]any, want int) map[string]any {
+		t.Helper()
+		body, err := json.Marshal(args)
+		require.NoError(t, err)
+		req := httptest.NewRequestWithContext(ctx, http.MethodPost, "/v1/studio/sdk/connectors."+op, bytes.NewReader(body))
+		req.Header.Set("Authorization", bearer)
+		req.Header.Set("Content-Type", "application/json")
+		res := httptest.NewRecorder()
+		handler.ServeHTTP(res, req)
+		require.Equal(t, want, res.Code, res.Body.String())
+		var out map[string]any
+		require.NoError(t, json.Unmarshal(res.Body.Bytes(), &out))
+		return out
+	}
+	for _, binding := range []struct{ scope, marker string }{{"", "global-primary"}, {east, "east-primary"}} {
+		path := dest(binding.marker)
+		create := map[string]any{"name": "analytics", "driver": "sqlite", "dsnTemplate": "file:" + path + "?mode=rw"}
+		test := map[string]any{"name": "analytics"}
+		activate := map[string]any{"name": "analytics", "etag": 1}
+		if binding.scope != "" {
+			create["scopeId"], test["scopeId"], activate["scopeId"] = east, east, east
+		}
+		require.Equal(t, "draft", call("create", create, 200)["status"])
+		call("activate", activate, 400)
+		if binding.scope != "" {
+			globalEvidence := func() string {
+				var snapshot string
+				require.NoError(t, db.QueryRowContext(ctx, "SELECT json_array(status,etag,last_test_status,last_test_error_code,last_tested_at,updated_at) FROM connectors WHERE scope_id='' AND name='analytics'").Scan(&snapshot))
+				return snapshot
+			}
+			before := globalEvidence()
+			require.NoError(t, os.Rename(path, path+".offline"))
+			require.Equal(t, "failed", call("test", test, 200)["status"])
+			call("activate", activate, 400)
+			require.Equal(t, before, globalEvidence())
+			require.NoError(t, os.Rename(path+".offline", path))
+		}
+		require.Equal(t, "passed", call("test", test, 200)["status"])
+		activate["etag"] = 99
+		call("activate", activate, 409)
+		activate["etag"] = 1
+		require.Equal(t, "active", call("activate", activate, 200)["status"])
+	}
+	source = strings.Replace(source, "$connector('main')", "$connector('analytics')", 1)
+	exec("UPDATE components SET default_connector_name='analytics' WHERE id='reader'")
 	exec("INSERT INTO connector_names(name) VALUES('batch')")
-	for _, binding := range []struct{ scope, name, marker string }{{east, "main", "east-primary"}, {east, "batch", "east-warmed"}, {west, "main", "west-primary"}, {west, "batch", "west-batch"}} {
+	for _, binding := range []struct{ scope, name, marker string }{{east, "batch", "east-warmed"}, {west, "batch", "west-batch"}} {
 		exec("INSERT INTO connectors(scope_id,name,driver,dsn_template,owner_id,status,created_at,updated_at) VALUES(?,?,'sqlite',?,'owner','active',CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)", binding.scope, binding.name, dest(binding.marker))
 	}
 	cacheDir := t.TempDir()
@@ -65,10 +110,6 @@ func checkIndexedReplay(t *testing.T, db *sql.DB, handler http.Handler, bearer, 
 	h, err := host.NewAuthoring(host.AuthoringConfig{Config: host.Config{Observability: observer}})
 	require.NoError(t, err)
 	handler = h.Middleware(handler)
-	warm := preview.Dynamic{StudioDB: db, ModulePath: h.ModulePath(), Observability: observer}
-	result, err := warm.Warmup(ctx, "reader", 1)
-	require.NoError(t, err)
-	require.Positive(t, result.Entries)
 	request := func(t *testing.T, ns, want string, id int, hit bool) {
 		start, err := logfile.Stat()
 		require.NoError(t, err)
@@ -93,10 +134,15 @@ func checkIndexedReplay(t *testing.T, db *sql.DB, handler http.Handler, bearer, 
 		}
 		require.Equal(t, hit, bytes.Contains(trace, []byte("found_warmup=true")))
 	}
+	t.Run("east local primary", func(t *testing.T) { request(t, east, "east-primary-cold", 2, false) })
+	warm := preview.Dynamic{StudioDB: db, ModulePath: h.ModulePath(), Observability: observer}
+	result, err := warm.Warmup(ctx, "reader", 1)
+	require.NoError(t, err)
+	require.Positive(t, result.Entries)
 	t.Run("east warmed", func(t *testing.T) { request(t, east, "east-warmed", 1, true) })
 	// Relocate the disposable reader to hold the DQL, component key, index and cache path constant.
 	move(west, "west")
-	t.Run("west isolated", func(t *testing.T) { request(t, west, "west-primary", 1, false) })
+	t.Run("west isolated", func(t *testing.T) { request(t, west, "global-primary", 1, false) })
 	move(east, "east")
 	exec("UPDATE connectors SET dsn_template=? WHERE scope_id=? AND name='batch'", dest("east-batch-replaced"), east)
 	t.Run("warmup source redirected", func(t *testing.T) { request(t, east, "east-warmed", 1, true) })
@@ -104,7 +150,7 @@ func checkIndexedReplay(t *testing.T, db *sql.DB, handler http.Handler, bearer, 
 	t.Run("east batch disabled", func(t *testing.T) {
 		request(t, east, "east-warmed", 1, true)
 	})
-	exec("UPDATE connectors SET dsn_template=? WHERE scope_id=? AND name='main'", dest("east-new-primary"), east)
+	exec("UPDATE connectors SET dsn_template=? WHERE scope_id=? AND name='analytics'", dest("east-new-primary"), east)
 	t.Run("cold primary read with batch disabled", func(t *testing.T) {
 		request(t, east, "east-new-primary-cold", 2, false)
 	})

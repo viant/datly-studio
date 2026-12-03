@@ -35,6 +35,7 @@ import (
 	"github.com/viant/datly-studio/sdk/connectivity"
 	publicationstore "github.com/viant/datly-studio/sdk/transport/sql/internal/publications"
 	"github.com/viant/datly-studio/studio/codeccatalog"
+	exact "github.com/viant/datly-studio/studio/connectors/store_catalog"
 	connectorconfig "github.com/viant/datly-studio/studio/connectors/store_config"
 	connectorinsert "github.com/viant/datly-studio/studio/connectors/store_insert"
 	connectorstatus "github.com/viant/datly-studio/studio/connectors/store_status"
@@ -482,7 +483,7 @@ func (t *Transport) authorize(ctx context.Context, operation string, input any) 
 		}
 	}
 	var connectorScopeID string
-	if operation == sdk.OperationConnectorDelete {
+	if operation == sdk.OperationConnectorDelete || operation == sdk.OperationConnectorCreate || operation == sdk.OperationConnectorTest || operation == sdk.OperationConnectorActivate {
 		var target struct {
 			ScopeID string `json:"scopeId"`
 		}
@@ -577,13 +578,8 @@ func decode(input, target any) error {
 	return nil
 }
 
-type connectorCreate struct {
-	Name, Driver, DSNTemplate, SecretRef, Description, OwnerID string
-	Options                                                    json.RawMessage
-}
-
 func (t *Transport) createConnector(ctx context.Context, input, output any) error {
-	var in connectorCreate
+	var in sdk.CreateConnectorInput
 	if err := decode(input, &in); err != nil {
 		return invalid(err)
 	}
@@ -597,13 +593,24 @@ func (t *Transport) createConnector(ctx context.Context, input, output any) erro
 		}
 		in.OwnerID = principal.Subject
 	}
+	scope := ""
+	if in.ScopeID != nil {
+		scope = *in.ScopeID
+		if scope == "" {
+			return invalid(errors.New("local connector scopeId is required"))
+		}
+		principal, ok := sdk.PrincipalFromContext(ctx)
+		if !ok || principal.Subject == "" || principal.Subject != in.OwnerID {
+			return &sdk.Error{Code: sdk.ErrorForbidden, Message: "verified Studio owner is required"}
+		}
+	}
 	now := t.now()
 	options := string(in.Options)
 	if options == "" {
 		options = "{}"
 	}
 	err := connectorinsert.Insert(ctx, t.DB, &connectorinsert.StoredConnector{
-		Name: in.Name, Driver: in.Driver, DsnTemplate: namespaceOptionalDescription(in.DSNTemplate),
+		ScopeId: scope, Name: in.Name, Driver: in.Driver, DsnTemplate: namespaceOptionalDescription(in.DSNTemplate),
 		SecretRef: namespaceOptionalDescription(in.SecretRef), Description: namespaceOptionalDescription(in.Description),
 		OwnerId: in.OwnerID, Status: "draft", OptionsJson: json.RawMessage(options), Etag: 1,
 		CreatedAt: now, UpdatedAt: now,
@@ -612,15 +619,18 @@ func (t *Transport) createConnector(ctx context.Context, input, output any) erro
 			Etag: true, CreatedAt: true, UpdatedAt: true},
 	})
 	if err != nil {
+		if errors.Is(err, connectorinsert.ErrManagementDenied) {
+			return &sdk.Error{Code: sdk.ErrorForbidden, Message: connectorinsert.ErrManagementDenied.Error(), Cause: err}
+		}
 		var conflict *xhandler.Conflict
 		if errors.As(err, &conflict) {
 			return &sdk.Error{Code: sdk.ErrorConflict, Message: "connector already exists"}
 		}
 		return classify(err, "connector", in.Name)
 	}
-	return t.getConnector(ctx, struct {
-		Name string `json:"name"`
-	}{in.Name}, output)
+	return assign(output, &sdk.Connector{ScopeID: scope, Name: in.Name, Driver: in.Driver, Description: in.Description, OwnerID: in.OwnerID,
+		DSNConfigured: strings.TrimSpace(in.DSNTemplate) != "", SecretConfigured: strings.TrimSpace(in.SecretRef) != "",
+		Status: "draft", Options: json.RawMessage(options), ETag: 1, CreatedAt: now, UpdatedAt: now})
 }
 
 func (t *Transport) getConnector(ctx context.Context, input, output any) error {
@@ -726,28 +736,34 @@ func (t *Transport) updateConnector(ctx context.Context, input, output any) erro
 
 func (t *Transport) setConnectorStatus(ctx context.Context, operation string, input, output any) error {
 	var in struct {
-		Name string `json:"name"`
-		ETag int64  `json:"etag"`
+		ScopeID *string `json:"scopeId"`
+		Name    string  `json:"name"`
+		ETag    int64   `json:"etag"`
 	}
 	if err := decode(input, &in); err != nil {
 		return invalid(err)
 	}
+	scope := ""
 	statusOperation := "activate"
 	if operation == sdk.OperationConnectorDisable {
 		statusOperation = "disable"
 	} else {
-		current, err := t.getConnectorValue(ctx, in.Name, "edit")
+		current, err := t.statusConnector(ctx, in.Name, in.ScopeID)
 		if err != nil {
 			return err
 		}
+		scope = current.ScopeID
 		if current.LastTestStatus != "passed" {
 			return invalid(errors.New("connector must pass a connectivity test before activation"))
 		}
 	}
 	now, etag := t.now(), in.ETag
-	err := t.writeConnectorStatus(ctx, statusOperation, &connectorstatus.StoredConnector{Name: in.Name, Etag: &etag, UpdatedAt: &now,
+	err := t.writeConnectorStatus(ctx, statusOperation, &connectorstatus.StoredConnector{ScopeId: scope, Name: in.Name, Etag: &etag, UpdatedAt: &now,
 		Has: &connectorstatus.StoredConnectorHas{Name: true, Etag: true, UpdatedAt: true}})
 	if err != nil {
+		if errors.Is(err, connectorstatus.ErrRemovalDenied) {
+			return &sdk.Error{Code: sdk.ErrorForbidden, Message: "Studio authorization denied"}
+		}
 		if errors.Is(err, connectorstatus.ErrProbeRequired) {
 			return invalid(err)
 		}
@@ -756,6 +772,13 @@ func (t *Transport) setConnectorStatus(ctx context.Context, operation string, in
 			return &sdk.Error{Code: sdk.ErrorConflict, Message: "connector etag does not match"}
 		}
 		return internal(err)
+	}
+	if scope != "" {
+		current, err := t.statusConnector(ctx, in.Name, in.ScopeID)
+		if err != nil {
+			return err
+		}
+		return assign(output, &current.Connector)
 	}
 	return t.getConnector(ctx, struct {
 		Name string `json:"name"`
@@ -807,12 +830,13 @@ func (t *Transport) deleteConnector(ctx context.Context, input any) error {
 
 func (t *Transport) testConnector(ctx context.Context, input, output any) error {
 	var in struct {
-		Name string `json:"name"`
+		ScopeID *string `json:"scopeId"`
+		Name    string  `json:"name"`
 	}
 	if err := decode(input, &in); err != nil {
 		return invalid(err)
 	}
-	value, err := t.getConnectorValue(ctx, in.Name, "edit")
+	value, err := t.statusConnector(ctx, in.Name, in.ScopeID)
 	if err != nil {
 		return err
 	}
@@ -833,11 +857,14 @@ func (t *Transport) testConnector(ctx context.Context, input, output any) error 
 	}
 	now, etag := t.now(), value.ETag
 	status, code, testedAt := result.Status, namespaceOptionalDescription(result.ErrorCode), result.TestedAt
-	err = t.writeConnectorStatus(ctx, "probe", &connectorstatus.StoredConnector{Name: value.Name, Etag: &etag, UpdatedAt: &now,
+	err = t.writeConnectorStatus(ctx, "probe", &connectorstatus.StoredConnector{ScopeId: value.ScopeID, Name: value.Name, Etag: &etag, UpdatedAt: &now,
 		LastTestStatus: &status, LastTestErrorCode: code, LastTestedAt: &testedAt,
 		Has: &connectorstatus.StoredConnectorHas{Name: true, Etag: true, UpdatedAt: true,
 			LastTestStatus: true, LastTestErrorCode: true, LastTestedAt: true}})
 	if err != nil {
+		if errors.Is(err, connectorstatus.ErrRemovalDenied) {
+			return &sdk.Error{Code: sdk.ErrorForbidden, Message: "Studio authorization denied"}
+		}
 		var conflict *xhandler.Conflict
 		if errors.As(err, &conflict) {
 			return &sdk.Error{Code: sdk.ErrorConflict, Message: "connector changed during connectivity test"}
@@ -848,6 +875,23 @@ func (t *Transport) testConnector(ctx context.Context, input, output any) error 
 		return assign(output, result)
 	}
 	return assign(output, result)
+}
+
+func (t *Transport) statusConnector(ctx context.Context, name string, scope *string) (*connectorValue, error) {
+	if scope == nil {
+		return t.getConnectorValue(ctx, name, "edit")
+	}
+	if *scope == "" {
+		return nil, invalid(errors.New("local connector scopeId is required"))
+	}
+	rows, err := t.readConnectorCatalog(ctx, connectorCatalogRequest{Name: name, ScopeID: *scope, Permission: "edit", Limit: 2})
+	if errors.Is(err, exact.ErrLocalEditDenied) {
+		return nil, &sdk.Error{Code: sdk.ErrorForbidden, Message: "Studio authorization denied"}
+	}
+	if err != nil {
+		return nil, internal(err)
+	}
+	return &connectorValue{*rows[0]}, nil
 }
 
 type connectorValue struct{ sdk.Connector }

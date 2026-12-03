@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/viant/bindly/resource"
+
 	"github.com/viant/datly-studio/internal/namespacevisibility"
 	"github.com/viant/datly-studio/internal/readercomponent"
 	"github.com/viant/datly-studio/sdk"
@@ -19,7 +20,7 @@ import (
 )
 
 type connectorCatalogRequest struct {
-	Name, Query, Status, OwnerID, Driver string
+	ScopeID, Name, Query, Status, OwnerID, Driver string
 	// Permission is the owning operation, never a request-supplied grant.
 	Permission    string
 	Limit, Offset int
@@ -49,6 +50,13 @@ func (t *Transport) readConnectorCatalog(ctx context.Context, request connectorC
 		scoped = false
 	}
 
+	if request.ScopeID != "" {
+		row, err := stored.LocalForEdit(ctx, runtime, principal.Subject, request.ScopeID, request.Name)
+		if err != nil {
+			return nil, err
+		}
+		return []*sdk.Connector{stored.Describe(row)}, nil
+	}
 	search := ""
 	if query := strings.TrimSpace(request.Query); query != "" {
 		search = "%" + strings.ToLower(query) + "%"
@@ -71,27 +79,7 @@ func (t *Transport) readConnectorCatalog(ctx context.Context, request connectorC
 		if row == nil || request.Name != "" && row.Name != request.Name {
 			return nil, errors.New("connector catalog returned a mismatched row")
 		}
-		item := &sdk.Connector{Name: row.Name, Driver: row.Driver, OwnerID: row.OwnerId,
-			Status: row.Status, Options: append([]byte(nil), row.OptionsJson...),
-			ETag: row.Etag, CreatedAt: row.CreatedAt, UpdatedAt: row.UpdatedAt,
-			LastTestedAt: row.LastTestedAt}
-		if row.DsnTemplate != nil {
-			item.DSNTemplate = *row.DsnTemplate
-			item.DSNConfigured = strings.TrimSpace(item.DSNTemplate) != ""
-		}
-		if row.SecretRef != nil {
-			item.SecretRef = *row.SecretRef
-			item.SecretConfigured = strings.TrimSpace(item.SecretRef) != ""
-		}
-		if row.Description != nil {
-			item.Description = *row.Description
-		}
-		if row.LastTestStatus != nil {
-			item.LastTestStatus = *row.LastTestStatus
-		}
-		if row.LastTestErrorCode != nil {
-			item.LastTestErrorCode = *row.LastTestErrorCode
-		}
+		item := stored.Describe(row)
 		items = append(items, item)
 	}
 	return items, nil

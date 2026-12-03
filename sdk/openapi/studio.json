@@ -271,6 +271,10 @@
           "ownerId": {
             "type": "string"
           },
+          "scopeId": {
+            "type": "string",
+            "nullable": true
+          },
           "secretRef": {
             "type": "string",
             "nullable": true
@@ -3328,6 +3332,10 @@
           "options": {},
           "ownerId": {
             "type": "string"
+          },
+          "scopeId": {
+            "type": "string",
+            "nullable": true
           },
           "secretConfigured": {
             "type": "boolean"
@@ -14271,6 +14279,10 @@
                   },
                   "name": {
                     "type": "string"
+                  },
+                  "scopeId": {
+                    "type": "string",
+                    "nullable": true
                   }
                 },
                 "required": [
@@ -14753,6 +14765,10 @@
                 "properties": {
                   "name": {
                     "type": "string"
+                  },
+                  "scopeId": {
+                    "type": "string",
+                    "nullable": true
                   }
                 },
                 "required": [

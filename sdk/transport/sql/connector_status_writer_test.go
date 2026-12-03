@@ -5,13 +5,17 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/go-sql-driver/mysql"
+	"github.com/stretchr/testify/require"
 	"github.com/viant/datly-studio/schema"
 	"github.com/viant/datly-studio/sdk"
+	"github.com/viant/datly-studio/sdk/connectivity"
 	stored "github.com/viant/datly-studio/studio/connectors/store_status"
 	_ "modernc.org/sqlite"
 )
@@ -165,4 +169,139 @@ func TestConnectorProbeRejectsStaleConfiguration(t *testing.T) {
 	if err != nil || failed.Status != "failed" || failed.ErrorCode != "connectivity_failed" || strings.Contains(failed.Message, "secret-dsn") {
 		t.Fatalf("redacted failed probe=%+v err=%v", failed, err)
 	}
+}
+
+func TestScopedProbeAndActivationUseExactBinding(t *testing.T) {
+	ctx := sdk.WithPrincipal(t.Context(), sdk.Principal{Subject: "owner"})
+	db, err := sql.Open("sqlite", filepath.Join(t.TempDir(), "studio.db"))
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = db.Close() })
+	require.NoError(t, schema.ApplySQLite(ctx, db, "studio"))
+	_, err = db.ExecContext(ctx, "INSERT INTO namespaces(namespace_id,owner_id,name,title,status,created_at,updated_at) VALUES('east','owner','east','East','active',CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)")
+	require.NoError(t, err)
+	east := "east"
+	probes := 0
+	transport := &Transport{DB: db, Authorizer: allowAuthorizer{}, Probe: sdk.ConnectorProbeFunc(func(_ context.Context, c *sdk.Connector) (*sdk.ConnectorTestResult, error) {
+		probes++
+		require.Equal(t, east, c.ScopeID)
+		require.Equal(t, "east.db", c.DSNTemplate)
+		return &sdk.ConnectorTestResult{Status: "passed"}, nil
+	})}
+	client, err := sdk.NewClient(transport)
+	require.NoError(t, err)
+	api := client.Connectors()
+	_, err = api.Create(ctx, sdk.CreateConnectorInput{Name: "analytics", Driver: "sqlite", DSNTemplate: "global.db"})
+	require.NoError(t, err)
+	local, err := api.Create(ctx, sdk.CreateConnectorInput{Name: "analytics", ScopeID: &east, Driver: "sqlite", DSNTemplate: "east.db"})
+	require.NoError(t, err)
+	other := sdk.WithPrincipal(ctx, sdk.Principal{Subject: "other"})
+	for _, scope := range []string{east, "west"} {
+		_, err = api.TestScoped(other, scope, local.Name)
+		require.Error(t, err)
+	}
+	_, err = api.TestScoped(ctx, "west", local.Name)
+	require.Error(t, err)
+	require.Zero(t, probes)
+	result, err := api.TestScoped(ctx, east, local.Name)
+	require.NoError(t, err)
+	require.Equal(t, "passed", result.Status)
+	_, err = api.ActivateScoped(other, east, local.Name, local.ETag)
+	require.Error(t, err)
+	active, err := api.ActivateScoped(ctx, east, local.Name, local.ETag)
+	require.NoError(t, err)
+	require.Equal(t, east, active.ScopeID)
+	require.Equal(t, "active", active.Status)
+	global, err := api.Get(ctx, local.Name)
+	require.NoError(t, err)
+	require.Equal(t, "draft", global.Status)
+	require.Empty(t, global.LastTestStatus)
+}
+
+// The fixture is a disposable MySQL metadata database with the current schema.
+// The global connector probes that database. East probes a distinct database
+// created only after its first probe has failed.
+func TestScopedConnectorLifecycleMySQL(t *testing.T) {
+	dsn := os.Getenv("STUDIO_CONNECTOR_LIFECYCLE_MYSQL_DSN")
+	if dsn == "" {
+		t.Skip("requires a disposable MySQL database")
+	}
+	ctx := sdk.WithPrincipal(t.Context(), sdk.Principal{Subject: "owner"})
+	db, err := sql.Open("mysql", dsn)
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = db.Close() })
+	east := "east"
+	_, err = db.ExecContext(ctx, "INSERT INTO namespaces(namespace_id,owner_id,name,title,status,created_at,updated_at) VALUES(?,'owner','east','East','active',CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)", east)
+	require.NoError(t, err)
+	cfg, err := mysql.ParseDSN(dsn)
+	require.NoError(t, err)
+	cfg.DBName = "studio_east_probe_fixture"
+	client, err := sdk.NewClient(&Transport{DB: db, Authorizer: allowAuthorizer{}, Probe: connectivity.SQLProbe{}})
+	require.NoError(t, err)
+	api := client.Connectors()
+	global, err := api.Create(ctx, sdk.CreateConnectorInput{Name: "analytics", Driver: "mysql", DSNTemplate: dsn})
+	require.NoError(t, err)
+	local, err := api.Create(ctx, sdk.CreateConnectorInput{ScopeID: &east, Name: "analytics", Driver: "mysql", DSNTemplate: cfg.FormatDSN()})
+	require.NoError(t, err)
+	require.Equal(t, global.ETag, local.ETag)
+	tested, err := api.Test(ctx, global.Name)
+	require.NoError(t, err)
+	require.Equal(t, "passed", tested.Status)
+
+	type evidence struct {
+		Status          string
+		Revision        int64
+		Probe, Code     sql.NullString
+		Tested, Updated sql.NullTime
+	}
+	read := func(scope string) evidence {
+		t.Helper()
+		var e evidence
+		require.NoError(t, db.QueryRowContext(ctx, "SELECT status,etag,last_test_status,last_test_error_code,last_tested_at,updated_at FROM connectors WHERE scope_id=? AND name=?", scope, "analytics").Scan(&e.Status, &e.Revision, &e.Probe, &e.Code, &e.Tested, &e.Updated))
+		return e
+	}
+	before := read("")
+	require.Equal(t, local.ETag, before.Revision)
+	require.Equal(t, "draft", before.Status)
+	require.Equal(t, "passed", before.Probe.String)
+	require.True(t, before.Tested.Valid)
+
+	tested, err = api.TestScoped(ctx, east, local.Name)
+	require.NoError(t, err)
+	require.Equal(t, "failed", tested.Status)
+	require.Equal(t, "database_not_found", tested.ErrorCode)
+	failed := read(east)
+	require.Equal(t, "failed", failed.Probe.String)
+	require.Equal(t, tested.ErrorCode, failed.Code.String)
+	var sdkErr *sdk.Error
+	_, err = api.ActivateScoped(ctx, east, local.Name, local.ETag)
+	require.ErrorAs(t, err, &sdkErr)
+	require.Equal(t, sdk.ErrorInvalidArgument, sdkErr.Code)
+	require.Equal(t, failed, read(east))
+	require.Equal(t, before, read(""))
+
+	_, err = db.ExecContext(ctx, "CREATE DATABASE studio_east_probe_fixture")
+	require.NoError(t, err)
+	tested, err = api.TestScoped(ctx, east, local.Name)
+	require.NoError(t, err)
+	require.Equal(t, "passed", tested.Status)
+	passed := read(east)
+	require.Equal(t, "passed", passed.Probe.String)
+	require.False(t, passed.Code.Valid)
+	require.Equal(t, local.ETag, passed.Revision)
+	_, err = api.ActivateScoped(ctx, east, local.Name, local.ETag+1)
+	require.ErrorAs(t, err, &sdkErr)
+	require.Equal(t, sdk.ErrorConflict, sdkErr.Code)
+	require.Equal(t, passed, read(east))
+	active, err := api.ActivateScoped(ctx, east, local.Name, local.ETag)
+	require.NoError(t, err)
+	require.Equal(t, east, active.ScopeID)
+	final := read(east)
+	require.Equal(t, "active", final.Status)
+	require.Equal(t, local.ETag+1, final.Revision)
+	require.Equal(t, passed.Tested, final.Tested)
+	_, err = api.ActivateScoped(ctx, east, local.Name, local.ETag)
+	require.ErrorAs(t, err, &sdkErr)
+	require.Equal(t, sdk.ErrorConflict, sdkErr.Code)
+	require.Equal(t, final, read(east))
+	require.Equal(t, before, read(""))
 }

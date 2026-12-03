@@ -19,6 +19,9 @@ func (input *ConnectorCreateInput) prepare() error {
 		return &xresponse.Error{Code: 400, Cause: errors.New("connector body is required")}
 	}
 	row := input.Connector
+	if row.ScopeId != nil && *row.ScopeId == "" {
+		return &xresponse.Error{Code: 400, Cause: errors.New("local connector scopeId is required")}
+	}
 	row.Name, row.Driver = strings.TrimSpace(row.Name), strings.TrimSpace(row.Driver)
 	if row.Name == "" || row.Driver == "" {
 		return &xresponse.Error{Code: 400, Cause: errors.New("name and driver are required")}
@@ -41,7 +44,7 @@ func (input *ConnectorCreateInput) prepare() error {
 	now := time.Now().UTC()
 	row.OwnerId, row.Status, row.Etag = input.Jwt.Subject, "draft", 1
 	row.CreatedAt, row.UpdatedAt = now, now
-	row.Has = &ConnectorRecordHas{Name: true, Driver: true, DsnTemplate: true,
+	row.Has = &ConnectorRecordHas{ScopeId: row.ScopeId != nil, Name: true, Driver: true, DsnTemplate: true,
 		SecretRef: true, Description: true, OwnerId: true, Status: true,
 		OptionsJson: true, Etag: true, CreatedAt: true, UpdatedAt: true}
 	input.SetConnector(row)

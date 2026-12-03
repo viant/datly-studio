@@ -2,6 +2,28 @@
 
 package store_insert
 
+func (input *Input) SetScopeId(value string) {
+	if input == nil {
+		return
+	}
+	input.ScopeId = value
+	if input.Has == nil {
+		input.Has = &InputHas{}
+	}
+	input.Has.ScopeId = true
+}
+
+func (input *Input) SetManagers(value []*NamespaceManager) {
+	if input == nil {
+		return
+	}
+	input.Managers = value
+	if input.Has == nil {
+		input.Has = &InputHas{}
+	}
+	input.Has.Managers = true
+}
+
 func (input *Input) SetNames(value []*LogicalName) {
 	if input == nil {
 		return

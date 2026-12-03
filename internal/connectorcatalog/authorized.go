@@ -3,6 +3,7 @@ package connectorcatalog
 import (
 	"context"
 	"fmt"
+	"github.com/viant/authz/oauth"
 	"reflect"
 	"strings"
 
@@ -117,4 +118,17 @@ func resolve(ctx context.Context, session xhandler.Session, claims *jwt.Claims, 
 
 func target(holder reflect.Type, name, method, path string) exec.ComponentTarget {
 	return exec.ComponentTarget{Component: spec.Key{Kind: spec.KindComponent, Scope: holder.PkgPath(), Name: name}, Route: spec.RouteRef{Method: method, Path: path}}
+}
+
+func ScopedContext(ctx context.Context, session xhandler.Session, scope string) (context.Context, error) {
+	if scope == "" {
+		return ctx, publisherguard.PublicError(400, "local connector scopeId is required")
+	}
+	var headers struct {
+		Authorization string `bind:"kind=header,in=Authorization"`
+	}
+	if err := session.Binder().Bind(ctx, &headers); err != nil {
+		return ctx, err
+	}
+	return oauth.WithBearer(ctx, strings.TrimPrefix(headers.Authorization, "Bearer ")), nil
 }
