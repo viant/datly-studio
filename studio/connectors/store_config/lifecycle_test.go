@@ -9,6 +9,11 @@ import (
 	xhandler "github.com/viant/xdatly/handler"
 )
 
+type snapshotFields map[string]bool
+
+func (s snapshotFields) Has(name string) bool { return s[name] }
+func (s snapshotFields) Available() bool      { return s != nil }
+
 func TestConnectorConfigRulesPreserveOrInvalidateProbe(t *testing.T) {
 	now := time.Now().UTC()
 	etag := int64(4)
@@ -16,7 +21,7 @@ func TestConnectorConfigRulesPreserveOrInvalidateProbe(t *testing.T) {
 	previous := &StoredConnector{Name: "source", Driver: "sqlite", Status: "active", Etag: &etag,
 		OptionsJson: []byte(`{"pool":1}`), LastTestStatus: &passed, LastTestedAt: &now}
 	state := xhandler.LifecycleContext[StoredConnector, xhandler.NoParent, Output]{
-		EntityState: xhandler.EntityState[StoredConnector, xhandler.NoParent]{Previous: previous}}
+		EntityState: xhandler.EntityState[StoredConnector, xhandler.NoParent]{Previous: previous, Original: snapshotFields{"Name": true, "Driver": true, "DsnTemplate": true, "SecretRef": true, "Description": true, "OptionsJson": true, "Etag": true, "UpdatedAt": true}}}
 	row := func() *StoredConnector {
 		version := etag
 		value := &StoredConnector{}

@@ -152,7 +152,7 @@ func (*updateHandler) Exec(ctx context.Context, session xhandler.Session, input 
 	row := &stored.StoredConnector{Name: input.Name, Driver: driver, DsnTemplate: optional(dsn),
 		SecretRef: optional(secret), Description: optional(description), OptionsJson: options,
 		Etag: &etag, UpdatedAt: &now,
-		Has: &stored.StoredConnectorHas{Name: true, Driver: true, DsnTemplate: true,
+		Has: &stored.StoredConnectorHas{ScopeId: true, Name: true, Driver: true, DsnTemplate: true,
 			SecretRef: true, Description: true, OptionsJson: true, Etag: true, UpdatedAt: true}}
 	write := &stored.Input{}
 	write.SetConnectors([]*stored.StoredConnector{row})

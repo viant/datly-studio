@@ -11,6 +11,11 @@ JOIN component_versions v ON v.report_id = p.report_id AND v.version_no =
              AND p.desired_version_no IS NOT NULL
        THEN p.desired_version_no ELSE p.active_version_no END
 JOIN connectors c ON c.name = r.default_connector_name
+ AND (c.scope_id = r.namespace_id OR (c.scope_id = '' AND NOT EXISTS (
+     SELECT 1 FROM connectors local_binding
+     WHERE local_binding.name = c.name AND local_binding.scope_id = r.namespace_id
+       AND local_binding.deleted_at IS NULL)))
+ AND c.status = 'active'
 WHERE (
   (p.publication_status = 'pending'
    AND p.desired_generation = $CandidateGeneration

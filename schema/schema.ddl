@@ -1,4 +1,9 @@
+CREATE TABLE connector_names (
+    name VARCHAR(128) NOT NULL PRIMARY KEY
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
 CREATE TABLE connectors (
+    scope_id VARCHAR(64) NOT NULL DEFAULT '',
     name                    VARCHAR(128) NOT NULL,
     driver                  VARCHAR(128) NOT NULL,
     dsn_template            TEXT NULL,
@@ -14,7 +19,8 @@ CREATE TABLE connectors (
     created_at              DATETIME(6) NOT NULL,
     updated_at              DATETIME(6) NOT NULL,
     deleted_at              DATETIME(6) NULL,
-    PRIMARY KEY (name),
+    PRIMARY KEY (scope_id,name),
+    FOREIGN KEY (name) REFERENCES connector_names(name),
     CONSTRAINT chk_connectors_status
         CHECK (status IN ('draft', 'active', 'disabled', 'deleted')),
     CONSTRAINT chk_connectors_test_status
@@ -124,7 +130,7 @@ CREATE TABLE components (
     UNIQUE KEY uq_reports_slug (namespace_id, slug),
     UNIQUE KEY uq_reports_component (component_scope, component_name),
     CONSTRAINT fk_reports_connector
-        FOREIGN KEY (default_connector_name) REFERENCES connectors(name),
+        FOREIGN KEY (default_connector_name) REFERENCES connector_names(name),
     CONSTRAINT fk_reports_namespace
         FOREIGN KEY (owner_id, namespace) REFERENCES namespaces(owner_id, name),
     CONSTRAINT chk_reports_status
@@ -732,7 +738,7 @@ CREATE TABLE schema_version (
     version                 INTEGER NOT NULL
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
-INSERT INTO schema_version(version) VALUES (30);
+INSERT INTO schema_version(version) VALUES (31);
 
 CREATE TABLE tool_call_audit (
     id BIGINT NOT NULL AUTO_INCREMENT,

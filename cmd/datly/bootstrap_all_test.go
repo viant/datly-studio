@@ -836,8 +836,9 @@ SELECT wide.*, type(wide,'Row') FROM (SELECT * FROM STUDIO_WIDE_60) wide`
 		t.Fatalf("native report identity=%+v err=%v", nativeReport, err)
 	}
 	const previewReportID = "preview-fixture"
-	if _, err = store.ExecContext(ctx, `INSERT INTO components(id,namespace,slug,title,owner_id,status,default_connector_name,component_scope,component_name,etag,created_at,updated_at)
-		VALUES(?, 'production.audit', 'preview-fixture', 'Preview Fixture', 'alice', 'draft', 'main', 'github.com/viant/datly-studio/dynamic/preview_fixture', 'reader', 1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)`, previewReportID); err != nil {
+	previewNamespaceID := namespaceaccess.ID("alice", "production.audit")
+	if _, err = store.ExecContext(ctx, `INSERT INTO components(id,namespace_id,namespace,slug,title,owner_id,status,default_connector_name,component_scope,component_name,etag,created_at,updated_at)
+		VALUES(?, ?, 'production.audit', 'preview-fixture', 'Preview Fixture', 'alice', 'draft', 'main', 'github.com/viant/datly-studio/dynamic/preview_fixture', 'reader', 1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)`, previewReportID, previewNamespaceID); err != nil {
 		t.Fatal(err)
 	}
 	previewDQL := `#package('github.com/viant/datly-studio/dynamic/preview_fixture')
@@ -845,8 +846,8 @@ SELECT wide.*, type(wide,'Row') FROM (SELECT * FROM STUDIO_WIDE_60) wide`
 #setting($_ = $route('/v1/studio/readers/preview-fixture','GET'))
 #define($_ = $Rows<[]*Row>(output/view))
 SELECT rows.*, type(rows,'Row') FROM (SELECT id,slug FROM components WHERE id='preview-fixture') rows`
-	if _, err = store.ExecContext(ctx, `INSERT INTO component_versions(report_id,version_no,state,authoring_mode,authored_dql,generated_dql,component_spec_json,spec_format_version,spec_hash,type_manifest_json,compile_status,datly_version,compiler_version,source_revision,created_by,created_at)
-		VALUES(?,1,'draft','dql',?,?,'{}','studio.v1','preview-hash','{}','valid','v1','studio.v1',1,'alice',CURRENT_TIMESTAMP)`, previewReportID, previewDQL, previewDQL); err != nil {
+	if _, err = store.ExecContext(ctx, `INSERT INTO component_versions(report_id,namespace_id,version_no,state,authoring_mode,authored_dql,generated_dql,component_spec_json,spec_format_version,spec_hash,type_manifest_json,compile_status,datly_version,compiler_version,source_revision,created_by,created_at)
+		VALUES(?,?,1,'draft','dql',?,?,'{}','studio.v1','preview-hash','{}','valid','v1','studio.v1',1,'alice',CURRENT_TIMESTAMP)`, previewReportID, previewNamespaceID, previewDQL, previewDQL); err != nil {
 		t.Fatal(err)
 	}
 	previewCheck, previewErr := (studiopreview.Dynamic{StudioDB: store, ModulePath: "github.com/viant/datly-studio"}).Execute(
@@ -974,8 +975,8 @@ SELECT rows.*, type(rows,'Row') FROM (SELECT id,slug FROM components WHERE id='p
 #setting($_ = $cache_warmup(''))
 #define($_ = $Rows<[]*Row>(output/view))
 SELECT rows.*, type(rows,'Row') FROM (SELECT id,slug FROM components WHERE id='preview-fixture') rows`, filepath.ToSlash(filepath.Join(t.TempDir(), "warmup-cache")))
-	if _, err = store.ExecContext(ctx, `INSERT INTO component_versions(report_id,version_no,state,authoring_mode,authored_dql,generated_dql,component_spec_json,spec_format_version,spec_hash,type_manifest_json,compile_status,datly_version,compiler_version,source_revision,created_by,created_at)
-		VALUES(?,3,'draft','dql',?,?,'{}','studio.v1','cache-hash','{}','valid','v1','studio.v1',1,'alice',CURRENT_TIMESTAMP)`, previewReportID, cachedDQL, cachedDQL); err != nil {
+	if _, err = store.ExecContext(ctx, `INSERT INTO component_versions(report_id,namespace_id,version_no,state,authoring_mode,authored_dql,generated_dql,component_spec_json,spec_format_version,spec_hash,type_manifest_json,compile_status,datly_version,compiler_version,source_revision,created_by,created_at)
+		VALUES(?,?,3,'draft','dql',?,?,'{}','studio.v1','cache-hash','{}','valid','v1','studio.v1',1,'alice',CURRENT_TIMESTAMP)`, previewReportID, previewNamespaceID, cachedDQL, cachedDQL); err != nil {
 		t.Fatal(err)
 	}
 	cachedWarmup := httptest.NewRecorder()
@@ -1126,8 +1127,8 @@ SELECT rows.*, type(rows,'Row') FROM (SELECT id,slug FROM components WHERE id='p
 #setting($_ = $route('/v1/studio/readers/preview-fixture','GET'))
 #define($_ = $Rows<[]*Row>(output/view))
 SELECT rows.*, type(rows,'Row') FROM (SELECT FROM components) rows`
-	if _, err = store.ExecContext(ctx, `INSERT INTO component_versions(report_id,version_no,state,authoring_mode,authored_dql,generated_dql,component_spec_json,spec_format_version,spec_hash,type_manifest_json,compile_status,datly_version,compiler_version,source_revision,created_by,created_at)
-		VALUES(?,2,'draft','dql',?,?,'{}','studio.v1','invalid-hash','{}','pending','v1','studio.v1',1,'alice',CURRENT_TIMESTAMP)`, previewReportID, invalidDQL, invalidDQL); err != nil {
+	if _, err = store.ExecContext(ctx, `INSERT INTO component_versions(report_id,namespace_id,version_no,state,authoring_mode,authored_dql,generated_dql,component_spec_json,spec_format_version,spec_hash,type_manifest_json,compile_status,datly_version,compiler_version,source_revision,created_by,created_at)
+		VALUES(?,?,2,'draft','dql',?,?,'{}','studio.v1','invalid-hash','{}','pending','v1','studio.v1',1,'alice',CURRENT_TIMESTAMP)`, previewReportID, previewNamespaceID, invalidDQL, invalidDQL); err != nil {
 		t.Fatal(err)
 	}
 	delegatedValidationRequest := request("/v1/studio/sdk/versions.validate", `{"reportId":"preview-fixture","versionNo":2,"expectedSourceRevision":1}`)
@@ -1733,6 +1734,7 @@ FROM (SELECT status,COUNT(*) AS product_count FROM components GROUP BY status) s
 		{http.MethodPatch, "/_studio/connector-store/config"},
 		{http.MethodGet, "/_studio/connector-store/usage?name=main"},
 		{http.MethodPatch, "/_studio/connector-store/status"},
+		{http.MethodPatch, "/_studio/connector-store/insert"},
 		{http.MethodGet, "/_studio/namespace-store/read?ownerId=alice&name=general"},
 		{http.MethodGet, "/_studio/namespace-store/usage?ownerId=alice&name=general"},
 		{http.MethodPatch, "/_studio/namespace-store/write"},
@@ -3390,7 +3392,7 @@ func checkConnectorCatalogProviderErrors(ctx context.Context, t *testing.T, stor
 	const sessionResult = `{"jobComplete":true,"jobReference":{"projectId":"job-project","jobId":"session"},"schema":{"fields":[{"name":"CATALOG","type":"STRING","mode":"NULLABLE"},{"name":"SCHEMA_NAME","type":"STRING","mode":"NULLABLE"}]},"totalRows":"1","rows":[{"f":[{"v":"job-project"},{"v":"dataset"}]}]}`
 	var allowProbe atomic.Bool
 	provider := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Method == http.MethodGet && r.URL.Path == "/projects/source-project/datasets/dataset/tables/records" {
+		if r.Method == http.MethodGet && (r.URL.Path == "/projects/source-project/datasets/dataset/tables/records" || r.URL.Path == "/projects/source-project/datasets/dataset/tables") {
 			w.Header().Set("Content-Type", "application/json")
 			w.WriteHeader(http.StatusNotFound)
 			fmt.Fprint(w, `{"error":{"code":404,"message":"Table missing","errors":[{"reason":"notFound"}]}}`)

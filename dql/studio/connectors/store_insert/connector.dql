@@ -5,21 +5,24 @@
 #setting($_ = $input_type('Input'))
 #setting($_ = $output_type('Output'))
 #setting($_ = $case_format('lc'))
-#setting($_ = $route('/_studio/connector-store/insert', 'POST'))
+#setting($_ = $route('/_studio/connector-store/insert', 'PATCH'))
+#setting($_ = $internal(true))
 #setting($_ = $connector('studio'))
-#setting($_ = $sql_dest('connector', 'sql/read.sql'))
+#setting($_ = $sql_dest('logical', 'sql/read.sql'))
 
-#define($_ = $Connectors<[]*StoredConnector>(body/data))
+#define($_ = $Names<[]*LogicalName>(body/data))
 
-SELECT connector.*, type(connector, 'StoredConnector'),
-       CAST(connector.name AS string), CAST(connector.driver AS string),
-       CAST(connector.dsn_template AS *string), CAST(connector.secret_ref AS *string),
-       CAST(connector.description AS *string), CAST(connector.owner_id AS string),
-       CAST(connector.status AS string), CAST(connector.options_json AS json.RawMessage),
-       CAST(connector.etag AS int64), CAST(connector.created_at AS time.Time),
-       CAST(connector.updated_at AS time.Time),
-       tag(connector.name, 'sqlx:"name,primaryKey"'),
-       tag(connector.options_json, 'sqlx:"options_json,enc=JSON"'),
-       lifecycle_type(connector, 'ConnectorInsertRules')
-FROM (${embed:sql/read.sql}) connector
-WHERE 1=1
+SELECT logical.*, type(logical, 'LogicalName'),
+       CAST(logical.name AS string), tag(logical.name, 'sqlx:"name,primaryKey"'),
+       binding.*, type(binding, 'StoredConnector'),
+       CAST(binding.scope_id AS string), CAST(binding.name AS string), CAST(binding.driver AS string),
+       CAST(binding.dsn_template AS *string), CAST(binding.secret_ref AS *string),
+       CAST(binding.description AS *string), CAST(binding.owner_id AS string),
+       CAST(binding.status AS string), CAST(binding.options_json AS json.RawMessage),
+       CAST(binding.etag AS int64), CAST(binding.created_at AS time.Time),
+       CAST(binding.updated_at AS time.Time),
+       tag(binding.scope_id, 'sqlx:"scope_id,primaryKey"'), tag(binding.name, 'sqlx:"name,primaryKey"'),
+       tag(binding.options_json, 'sqlx:"options_json,enc=JSON"'),
+       lifecycle_type(binding, 'ConnectorInsertRules')
+FROM (${embed:sql/read.sql}) logical
+LEFT JOIN (${embed:sql/bindings.sql}) binding ON binding.name = logical.name

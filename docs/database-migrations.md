@@ -40,9 +40,10 @@ Each basename has both `.mysql.sql` and `.sqlite.sql` variants in
 | 27 | 28 | `028-permanent-removal` | Deletion receipts, version allocation counter, retained publication history |
 | 28 | 29 | `029-warmup-deadline` | Accepted warmup deadlines |
 | 29 | 30 | `030-warmup-schedules` | Durable interval schedules; existing run history unchanged |
+| 30 | 31 | `031-scoped-connectors` | Namespace-local connector bindings and logical default names |
 
-For example, layout 26 needs scripts 027, 028, 029, and 030 in that order. Layout 30
-needs none. Missing, conflicting, older-than-23, or newer-than-30 layout markers
+For example, layout 26 needs scripts 027 through 031 in that order. Layout 31
+needs none. Missing, conflicting, older-than-23, or newer-than-31 layout markers
 need a separately reviewed upgrade path; do not guess or alter the marker.
 
 The marker is an operator guide, not proof of the physical schema. A previous
@@ -221,3 +222,7 @@ Before enabling the host scheduler, configure a renewing verified service
 credential provider and grant that identity ordinary warmup publish authority
 and required connector visibility. See [warmup scheduling](warmup-scheduling.md).
 The browser does not supply credentials, deadlines, or background execution inputs.
+
+## Namespace-scoped connectors (30→31)
+
+Stop Studio writers and back up the metadata database. Apply the engine-specific 031 script on one connection. MySQL DDL commits implicitly. SQLite rebuilds connectors and components and checks foreign keys before committing. Existing connectors retain their names, owners and revisions in global scope. Component defaults reference logical connector names. Restart Studio after migration and reload published readers to pick up subsequent binding changes.

@@ -1,0 +1,37 @@
+#package('studio/connectors/store_patch')
+
+
+#import('encoding/json')
+
+
+#setting($_ = $input_type('Input'))
+#setting($_ = $output_type('Output'))
+#setting($_ = $case_format('lc'))
+#setting($_ = $route('/_studio/connector-store/patch', 'PATCH'))
+#setting($_ = $connector('studio'))
+#setting($_ = $sql_dest('connector', 'sql/binding.sql'))
+#setting($_ = $internal(true))
+
+#define($_ = $DeleteNames<[]string>(query/deleteNames))
+#define($_ = $UsedBindings<[]*UsedBinding>(view/UsedBindings).WithConnector('studio').WithColumnType('name','string').WithLimit(1) /*
+${embed:sql/used_bindings.sql}
+*/)
+#define($_ = $Names<[]*LogicalName>(body/data))
+
+SELECT logical.*, type(logical, 'LogicalName'), lifecycle_type(logical, 'RemovalGuard'),
+       CAST(logical.name AS *string), tag(logical.name, 'sqlx:"name,primaryKey" validate:"required"'),
+       binding.*, type(binding, 'Connector'),
+       CAST(binding.scope_id AS string), tag(binding.scope_id, 'sqlx:"scope_id,primaryKey" json:"-"'),
+CAST(binding.options_json AS json.RawMessage),
+	   tag(binding.options_json, 'sqlx:"options_json,enc=JSON"'),
+	   tag(binding.name, 'sqlx:"name,primaryKey" validate:"required"'),
+       tag(binding.driver, 'validate:"required,choice(mysql,viant/bigquery,pg,sqlite,viant/aerospike)"'),
+       tag(binding.dsn_template, 'validate:"datly_connector_dsn(Driver,SecretRef)"'),
+       invariant(binding.driver, 'Connection'),
+       invariant(binding.dsn_template, 'Connection'),
+       invariant(binding.secret_ref, 'Connection'),
+       CAST(binding.should_delete AS bool),
+       delete_marker(binding.should_delete),
+       concurrency_token(binding.etag)
+FROM (SELECT n.name FROM connector_names n) logical
+LEFT JOIN (${embed:sql/patch.sql}) binding ON binding.name=logical.name

@@ -8,15 +8,16 @@ import (
 
 // PreviewDefinition is generated canonical view metadata for definition.
 type PreviewDefinition struct {
-	ReportId             string          `json:"reportId" sqlx:"id|report_id,required=true,primaryKey=true"`
-	OwnerId              string          `json:"ownerId" sqlx:"owner_id,refTable=namespaces,refColumn=owner_id,required=true"`
-	Namespace            string          `json:"namespace" sqlx:"namespace,refTable=namespaces,refColumn=name,required=true"`
-	NamespaceId          string          `json:"namespaceId" sqlx:"namespace_id,required=true"`
+	ReportId             string          `json:"reportId" sqlx:"report_id"`
+	OwnerId              string          `json:"ownerId" sqlx:"owner_id"`
+	Namespace            string          `json:"namespace" sqlx:"namespace"`
+	NamespaceId          string          `json:"namespaceId" sqlx:"namespace_id"`
 	ResourceCheckEnabled bool            `json:"resourceCheckEnabled" sqlx:"resource_check_enabled"`
 	VersionNo            int             `json:"versionNo" sqlx:"version_no"`
-	ComponentScope       string          `json:"componentScope" sqlx:"component_scope,required=true"`
-	ComponentName        string          `json:"componentName" sqlx:"component_name,required=true"`
-	DefaultConnectorName string          `json:"defaultConnectorName" sqlx:"default_connector_name,refTable=connectors,refColumn=name,required=true"`
+	ComponentScope       string          `json:"componentScope" sqlx:"component_scope"`
+	ComponentName        string          `json:"componentName" sqlx:"component_name"`
+	DefaultConnectorName string          `json:"defaultConnectorName" sqlx:"default_connector_name"`
+	BindingScopeId       string          `json:"bindingScopeId" sqlx:"binding_scope_id"`
 	Driver               string          `json:"driver" sqlx:"driver"`
 	DsnTemplate          *string         `json:"dsnTemplate" sqlx:"dsn_template"`
 	SecretRef            string          `json:"secretRef" sqlx:"secret_ref"`

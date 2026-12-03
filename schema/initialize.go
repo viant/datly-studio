@@ -122,7 +122,37 @@ func Verify(ctx context.Context, db *sql.DB, driver string) error {
 			return fmt.Errorf("Studio store is missing canonical index %s", index[1])
 		}
 	}
-	return verifyRemovalConstraints(ctx, db, driver)
+	if err := verifyRemovalConstraints(ctx, db, driver); err != nil {
+		return err
+	}
+	return verifyConnectorKeys(ctx, db, driver)
+}
+
+// Connector precedence relies on a unique binding per scope. Both foreign keys
+// must target the shared logical name so local-only bindings remain usable.
+func verifyConnectorKeys(ctx context.Context, db *sql.DB, driver string) error {
+	query := `SELECT (SELECT group_concat(name, ',') FROM
+	    (SELECT name FROM pragma_table_info('connectors') WHERE pk>0 ORDER BY pk)),
+	    (SELECT count(*) FROM pragma_foreign_key_list('components') WHERE "from"='default_connector_name' AND "table"='connector_names' AND "to"='name'),
+	    (SELECT count(*) FROM pragma_foreign_key_list('connectors') WHERE "from"='name' AND "table"='connector_names' AND "to"='name')`
+	if driver == "mysql" {
+		query = `SELECT
+		    (SELECT GROUP_CONCAT(column_name ORDER BY seq_in_index) FROM information_schema.statistics
+		      WHERE table_schema=DATABASE() AND table_name='connectors' AND index_name='PRIMARY'),
+		    (SELECT COUNT(*) FROM information_schema.key_column_usage WHERE table_schema=DATABASE()
+		      AND table_name='components' AND column_name='default_connector_name' AND referenced_table_name='connector_names' AND referenced_column_name='name'),
+		    (SELECT COUNT(*) FROM information_schema.key_column_usage WHERE table_schema=DATABASE()
+		      AND table_name='connectors' AND column_name='name' AND referenced_table_name='connector_names' AND referenced_column_name='name')`
+	}
+	var key sql.NullString
+	var defaults, bindings int
+	if err := db.QueryRowContext(ctx, query).Scan(&key, &defaults, &bindings); err != nil {
+		return err
+	}
+	if key.String != "scope_id,name" || defaults != 1 || bindings != 1 {
+		return errors.New("Studio store requires scoped connector keys from layout 31")
+	}
+	return nil
 }
 
 var canonicalIndexes = regexp.MustCompile(`(?i)CREATE\s+(?:UNIQUE\s+)?INDEX\s+(?:IF\s+NOT\s+EXISTS\s+)?([A-Za-z_][A-Za-z0-9_]*)`)

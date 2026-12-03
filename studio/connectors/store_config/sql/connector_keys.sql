@@ -1,1 +1,1 @@
-SELECT Name AS Name FROM `/`
+SELECT ScopeId AS ScopeId, Name AS Name FROM `/`

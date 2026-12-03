@@ -84,7 +84,7 @@ func (*handler) Exec(ctx context.Context, session xhandler.Session, input *Input
 	etag := connector.ETag
 	row := &stored.StoredConnector{Name: connector.Name, Etag: &etag, UpdatedAt: &now,
 		LastTestStatus: &status, LastTestErrorCode: optional(code), LastTestedAt: &now,
-		Has: &stored.StoredConnectorHas{Name: true, Etag: true, UpdatedAt: true,
+		Has: &stored.StoredConnectorHas{ScopeId: true, Name: true, Etag: true, UpdatedAt: true,
 			LastTestStatus: true, LastTestErrorCode: true, LastTestedAt: true}}
 	write := &stored.Input{}
 	write.SetOperation("probe")

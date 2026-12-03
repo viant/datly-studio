@@ -10,21 +10,21 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/viant/bindly/locator"
 	"github.com/viant/bindly/resource"
 	"github.com/viant/datly-studio/internal/datatest"
+
 	"github.com/viant/datly/bootstrap"
 	gateway "github.com/viant/datly/gateway/http"
 	"github.com/viant/datly/gateway/openapi"
 	"github.com/viant/datly/gateway/openapi/openapi3"
 	"github.com/viant/datly/mcp"
 	druntime "github.com/viant/datly/runtime"
-	writerhandler "github.com/viant/datly/runtime/handler/writer"
+
 	"github.com/viant/datly/runtime/registry"
 	"github.com/viant/datly/spec"
 	dsql "github.com/viant/datly/sql"
 	"github.com/viant/datly/sql/dml"
-	viewprovider "github.com/viant/datly/sql/reader/provider"
+
 	dtag "github.com/viant/datly/tag"
 	"github.com/viant/mcp-protocol/authorization"
 	"github.com/viant/mcp-protocol/schema"
@@ -54,9 +54,13 @@ func TestConnectorCreateSDKDatlyHTTPMCPAndOpenAPI(t *testing.T) {
 		t.Fatal(err)
 	}
 	authEntry := datatest.AuthRegistration(t, db, jwt.Factory, resources)
+	handlerImpl, err := (ConnectorComponent{}).DatlyHandler("NewConnectorCreate")()
+	if err != nil {
+		t.Fatal(err)
+	}
 	artifact, err := bootstrap.BuildArtifact(bootstrap.ArtifactInput{Component: component,
 		InputType: reflect.TypeFor[ConnectorCreateInput](), OutputType: reflect.TypeFor[ConnectorCreateOutput](),
-		Resources: resources, Types: datatest.StudioAuthorizationTypes(t), CodecFactory: jwt.Factory})
+		Handler: handlerImpl, HandlerOwnedOutput: true, Resources: resources, Types: datatest.StudioAuthorizationTypes(t), CodecFactory: jwt.Factory})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -64,19 +68,7 @@ func TestConnectorCreateSDKDatlyHTTPMCPAndOpenAPI(t *testing.T) {
 	if err = connector.RegisterConnector("studio", db); err != nil {
 		t.Fatal(err)
 	}
-	var providers []locator.Provider
-	if len(artifact.ViewDependencies) > 0 {
-		views, providerErr := viewprovider.New(viewprovider.Config{Dependencies: artifact.ViewDependencies, Input: artifact.Input, SQL: connector})
-		if providerErr != nil {
-			t.Fatal(providerErr)
-		}
-		providers = append(providers, views)
-	}
-	writer, err := writerhandler.New(component, reflect.TypeFor[ConnectorCreateInput](), reflect.TypeFor[ConnectorCreateOutput](), "post")
-	if err != nil {
-		t.Fatal(err)
-	}
-	registration := registry.RegisteredComponent{Handler: writer, Providers: providers, DataSource: dml.Source{DB: db}}
+	registration := registry.RegisteredComponent{DataSource: dml.Source{DB: db}}
 	registration.Capabilities.Connector = connector
 	entry, err := artifact.Registration(registration)
 	if err != nil {
@@ -178,6 +170,11 @@ func TestConnectorCreateSDKDatlyHTTPMCPAndOpenAPI(t *testing.T) {
 	if !ok {
 		t.Fatal("MCP create tool is missing")
 	}
+	// A local-only binding can introduce a logical name before the global binding.
+	if _, err = db.ExecContext(ctx, `INSERT INTO connector_names(name) VALUES('analytics');
+	INSERT INTO connectors(scope_id,name,driver,owner_id,status,created_at,updated_at) VALUES('east','analytics','sqlite','alice','active',CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)`); err != nil {
+		t.Fatal(err)
+	}
 	callContext := context.WithValue(ctx, authorization.TokenKey, &authorization.Token{Token: jwt.Bearer(t, "bob")})
 	result, rpcErr := tool.Handler(callContext, &schema.CallToolRequest{Method: schema.MethodToolsCall, Params: schema.CallToolRequestParams{Name: "studio.sdk.connectors.create", Arguments: map[string]any{"name": "analytics", "driver": "sqlite", "dsnTemplate": privateDSN, "secretRef": privateSecret}}})
 	if rpcErr != nil || result == nil || result.IsError != nil && *result.IsError {
@@ -188,7 +185,25 @@ func TestConnectorCreateSDKDatlyHTTPMCPAndOpenAPI(t *testing.T) {
 		t.Fatalf("MCP create response leaked connection material: %s err=%v", structured, err)
 	}
 	var bobOwner string
-	if err = db.QueryRowContext(ctx, "SELECT owner_id FROM connectors WHERE name=?", "analytics").Scan(&bobOwner); err != nil || bobOwner != "bob" {
+	if err = db.QueryRowContext(ctx, "SELECT owner_id FROM connectors WHERE scope_id='' AND name=?", "analytics").Scan(&bobOwner); err != nil || bobOwner != "bob" {
 		t.Fatalf("MCP-created owner=%q err=%v", bobOwner, err)
 	}
+	var localOwner string
+	if err = db.QueryRowContext(ctx, "SELECT owner_id FROM connectors WHERE scope_id='east' AND name='analytics'").Scan(&localOwner); err != nil || localOwner != "alice" {
+		t.Fatalf("local owner=%q err=%v", localOwner, err)
+	}
+	// A failure on the child insert must roll back the previously queued logical name.
+	if _, err = db.ExecContext(ctx, `CREATE TRIGGER reject_binding BEFORE INSERT ON connectors WHEN NEW.name='rollback' BEGIN SELECT RAISE(ABORT,'fixture rejection'); END`); err != nil {
+		t.Fatal(err)
+	}
+	rejected := httptest.NewRecorder()
+	handler.ServeHTTP(rejected, request("alice", `{"name":"rollback","driver":"sqlite"}`))
+	if rejected.Code < 400 {
+		t.Fatalf("rejected binding returned %d", rejected.Code)
+	}
+	var leftovers int
+	if err = db.QueryRowContext(ctx, "SELECT count(*) FROM connector_names WHERE name='rollback'").Scan(&leftovers); err != nil || leftovers != 0 {
+		t.Fatalf("orphan logical names=%d err=%v", leftovers, err)
+	}
+
 }

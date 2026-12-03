@@ -1,7 +1,6 @@
 package create
 
 import (
-	"context"
 	"errors"
 	"strings"
 	"time"
@@ -9,9 +8,9 @@ import (
 	xresponse "github.com/viant/xdatly/response"
 )
 
-// Init turns the flat SDK body into a server-owned insert row. Secrets remain
+// prepare turns the flat SDK body into a server-owned insert row. Secrets remain
 // input-only and owner/status/revision/timestamps never come from the caller.
-func (input *ConnectorCreateInput) Init(context.Context) error {
+func (input *ConnectorCreateInput) prepare() error {
 	if input == nil || input.Jwt == nil || input.Auth == nil || input.Auth.Auth == nil ||
 		input.Jwt.Subject == "" || input.Auth.Auth.Subject != input.Jwt.Subject {
 		return &xresponse.Error{Code: 403, Cause: errors.New("verified Studio owner is required")}

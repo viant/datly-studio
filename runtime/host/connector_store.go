@@ -49,11 +49,14 @@ func (s *activeConnectorStore) Close(ctx context.Context) error {
 // Read invokes a fresh query through the unexposed Datly v1 component while
 // reusing its compiled runtime. The route is internal dispatch metadata only.
 func (s *activeConnectorStore) Read(ctx context.Context) (map[string]connectorDefinition, error) {
+	return s.readNamespace(ctx, "")
+}
+func (s *activeConnectorStore) readNamespace(ctx context.Context, ns string) (map[string]connectorDefinition, error) {
 	runtime, target, err := s.components()
 	if err != nil {
 		return nil, err
 	}
-	value, err := runtime.InvokeComponent(ctx, dexec.ComponentRequest{Target: target, Input: &stored.Input{}})
+	value, err := runtime.InvokeComponent(ctx, dexec.ComponentRequest{Target: target, Input: &stored.Input{NamespaceId: ns, Has: &stored.InputHas{NamespaceId: true}}})
 	if err != nil {
 		return nil, err
 	}

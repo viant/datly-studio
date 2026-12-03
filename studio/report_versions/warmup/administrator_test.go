@@ -103,7 +103,7 @@ func testAdministratorConnectors(ctx context.Context, t *testing.T, db *sql.DB, 
 	// All three connectors stay foreign-owned. The ordinary caller's component
 	// sharing permits its default connector but not child-only or batch storage.
 	var foreign int
-	if err := db.QueryRowContext(ctx, "SELECT COUNT(*) FROM connectors WHERE name IN ('main','child-only','batch') AND owner_id='alice' AND status='active'").Scan(&foreign); err != nil || foreign != 3 {
+	if err := db.QueryRowContext(ctx, "SELECT COUNT(*) FROM connectors WHERE name IN ('main','child-only','batch') AND owner_id='alice' AND status='active' AND scope_id=''").Scan(&foreign); err != nil || foreign != 3 {
 		t.Fatalf("foreign connector setup: %d %v", foreign, err)
 	}
 	t.Run("administrator catalog is redacted and read only", func(t *testing.T) {
@@ -277,6 +277,18 @@ func testAdministratorConnectors(ctx context.Context, t *testing.T, db *sql.DB, 
 	run := scheduledRun("", "completed")
 	if run.Entries == 0 || run.CompletedCases == 0 || len(snapshot()) == 0 || reflect.DeepEqual(beforePreparation, snapshot()) {
 		t.Fatalf("scheduled warmup did not prepare cache: %+v", run)
+	}
+	var localBatch, localChild bool
+	for path := range snapshot() {
+		payload, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		localBatch = localBatch || bytes.Contains(payload, []byte("BatchTwo"))
+		localChild = localChild || bytes.Contains(payload, []byte("ChildTwo"))
+	}
+	if !localBatch || !localChild {
+		t.Fatalf("missing scoped cache markers: batch=%v child=%v", localBatch, localChild)
 	}
 	// With zero native user-info caching, new admissions see changed provider
 	// authority even though the signed service token and running host are unchanged.

@@ -19,7 +19,10 @@ var (
 	ConnectorInsertRulesDatly = ConnectorInsertRulesDatlyType()
 )
 
-func (hooks *ConnectorInsertRules) Init(_ context.Context, entity *StoredConnector, _ xhandler.LifecycleContext[StoredConnector, xhandler.NoParent, Output]) error {
+func (hooks *ConnectorInsertRules) Init(_ context.Context, entity *StoredConnector, state xhandler.LifecycleContext[StoredConnector, LogicalName, Output]) error {
+	if state.Previous != nil {
+		return &xhandler.Conflict{Entity: "connector", Field: "name", Reason: "connector already exists"}
+	}
 	if entity == nil || entity.Name == "" || entity.Driver == "" || entity.OwnerId == "" ||
 		entity.Status != "draft" || entity.Etag != 1 || entity.CreatedAt.IsZero() ||
 		entity.UpdatedAt.IsZero() {
@@ -27,13 +30,13 @@ func (hooks *ConnectorInsertRules) Init(_ context.Context, entity *StoredConnect
 	}
 	return nil
 }
-func (hooks *ConnectorInsertRules) Validate(ctx context.Context, entity *StoredConnector, state xhandler.LifecycleContext[StoredConnector, xhandler.NoParent, Output]) error {
+func (hooks *ConnectorInsertRules) Validate(ctx context.Context, entity *StoredConnector, state xhandler.LifecycleContext[StoredConnector, LogicalName, Output]) error {
 	return nil
 }
-func (hooks *ConnectorInsertRules) AfterSequence(ctx context.Context, entity *StoredConnector, state xhandler.LifecycleContext[StoredConnector, xhandler.NoParent, Output]) error {
+func (hooks *ConnectorInsertRules) AfterSequence(ctx context.Context, entity *StoredConnector, state xhandler.LifecycleContext[StoredConnector, LogicalName, Output]) error {
 	return nil
 }
-func (hooks *ConnectorInsertRules) AfterQueue(ctx context.Context, entity *StoredConnector, state xhandler.LifecycleContext[StoredConnector, xhandler.NoParent, Output]) error {
+func (hooks *ConnectorInsertRules) AfterQueue(ctx context.Context, entity *StoredConnector, state xhandler.LifecycleContext[StoredConnector, LogicalName, Output]) error {
 	return nil
 }
 func (hooks *ConnectorInsertRules) Finalize(ctx context.Context, input *Input, output *Output, outcome xhandler.Outcome) error {

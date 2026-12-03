@@ -113,6 +113,14 @@ func testWarmupFixture(t *testing.T, administrator bool) {
 	}
 
 	if administrator {
+		// Keep working global bindings with different data. The scheduled reader
+		// must select both its local relation and its host-policy-only connector.
+		if _, err = db.ExecContext(ctx, "UPDATE connectors SET scope_id=? WHERE name='batch'", namespace); err != nil {
+			t.Fatal(err)
+		}
+		if _, err = db.ExecContext(ctx, "INSERT INTO connectors(scope_id,name,driver,dsn_template,owner_id,status,created_at,updated_at) VALUES('','batch','sqlite',?,'alice','active',CURRENT_TIMESTAMP,CURRENT_TIMESTAMP),('','child-only','sqlite',?,'alice','active',CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)", sourceDSN, sourceDSN); err != nil {
+			t.Fatal(err)
+		}
 		childDSN := "file:" + filepath.Join(directory, "child.db") + "?cache=shared"
 		childDB, e := sql.Open("sqlite", childDSN)
 		if e != nil {
@@ -122,7 +130,7 @@ func testWarmupFixture(t *testing.T, administrator bool) {
 			t.Fatal(e)
 		}
 		_ = childDB.Close()
-		if _, e = db.ExecContext(ctx, "INSERT INTO connectors(name,driver,dsn_template,owner_id,status,options_json,etag,created_at,updated_at) VALUES('child-only','sqlite',?,'alice','active','{}',1,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)", childDSN); e != nil {
+		if _, e = db.ExecContext(ctx, "INSERT INTO connectors(scope_id,name,driver,dsn_template,owner_id,status,options_json,etag,created_at,updated_at) VALUES(?,'child-only','sqlite',?,'alice','active','{}',1,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)", namespace, childDSN); e != nil {
 			t.Fatal(e)
 		}
 	}

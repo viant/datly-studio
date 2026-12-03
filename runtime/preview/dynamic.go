@@ -121,7 +121,7 @@ func (d Dynamic) Validate(ctx context.Context, reportID string, versionNo int) e
 	if artifact.ReaderCompilation() == nil {
 		return runtimevalidation.Wrap("reader", errors.New("reader compilation is unavailable"))
 	}
-	execution, err := artifact.ReaderCompilation().NewExecution(bootstrap.ReaderRuntimeConfig{SQL: sources.SQL, CacheSettings: d.ReaderCaches, Aerospike: caches})
+	execution, err := artifact.ReaderCompilation().NewExecution(bootstrap.ReaderRuntimeConfig{SQL: sources.SQL, CacheIdentity: sources.dataIdentity(definition.NamespaceID), CacheSettings: d.ReaderCaches, Aerospike: caches})
 	if err != nil {
 		return runtimevalidation.Wrap("reader", err)
 	}
@@ -130,7 +130,7 @@ func (d Dynamic) Validate(ctx context.Context, reportID string, versionNo int) e
 			return runtimevalidation.Wrap("resources", err)
 		}
 	}
-	if _, err = artifact.ReaderCompilation().NewProviders(bootstrap.ReaderRuntimeConfig{SQL: sources.SQL, CacheSettings: d.ReaderCaches, Aerospike: caches}); err != nil {
+	if _, err = artifact.ReaderCompilation().NewProviders(bootstrap.ReaderRuntimeConfig{SQL: sources.SQL, CacheIdentity: sources.dataIdentity(definition.NamespaceID), CacheSettings: d.ReaderCaches, Aerospike: caches}); err != nil {
 		return runtimevalidation.Wrap("reader", err)
 	}
 	if _, err = (mcpresource.Publisher{Resources: definition.ResourceStore}).Compile(ctx, definition.ResourceFolders); err != nil {
@@ -387,7 +387,7 @@ func (d Dynamic) executeCube(ctx context.Context, reportID string, versionNo int
 		if compiled == nil {
 			return report.RuntimeCapabilities{}, errors.New("cube source reader compilation is unavailable")
 		}
-		readerConfig := bootstrap.ReaderRuntimeConfig{SQL: sourceSQL, CacheSettings: d.ReaderCaches, Aerospike: caches}
+		readerConfig := bootstrap.ReaderRuntimeConfig{SQL: sourceSQL, CacheIdentity: sources.dataIdentity(definition.NamespaceID), CacheSettings: d.ReaderCaches, Aerospike: caches}
 		reader, buildErr := compiled.NewExecution(readerConfig)
 		if buildErr != nil {
 			return report.RuntimeCapabilities{}, buildErr
@@ -544,7 +544,7 @@ func (d Dynamic) Warmup(ctx context.Context, reportID string, versionNo int) (*s
 		return nil, err
 	}
 	defer dependencies.close()
-	initialized, err := d.initializeWarmup(ctx, sources, contract)
+	initialized, err := d.initializeWarmup(ctx, sources, definition.NamespaceID, contract)
 	if err != nil {
 		return nil, err
 	}
@@ -696,7 +696,7 @@ func (d Dynamic) executeObserved(ctx context.Context, definition *definition, dq
 	if err != nil {
 		return nil, &sdk.Error{Code: sdk.ErrorInvalidArgument, Message: "build dynamic reader artifact", Cause: err}
 	}
-	readerConfig := bootstrap.ReaderRuntimeConfig{SQL: sources.SQL, CacheSettings: d.ReaderCaches, Aerospike: caches}
+	readerConfig := bootstrap.ReaderRuntimeConfig{SQL: sources.SQL, CacheIdentity: sources.dataIdentity(definition.NamespaceID), CacheSettings: d.ReaderCaches, Aerospike: caches}
 	reader, err := artifact.ReaderCompilation().NewExecution(readerConfig)
 	if err != nil {
 		return nil, &sdk.Error{Code: sdk.ErrorInternal, Message: "initialize dynamic reader", Cause: err}
@@ -1143,6 +1143,10 @@ func (d Dynamic) loadDefinition(ctx context.Context, reportID string, versionNo 
 		defer reader.Close(context.Background())
 	}
 	row, err := reader.Get(ctx, reportID, versionNo)
+	var connectorErr *sdk.Error
+	if errors.As(err, &connectorErr) {
+		return nil, connectorErr
+	}
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, &sdk.Error{Code: sdk.ErrorNotFound, Message: "reader version not found"}
 	}
@@ -1190,14 +1194,24 @@ func (d Dynamic) loadDefinition(ctx context.Context, reportID string, versionNo 
 	result.Resources = loaded.ByVersion[studiors.Version{ReportID: reportID, VersionNo: versionNo}]
 	result.ResourceHash = loaded.Fingerprints[studiors.Version{ReportID: reportID, VersionNo: versionNo}]
 	result.ResourceStore, result.ResourceFolders = loaded.Store, loaded.Folders
-	result.Connectors, err = d.activeConnectors(ctx)
+	result.Connectors, err = d.activeConnectors(ctx, row.NamespaceId)
 	if err != nil {
 		return nil, err
 	}
-	return &result, nil
+	// Admission to the reader already permits use of its active global default.
+	// A local override still requires an eligible scoped binding.
+	if row.BindingScopeId == "" {
+		return &result, nil
+	}
+	for _, c := range result.Connectors {
+		if c.Name == result.Connector {
+			return &result, nil
+		}
+	}
+	return nil, &sdk.Error{Code: sdk.ErrorUnavailable, Message: "reader requires an active authorized connector"}
 }
 
-func (d Dynamic) activeConnectors(ctx context.Context) ([]connectorDefinition, error) {
+func (d Dynamic) activeConnectors(ctx context.Context, ns string) ([]connectorDefinition, error) {
 	reader := d.Connectors
 	if reader == nil {
 		var err error
@@ -1210,9 +1224,9 @@ func (d Dynamic) activeConnectors(ctx context.Context) ([]connectorDefinition, e
 	var result []connectorDefinition
 	var err error
 	if principal, ok := sdk.PrincipalFromContext(ctx); ok {
-		result, err = reader.ListForPrincipal(ctx, principal.Subject)
+		result, err = reader.listForPrincipal(ctx, principal.Subject, ns)
 	} else {
-		result, err = reader.ListAll(ctx)
+		result, err = reader.listAll(ctx, ns)
 	}
 	if err != nil {
 		return nil, &sdk.Error{Code: sdk.ErrorInternal, Message: "load active Studio connectors", Cause: err}

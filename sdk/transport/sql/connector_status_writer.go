@@ -3,6 +3,7 @@ package sqltransport
 import (
 	"context"
 	"fmt"
+	"github.com/viant/datly-studio/sdk"
 	"reflect"
 
 	"github.com/viant/bindly/locator"
@@ -23,6 +24,10 @@ import (
 // writeConnectorStatus invokes the server-only transcribed PATCH component.
 // Its lifecycle hook owns the transition and Datly owns the matched write.
 func (t *Transport) writeConnectorStatus(ctx context.Context, operation string, row *stored.StoredConnector) error {
+	row.SetScopeId(row.ScopeId)
+	if operation == "delete" && row.ScopeId != "" {
+		ctx = dexec.WithTransactionIsolation(ctx, dexec.IsolationSerializable)
+	}
 	resources := resource.New()
 	if err := resources.Register(stored.ConnectorDatlyResourceNamespace, stored.ConnectorDatlyResources); err != nil {
 		return err
@@ -81,6 +86,15 @@ func (t *Transport) writeConnectorStatus(ctx context.Context, operation string, 
 	}
 	input := &stored.Input{}
 	input.SetOperation(operation)
+	input.SetScopeId(row.ScopeId)
+	input.SetBindingName(row.Name)
+	if operation == "delete" && row.ScopeId != "" {
+		principal, ok := sdk.PrincipalFromContext(ctx)
+		if !ok || principal.Subject == "" {
+			return stored.ErrRemovalDenied
+		}
+		input.SetRemovalActor(principal.Subject)
+	}
 	input.SetConnectors([]*stored.StoredConnector{row})
 	value, err := runtime.InvokeComponent(ctx, dexec.ComponentRequest{Target: target, Input: input})
 	if err != nil {

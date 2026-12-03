@@ -101,6 +101,10 @@ func (a SDKAuthorizer) Authorize(ctx context.Context, request sqltransport.Autho
 		}
 		return err
 	}
+	// Scoped removal verifies exact binding edit and namespace management inside its writer transaction.
+	if request.Operation == sdk.OperationConnectorDelete && request.ConnectorScopeID != "" {
+		return nil
+	}
 	if request.ConnectorName != "" {
 		return a.connector(ctx, principal.Subject, request.ConnectorName, request.Permission)
 	}

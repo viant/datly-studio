@@ -2023,6 +2023,50 @@
           }
         }
       },
+      "Input_f872de79731bc1d102b5adc2b4c7d56070e350ad89954031d5753585b448295c": {
+        "type": "object",
+        "properties": {
+          "catalog": {
+            "type": "string"
+          },
+          "columnTerms": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "nullable": true
+          },
+          "cursor": {
+            "type": "string"
+          },
+          "descriptionTerms": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "nullable": true
+          },
+          "limit": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "metadataCursor": {
+            "type": "string"
+          },
+          "refresh": {
+            "type": "boolean"
+          },
+          "schema": {
+            "type": "string"
+          },
+          "search": {
+            "type": "string"
+          },
+          "table": {
+            "type": "string"
+          }
+        }
+      },
       "Input_fbe063b0dffe21f52c69687522edb79a427791ea48e91e51705a9b76a1b8b60b": {
         "type": "object",
         "properties": {
@@ -2123,6 +2167,37 @@
           "revision": {
             "type": "integer",
             "format": "int64"
+          }
+        }
+      },
+      "Output_05e2e06090792e708a801d0bf6f6f07e07aeccbc425cbaac03b005d0435bce9f": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string"
+          },
+          "column": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "field": {
+            "type": "string"
+          },
+          "hint": {
+            "type": "string"
+          },
+          "line": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "message": {
+            "type": "string"
+          },
+          "severity": {
+            "type": "string"
+          },
+          "stage": {
+            "type": "string"
           }
         }
       },
@@ -2234,6 +2309,13 @@
           "checkedAt": {
             "type": "string",
             "format": "date-time"
+          },
+          "diagnostics": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Output_05e2e06090792e708a801d0bf6f6f07e07aeccbc425cbaac03b005d0435bce9f"
+            },
+            "nullable": true
           },
           "mcpUrl": {
             "type": "string"
@@ -4841,6 +4923,52 @@
           }
         }
       },
+      "Wire_08c593184c4048f2bddba07e35c6a5f0997025db31f42890c3ea9913a9905327": {
+        "type": "object",
+        "properties": {
+          "column": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "table": {
+            "$ref": "#/components/schemas/Wire_12ce0db881ffcda07d01cce88d519bb49ade97ff374e07e7576c936ddd0794b6"
+          }
+        }
+      },
+      "Wire_091194e49085cc2a27986a3bd316bf3e4363141dfbb99ab4b2fa18370c6cdb88": {
+        "type": "object",
+        "properties": {
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Wire_08c593184c4048f2bddba07e35c6a5f0997025db31f42890c3ea9913a9905327"
+            },
+            "nullable": true
+          },
+          "metadataComplete": {
+            "type": "boolean"
+          },
+          "nextCursor": {
+            "type": "string"
+          },
+          "nextMetadataCursor": {
+            "type": "string"
+          },
+          "snapshotId": {
+            "type": "string"
+          },
+          "total": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
       "Wire_09df33dcbf2664a7a55ef590811d92c59af059f56498ed2e491a1182fd8d8b07": {
         "type": "object",
         "properties": {
@@ -5059,6 +5187,26 @@
             "type": "string"
           },
           "label": {
+            "type": "string"
+          }
+        }
+      },
+      "Wire_12ce0db881ffcda07d01cce88d519bb49ade97ff374e07e7576c936ddd0794b6": {
+        "type": "object",
+        "properties": {
+          "catalog": {
+            "type": "string"
+          },
+          "comment": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string"
+          },
+          "schema": {
+            "type": "string"
+          },
+          "type": {
             "type": "string"
           }
         }
@@ -14201,6 +14349,10 @@
                   },
                   "name": {
                     "type": "string"
+                  },
+                  "scopeId": {
+                    "type": "string",
+                    "nullable": true
                   }
                 },
                 "required": [
@@ -14447,6 +14599,49 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Wire_8a9cf29086a80cb7cabcdebcdf40aa1d03da579d5b4d6608dcb4a7446bcf710d"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "BearerJWT": []
+          }
+        ]
+      }
+    },
+    "/v1/studio/sdk/connectors.search": {
+      "post": {
+        "operationId": "POST:/v1/studio/sdk/connectors.search",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "input": {
+                    "$ref": "#/components/schemas/Input_f872de79731bc1d102b5adc2b4c7d56070e350ad89954031d5753585b448295c"
+                  },
+                  "name": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "name"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Wire_091194e49085cc2a27986a3bd316bf3e4363141dfbb99ab4b2fa18370c6cdb88"
                 }
               }
             }

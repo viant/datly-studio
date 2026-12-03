@@ -33,7 +33,7 @@ func TestConnectorListSDKDatlyContract(t *testing.T) {
 	db := datatest.OpenSQLite(t, "sdk_connector_list", "studio")
 	jwt := datatest.NewJWTFixture(t)
 	if err := datatest.Hydrate(ctx, db,
-		datatest.Table{Name: "connectors", Rows: []datatest.Row{
+		datatest.Table{Name: "connector_names", Rows: []datatest.Row{{"name": "alpha"}, {"name": "beta"}, {"name": "gamma"}, {"name": "removed"}}}, datatest.Table{Name: "connectors", Rows: []datatest.Row{
 			{"name": "alpha", "driver": "sqlite", "dsn_template": "sqlite://private-token", "description": "Primary analytics", "owner_id": "owner-a", "status": "active", "options_json": `{}`, "etag": 1, "created_at": "2026-09-17 10:00:00", "updated_at": "2026-09-17 10:00:00"},
 			{"name": "beta", "driver": "mysql", "secret_ref": "secret://private-token", "description": "Archive", "owner_id": "owner-b", "status": "disabled", "etag": 2, "created_at": "2026-09-17 11:00:00", "updated_at": "2026-09-17 11:00:00"},
 			{"name": "gamma", "driver": "mysql", "description": "Gamma analytics", "owner_id": "owner-a", "status": "active", "etag": 3, "created_at": "2026-09-17 12:00:00", "updated_at": "2026-09-17 12:00:00"},
@@ -288,6 +288,9 @@ func TestConnectorListSDKDatlyContract(t *testing.T) {
 	// The SDK can page beyond the former static reader's 100-row cap.
 	for index := 0; index < 137; index++ {
 		name := fmt.Sprintf("owner-%03d", index)
+		if _, err = db.ExecContext(ctx, "INSERT INTO connector_names(name) VALUES(?)", name); err != nil {
+			t.Fatal(err)
+		}
 		if _, err = db.ExecContext(ctx, `INSERT INTO connectors(name,driver,owner_id,status,etag,created_at,updated_at)
 			VALUES(?, 'sqlite', 'owner-a', 'draft', 1, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)`, name); err != nil {
 			t.Fatal(err)

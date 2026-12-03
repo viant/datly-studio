@@ -7,6 +7,11 @@ FROM component_publications p
 JOIN components r ON r.id = p.report_id
 JOIN component_versions v ON v.report_id = p.report_id AND v.version_no = p.active_version_no
 JOIN connectors c ON c.name = r.default_connector_name
+ AND (c.scope_id = r.namespace_id OR (c.scope_id = '' AND NOT EXISTS (
+     SELECT 1 FROM connectors local_binding
+     WHERE local_binding.name = c.name AND local_binding.scope_id = r.namespace_id
+       AND local_binding.deleted_at IS NULL)))
+ AND c.status = 'active'
 WHERE p.active_generation IS NOT NULL
   AND p.publication_status IN ('active', 'pending', 'unpublishing')
   AND r.deleted_at IS NULL AND c.deleted_at IS NULL

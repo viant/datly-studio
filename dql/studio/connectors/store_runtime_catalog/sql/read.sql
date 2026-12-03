@@ -10,5 +10,6 @@ FROM (
            connector.etag, connector.created_at, connector.updated_at,
            CASE WHEN connector.deleted_at IS NULL THEN TRUE ELSE FALSE END AS is_live
     FROM connectors connector
+    WHERE connector.scope_id = ''
 ) c
 ${predicate.Builder().CombineAnd($predicate.FilterGroup(1, "AND")).Build("WHERE")}

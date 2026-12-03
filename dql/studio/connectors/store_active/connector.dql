@@ -9,6 +9,7 @@
 #setting($_ = $connector('studio'))
 #setting($_ = $sql_dest('connector', 'sql/read.sql'))
 
+#define($_ = $NamespaceId<string>(query/namespaceId))
 #define($_ = $Connectors<[]*StoredConnector>(output/view))
 
 SELECT connector.*, type(connector, 'StoredConnector'),

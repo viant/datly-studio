@@ -1,0 +1,210 @@
+package delete_test
+
+import (
+	"bytes"
+	"context"
+	"database/sql"
+	"encoding/json"
+	"io"
+	"net/http"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	jwtv5 "github.com/golang-jwt/jwt/v5"
+	"github.com/stretchr/testify/require"
+	"github.com/viant/datly-studio/internal/datatest"
+	_ "github.com/viant/datly-studio/internal/dependencylink"
+	"github.com/viant/datly-studio/internal/namespaceaccess"
+	"github.com/viant/datly-studio/schema"
+	"github.com/viant/datly-studio/sdk"
+	transport "github.com/viant/datly-studio/sdk/transport/sql"
+	"github.com/viant/datly-studio/studio/authorization"
+	"github.com/viant/datly/bootstrap/connector"
+	"github.com/viant/datly/standalone"
+	"github.com/viant/datly/standalone/config"
+	"github.com/viant/scy"
+	"github.com/viant/scy/auth/jwt/verifier"
+)
+
+func TestPublicScopedRemoval(t *testing.T) {
+	ctx, cancel := context.WithTimeout(t.Context(), 90*time.Second)
+	defer cancel()
+	driver, dsn := "sqlite", filepath.Join(t.TempDir(), "studio.db")
+	if mysql := os.Getenv("STUDIO_SCOPED_REMOVAL_MYSQL"); mysql != "" {
+		driver, dsn = "mysql", mysql
+	}
+	db, err := sql.Open(driver, dsn)
+	require.NoError(t, err)
+	defer db.Close()
+	if driver == "sqlite" {
+		require.NoError(t, schema.ApplySQLite(ctx, db, "studio"))
+	}
+	auth, err := authorization.NewSDKAuthorizer(db)
+	require.NoError(t, err)
+	defer auth.Close(ctx)
+	sqlAPI := &transport.Transport{DB: db, Authorizer: auth}
+	tokens := datatest.NewJWTFixture(t)
+	cfg, err := (config.Loader{}).Load(ctx, "../../../datly.yaml")
+	require.NoError(t, err)
+	cfg.BaseDir, err = filepath.Abs("../../..")
+	require.NoError(t, err)
+	cfg.Endpoint.Address = "127.0.0.1:0"
+	cfg.MCP.Address = "127.0.0.1:0"
+	cfg.Connectors = []connector.Config{{Name: "studio", Driver: driver, DSN: dsn}, {Name: "authz", AliasOf: "studio"}}
+	cfg.JWTValidator = &verifier.Config{RSA: []*scy.Resource{{URL: "fixture", Data: tokens.PublicKeyPEM(t)}}}
+	cfg.JWTClaims.Issuer = "fixture"
+	cfg.JWTClaims.Audience = "studio"
+	server, err := standalone.New(ctx, standalone.Options{Config: cfg, RequireLinked: true})
+	require.NoError(t, err)
+	serve, stop := context.WithCancel(ctx)
+	defer func() { stop(); _ = server.Shutdown(context.WithoutCancel(ctx)) }()
+	go server.Serve(serve, io.Discard)
+	addrs, err := server.WaitReady(ctx)
+	require.NoError(t, err)
+	exec := func(q string, args ...any) {
+		t.Helper()
+		_, e := db.ExecContext(ctx, q, args...)
+		require.NoError(t, e)
+	}
+	east := namespaceaccess.ID("owner", "east")
+	west := namespaceaccess.ID("foreign", "west")
+	for _, ns := range [][3]string{{east, "owner", "east"}, {west, "foreign", "west"}} {
+		exec("INSERT INTO namespaces(namespace_id,owner_id,name,title,status,created_at,updated_at) VALUES(?,?,?,?,'active',CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)", ns[0], ns[1], ns[2], ns[2])
+	}
+	for _, api := range []string{"HTTP", "MCP", "SDK"} {
+		t.Run(api, func(t *testing.T) {
+			name := "analytics" + strings.ToLower(api)
+			exec("INSERT INTO connector_names(name) VALUES(?)", name)
+			for _, b := range [][2]string{{"", "foreign"}, {east, "owner"}, {west, "foreign"}} {
+				exec("INSERT INTO connectors(scope_id,name,driver,owner_id,status,etag,created_at,updated_at) VALUES(?,?,'sqlite',?,'active',7,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)", b[0], name, b[1])
+			}
+			for _, component := range [][4]string{{east, "owner", "east", "dependent"}, {west, "foreign", "west", "shadow"}, {namespaceaccess.ID("foreign", "other"), "foreign", "other", "grant"}} {
+				if component[2] == "other" && api == "HTTP" {
+					exec("INSERT INTO namespaces(namespace_id,owner_id,name,title,status,created_at,updated_at) VALUES(?,'foreign','other','Other','active',CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)", component[0])
+				}
+				exec("INSERT INTO components(id,namespace_id,namespace,slug,title,owner_id,status,default_connector_name,component_scope,component_name,created_at,updated_at) VALUES(?,?,?,?,?,?,'draft',?,?,'reader',CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)", name+component[3], component[0], component[2], name+component[3], name, component[1], name, name+component[3])
+			}
+			invoke := func(subject, scope string, etag int64) (int, string) {
+				args := map[string]any{"name": name, "etag": etag}
+				if scope != "" {
+					args["scopeId"] = scope
+				}
+				if api == "SDK" {
+					e := sqlAPI.Invoke(sdk.WithPrincipal(ctx, sdk.Principal{Subject: subject}), sdk.OperationConnectorDelete, args, nil)
+					if e == nil {
+						return 204, ""
+					}
+					if se, ok := e.(*sdk.Error); ok {
+						switch se.Code {
+						case sdk.ErrorForbidden:
+							return 403, se.Message
+						case sdk.ErrorConflict:
+							return 409, se.Message
+						}
+					}
+					return 500, e.Error()
+				}
+				url := "http://" + addrs[0] + "/v1/studio/sdk/connectors.delete"
+				var wire any = args
+				if api == "MCP" {
+					url = "http://" + addrs[1] + "/mcp"
+					wire = map[string]any{"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": map[string]any{"name": "studio.sdk.connectors.delete", "arguments": args}}
+				}
+				raw, _ := json.Marshal(wire)
+				req, e := http.NewRequestWithContext(ctx, "POST", url, bytes.NewReader(raw))
+				if e != nil {
+					return 500, e.Error()
+				}
+				req.Header.Set("Authorization", tokens.BearerWithClaims(t, jwtv5.MapClaims{"sub": subject, "iss": "fixture", "aud": "studio", "exp": time.Now().Add(time.Hour).Unix()}))
+				req.Header.Set("Content-Type", "application/json")
+				req.Header.Set("Accept", "application/json, text/event-stream")
+				resp, e := http.DefaultClient.Do(req)
+				if e != nil {
+					return 500, e.Error()
+				}
+				defer resp.Body.Close()
+				body, _ := io.ReadAll(resp.Body)
+				if api == "MCP" && resp.StatusCode == 200 {
+					var out struct {
+						Error  json.RawMessage
+						Result *struct {
+							IsError bool
+							Meta    map[string]int `json:"_meta"`
+						}
+					}
+					if e = json.Unmarshal(body, &out); e != nil || out.Result == nil || len(out.Error) > 0 {
+						return 500, string(body)
+					}
+					if out.Result.IsError {
+						return out.Result.Meta["io.viant/http-status"], string(body)
+					}
+					return 204, string(body)
+				}
+				return resp.StatusCode, string(body)
+			}
+			expect := func(subject, scope string, etag int64, want int) {
+				t.Helper()
+				code, body := invoke(subject, scope, etag)
+				require.Equal(t, want, code, "%s", body)
+			}
+			state := func(scope, status string, etag int) {
+				t.Helper()
+				var s string
+				var rev int
+				require.NoError(t, db.QueryRowContext(ctx, "SELECT status,etag FROM connectors WHERE scope_id=? AND name=?", scope, name).Scan(&s, &rev))
+				require.Equal(t, status, s)
+				require.Equal(t, etag, rev)
+			}
+			expect("foreign", east, 7, 403)
+			expect("owner", west, 7, 403)
+			exec("UPDATE connectors SET owner_id='foreign' WHERE scope_id=? AND name=?", east, name)
+			expect("foreign", east, 7, 403)
+			expect("owner", east, 7, 403)
+			state(east, "active", 7)
+			exec("UPDATE connectors SET owner_id='owner' WHERE scope_id=? AND name=?", east, name)
+			expect("owner", east, 7, 409)
+			state(east, "active", 7)
+			exec("INSERT INTO component_acl(report_id,subject_type,subject_id,can_view) VALUES(?,'user','owner',true)", name+"grant")
+			expect("owner", east, 6, 409)
+			state(east, "active", 7)
+			if driver == "mysql" {
+				tx, e := db.BeginTx(ctx, nil)
+				require.NoError(t, e)
+				defer tx.Rollback()
+				var rev int
+				require.NoError(t, tx.QueryRowContext(ctx, "SELECT etag FROM connectors WHERE scope_id=? AND name=? FOR UPDATE", east, name).Scan(&rev))
+				_, e = tx.ExecContext(ctx, "DELETE FROM component_acl WHERE report_id=? AND subject_id='owner'", name+"grant")
+				require.NoError(t, e)
+				type result struct {
+					code int
+					body string
+				}
+				done := make(chan result, 1)
+				go func() { c, b := invoke("owner", east, 7); done <- result{c, b} }()
+				select {
+				case r := <-done:
+					t.Fatalf("removal returned before grant revocation committed: %+v", r)
+				case <-time.After(350 * time.Millisecond):
+				}
+				require.NoError(t, tx.Commit())
+				r := <-done
+				require.Equal(t, 409, r.code, "%s", r.body)
+				state(east, "active", 7)
+				exec("INSERT INTO component_acl(report_id,subject_type,subject_id,can_view) VALUES(?,'user','owner',true)", name+"grant")
+			}
+			expect("owner", east, 7, 204)
+			state(east, "deleted", 8)
+			state("", "active", 7)
+			state(west, "active", 7)
+			expect("foreign", "", 7, 409)
+			exec("DELETE FROM component_acl WHERE report_id=?", name+"grant")
+			exec("DELETE FROM components WHERE id IN (?,?)", name+"grant", name+"dependent")
+			expect("foreign", "", 7, 204)
+			state("", "deleted", 8)
+			state(west, "active", 7)
+		})
+	}
+}

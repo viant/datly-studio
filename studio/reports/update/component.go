@@ -170,8 +170,13 @@ func (*updateHandler) Exec(ctx context.Context, session xhandler.Session, input 
 			if connector.Item.Status != "active" {
 				return publicError(400, "default connector must be active")
 			}
-			headInput := &versions.VersionListInput{NamespaceId: input.NamespaceId, Jwt: input.Jwt, Auth: input.Auth, ReportId: input.Id}
+			headInput := &versions.VersionListInput{}
+			headInput.SetJwt(input.Jwt)
+			headInput.SetAuth(input.Auth)
+			headInput.SetReportId(input.Id)
+			headInput.SetNamespaceId(input.NamespaceId)
 			headInput.Input.Limit = 1
+			headInput.SetInput(headInput.Input)
 			value, err = invoker.InvokeComponent(ctx, exec.ComponentRequest{Target: target(reflect.TypeFor[versions.VersionComponent](), "version", "POST", "/v1/studio/sdk/versions.list"), Input: headInput})
 			if err != nil {
 				return err

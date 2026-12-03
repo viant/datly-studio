@@ -9,7 +9,9 @@ import (
 )
 
 // ConnectorConfigRules customizes role Input.Connectors.
-type ConnectorConfigRules struct{}
+type ConnectorConfigRules struct {
+	Input *Input `bind:"kind=input,required"`
+}
 
 func ConnectorConfigRulesDatlyType() reflect.Type {
 	return reflect.TypeOf((*ConnectorConfigRules)(nil)).Elem()
@@ -21,20 +23,26 @@ var (
 )
 
 func (hooks *ConnectorConfigRules) Init(_ context.Context, entity *StoredConnector, state xhandler.LifecycleContext[StoredConnector, xhandler.NoParent, Output]) error {
-	if entity == nil || entity.Name == "" || entity.Etag == nil || entity.UpdatedAt == nil ||
-		entity.Has == nil || !entity.Has.Name || !entity.Has.Driver || !entity.Has.DsnTemplate ||
-		!entity.Has.SecretRef || !entity.Has.Description || !entity.Has.OptionsJson ||
-		!entity.Has.Etag || !entity.Has.UpdatedAt {
+	if entity == nil || entity.Name == "" || entity.Etag == nil || entity.UpdatedAt == nil || state.Original == nil || !state.Original.Available() {
 		return fmt.Errorf("connector config requires a complete configuration snapshot and expected etag")
 	}
+	for _, field := range []string{"Name", "Driver", "DsnTemplate", "SecretRef", "Description", "OptionsJson", "Etag", "UpdatedAt"} {
+		if !state.Original.Has(field) {
+			return fmt.Errorf("connector config snapshot missing %s", field)
+		}
+	}
 	previous := state.Previous
-	if previous == nil || previous.DeletedAt != nil {
+	recreate := hooks.Input != nil && hooks.Input.Recreate && entity.ScopeId != ""
+	if previous == nil || (previous.DeletedAt != nil) != recreate {
 		return &xhandler.Conflict{Entity: "connector", Field: "name", Reason: "connector is absent or deleted"}
 	}
 	if previous.Etag == nil || *previous.Etag != *entity.Etag {
 		return &xhandler.Conflict{Entity: "connector", Field: "etag", Reason: "expected etag does not match"}
 	}
-	if entity.Driver != previous.Driver || stringValue(entity.DsnTemplate) != stringValue(previous.DsnTemplate) ||
+	if recreate {
+		entity.SetDeletedAt(nil)
+	}
+	if recreate || entity.Driver != previous.Driver || stringValue(entity.DsnTemplate) != stringValue(previous.DsnTemplate) ||
 		stringValue(entity.SecretRef) != stringValue(previous.SecretRef) || !connectorinit.ConnectionOptionsEqual(entity.OptionsJson, previous.OptionsJson) {
 		entity.SetStatus("draft")
 		entity.SetLastTestStatus(nil)

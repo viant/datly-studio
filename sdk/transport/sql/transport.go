@@ -112,13 +112,14 @@ func (f RuntimeHostProbeFunc) ProbeRuntime(ctx context.Context) (*sdk.RuntimeHos
 // AuthorizationRequest describes one SDK operation without leaking storage or
 // generated-component types to the authorization implementation.
 type AuthorizationRequest struct {
-	Operation     string
-	ReportID      string
-	VersionNo     string
-	ConnectorName string
-	NamespaceName string
-	OwnerID       string
-	Permission    string
+	Operation        string
+	ReportID         string
+	VersionNo        string
+	ConnectorName    string
+	ConnectorScopeID string
+	NamespaceName    string
+	OwnerID          string
+	Permission       string
 }
 
 // Authorizer is mandatory for the in-process SQL transport. HTTP transports
@@ -480,6 +481,16 @@ func (t *Transport) authorize(ctx context.Context, operation string, input any) 
 			return invalid(err)
 		}
 	}
+	var connectorScopeID string
+	if operation == sdk.OperationConnectorDelete {
+		var target struct {
+			ScopeID string `json:"scopeId"`
+		}
+		if err := decode(input, &target); err != nil {
+			return invalid(err)
+		}
+		connectorScopeID = target.ScopeID
+	}
 	permission := "view"
 	switch operation {
 	case sdk.OperationVersionLoadDQL, sdk.OperationVersionLoadArchive:
@@ -538,7 +549,7 @@ func (t *Transport) authorize(ctx context.Context, operation string, input any) 
 	if identity.VersionNo > 0 {
 		version = strconv.Itoa(identity.VersionNo)
 	}
-	if err := t.Authorizer.Authorize(ctx, AuthorizationRequest{Operation: operation, ReportID: reportID, VersionNo: version, ConnectorName: connectorName, NamespaceName: namespaceName, OwnerID: identity.OwnerID, Permission: permission}); err != nil {
+	if err := t.Authorizer.Authorize(ctx, AuthorizationRequest{Operation: operation, ReportID: reportID, VersionNo: version, ConnectorName: connectorName, ConnectorScopeID: connectorScopeID, NamespaceName: namespaceName, OwnerID: identity.OwnerID, Permission: permission}); err != nil {
 		var sdkErr *sdk.Error
 		if errors.As(err, &sdkErr) {
 			return err
@@ -591,7 +602,7 @@ func (t *Transport) createConnector(ctx context.Context, input, output any) erro
 	if options == "" {
 		options = "{}"
 	}
-	err := t.writeConnectorInsertRow(ctx, &connectorinsert.StoredConnector{
+	err := connectorinsert.Insert(ctx, t.DB, &connectorinsert.StoredConnector{
 		Name: in.Name, Driver: in.Driver, DsnTemplate: namespaceOptionalDescription(in.DSNTemplate),
 		SecretRef: namespaceOptionalDescription(in.SecretRef), Description: namespaceOptionalDescription(in.Description),
 		OwnerId: in.OwnerID, Status: "draft", OptionsJson: json.RawMessage(options), Etag: 1,
@@ -601,6 +612,10 @@ func (t *Transport) createConnector(ctx context.Context, input, output any) erro
 			Etag: true, CreatedAt: true, UpdatedAt: true},
 	})
 	if err != nil {
+		var conflict *xhandler.Conflict
+		if errors.As(err, &conflict) {
+			return &sdk.Error{Code: sdk.ErrorConflict, Message: "connector already exists"}
+		}
 		return classify(err, "connector", in.Name)
 	}
 	return t.getConnector(ctx, struct {
@@ -749,25 +764,40 @@ func (t *Transport) setConnectorStatus(ctx context.Context, operation string, in
 
 func (t *Transport) deleteConnector(ctx context.Context, input any) error {
 	var in struct {
-		Name string `json:"name"`
-		ETag int64  `json:"etag"`
+		ScopeID *string `json:"scopeId"`
+		Name    string  `json:"name"`
+		ETag    int64   `json:"etag"`
 	}
 	if err := decode(input, &in); err != nil {
 		return invalid(err)
 	}
-	used, err := t.connectorUsage(ctx, in.Name)
-	if err != nil {
-		return internal(err)
-	}
-	if used > 0 {
-		return &sdk.Error{Code: sdk.ErrorConflict, Message: "connector is referenced by a report"}
+	scopeID := ""
+	if in.ScopeID != nil {
+		if *in.ScopeID == "" {
+			return invalid(errors.New("local connector scopeId is required"))
+		}
+		scopeID = *in.ScopeID
+	} else {
+		used, err := t.connectorUsage(ctx, in.Name)
+		if err != nil {
+			return internal(err)
+		}
+		if used > 0 {
+			return &sdk.Error{Code: sdk.ErrorConflict, Message: "connector is referenced by a report"}
+		}
 	}
 	now, etag := t.now(), in.ETag
-	err = t.writeConnectorStatus(ctx, "delete", &connectorstatus.StoredConnector{Name: in.Name, Etag: &etag, UpdatedAt: &now, DeletedAt: &now,
-		Has: &connectorstatus.StoredConnectorHas{Name: true, Etag: true, UpdatedAt: true, DeletedAt: true}})
+	err := t.writeConnectorStatus(ctx, "delete", &connectorstatus.StoredConnector{ScopeId: scopeID, Name: in.Name, Etag: &etag, UpdatedAt: &now, DeletedAt: &now,
+		Has: &connectorstatus.StoredConnectorHas{ScopeId: true, Name: true, Etag: true, UpdatedAt: true, DeletedAt: true}})
 	if err != nil {
+		if errors.Is(err, connectorstatus.ErrRemovalDenied) {
+			return &sdk.Error{Code: sdk.ErrorForbidden, Message: "Studio authorization denied"}
+		}
 		var conflict *xhandler.Conflict
 		if errors.As(err, &conflict) {
+			if scopeID != "" {
+				return &sdk.Error{Code: sdk.ErrorConflict, Message: conflict.Reason}
+			}
 			return &sdk.Error{Code: sdk.ErrorNotFound, Message: "connector not found"}
 		}
 		return internal(err)

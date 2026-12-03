@@ -33,7 +33,7 @@ func TestConnectorGetSDKDatlyHTTPMCPAndOpenAPI(t *testing.T) {
 	db := datatest.OpenSQLite(t, "sdk_connector_get", "studio")
 	jwt := datatest.NewJWTFixture(t)
 	if err := datatest.Hydrate(ctx, db,
-		datatest.Table{Name: "connectors", Rows: []datatest.Row{{
+		datatest.Table{Name: "connector_names", Rows: []datatest.Row{{"name": "main"}}}, datatest.Table{Name: "connectors", Rows: []datatest.Row{{
 			"name": "main", "driver": "sqlite", "dsn_template": "file:private-token", "secret_ref": "secret://private-token",
 			"owner_id": "alice", "status": "active", "options_json": `{}`, "etag": 7,
 			"created_at": "2026-09-17 09:00:00", "updated_at": "2026-09-17 09:00:00",

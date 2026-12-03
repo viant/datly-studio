@@ -4,5 +4,5 @@ package store_usage
 
 // Output is the generated output scaffold for usage.
 type Output struct {
-	Usages []*ConnectorUsage `json:"usages" parameter:"Usages,kind=output,in=view,dataType=[]*github.com/viant/datly-studio/studio/connectors/store_usage.ConnectorUsage" sql:"uri=studio_connectors_store_usage_usage:sql/read.sql" view:"usage,type=ConnectorUsage,limit=1"`
+	Usages []*ConnectorUsage `json:"usages" parameter:"Usages,kind=output,in=view,dataType=[]*github.com/viant/datly-studio/studio/connectors/store_usage.ConnectorUsage" sql:"uri=studio_connectors_store_usage_usage:sql/read.sql" view:"usage,type=ConnectorUsage,table=components,limit=1"`
 }

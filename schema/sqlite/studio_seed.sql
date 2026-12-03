@@ -1,3 +1,5 @@
+INSERT INTO connector_names (name) VALUES ('reporting');
+
 INSERT INTO connectors (
     name, driver, dsn_template, description, owner_id, status,
     options_json, last_test_status, last_tested_at, etag, created_at, updated_at

@@ -13,7 +13,7 @@ func TestInitializeCreatesCanonicalStorageAndReopensReadOnly(t *testing.T) {
 	if err := Initialize(ctx, db, "sqlite"); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := db.Exec(`INSERT INTO connectors(name,driver,owner_id,status,created_at,updated_at) VALUES('synthetic','sqlite','owner','draft',CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)`); err != nil {
+	if _, err := db.Exec(`INSERT INTO connector_names(name) VALUES('synthetic'); INSERT INTO connectors(name,driver,owner_id,status,created_at,updated_at) VALUES('synthetic','sqlite','owner','draft',CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)`); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := db.Exec("PRAGMA query_only=ON"); err != nil {

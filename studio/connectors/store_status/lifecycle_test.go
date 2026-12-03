@@ -9,6 +9,11 @@ import (
 	xhandler "github.com/viant/xdatly/handler"
 )
 
+type probeFields map[string]bool
+
+func (p probeFields) Has(name string) bool { return p[name] }
+func (p probeFields) Available() bool      { return p != nil }
+
 func TestConnectorStatusRulesRequireCurrentEtagAndPassedProbe(t *testing.T) {
 	now := time.Now().UTC()
 	etag := int64(3)
@@ -40,6 +45,7 @@ func TestConnectorStatusRulesRequireCurrentEtagAndPassedProbe(t *testing.T) {
 		deleting.Status != "deleted" || *deleting.Etag != etag+1 || !deleting.Has.DeletedAt {
 		t.Fatalf("deleted row=%+v err=%v", deleting, err)
 	}
+	state.Original = probeFields{"LastTestStatus": true, "LastTestErrorCode": true, "LastTestedAt": true}
 	probing := row()
 	probing.LastTestStatus = &passed
 	probing.LastTestedAt = &now

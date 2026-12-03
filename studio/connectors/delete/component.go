@@ -8,7 +8,8 @@ import (
 	"reflect"
 	"time"
 
-	status "github.com/viant/datly-studio/studio/connectors/disable"
+	"github.com/viant/authz/oauth"
+	studioauth "github.com/viant/datly-studio/studio/auth/reader"
 	access "github.com/viant/datly-studio/studio/connectors/store_access"
 	stored "github.com/viant/datly-studio/studio/connectors/store_status"
 	usage "github.com/viant/datly-studio/studio/connectors/store_usage"
@@ -16,12 +17,20 @@ import (
 	rhandler "github.com/viant/datly/runtime/handler"
 	"github.com/viant/datly/runtime/handler/custom"
 	"github.com/viant/datly/spec"
+	"github.com/viant/scy/auth/jwt"
 	"github.com/viant/xdatly"
 	xhandler "github.com/viant/xdatly/handler"
 	xresponse "github.com/viant/xdatly/response"
+	"strings"
 )
 
-type Input = status.Input
+type Input struct {
+	Jwt     *jwt.Claims        `parameter:"Jwt,kind=header,in=Authorization,dataType=string,errorCode=401,required=true" codec:"JwtClaim"`
+	Auth    *studioauth.Output `parameter:"Auth,kind=component,in=GET:/v1/studio/auth/context,dataType=*studioauth.Output,required=true"`
+	Name    string             `parameter:"Name,kind=body,in=name,dataType=string,required=true" json:"name"`
+	ETag    int64              `parameter:"ETag,kind=body,in=etag,dataType=int64,required=true" json:"etag"`
+	ScopeID *string            `parameter:"ScopeID,kind=body,in=scopeId,dataType=*string" json:"scopeId,omitempty"`
+}
 type Output struct{}
 
 type Component struct {
@@ -61,54 +70,79 @@ func (*deleteHandler) Exec(ctx context.Context, session xhandler.Session, input 
 	if !found || !ok {
 		return fmt.Errorf("Datly component invoker is unavailable")
 	}
-	guard := &access.Input{}
-	guard.SetName(input.Name)
-	guard.SetSubject(input.Jwt.Subject)
-	guard.SetPermission("edit")
-	value, err = invoker.InvokeComponent(ctx, exec.ComponentRequest{Target: target(reflect.TypeFor[access.ConnectorComponent](), "connector", "GET", "/_studio/connector-store/access"), Input: guard})
-	if err != nil {
-		return err
-	}
-	allowed, ok := value.(*access.Output)
-	if !ok || allowed == nil {
-		return fmt.Errorf("connector edit guard returned %T", value)
-	}
-	if len(allowed.Connectors) == 0 {
-		return publicError(403, "Studio authorization denied")
-	}
-	if len(allowed.Connectors) != 1 || allowed.Connectors[0] == nil || allowed.Connectors[0].Name != input.Name {
-		return fmt.Errorf("connector edit guard returned ambiguous or mismatched rows")
-	}
-	count := &usage.Input{}
-	count.SetName(input.Name)
-	value, err = invoker.InvokeComponent(ctx, exec.ComponentRequest{Target: target(reflect.TypeFor[usage.UsageComponent](), "usage", "GET", "/_studio/connector-store/usage"), Input: count})
-	if err != nil {
-		return err
-	}
-	used, ok := value.(*usage.Output)
-	if !ok || used == nil || len(used.Usages) != 1 || used.Usages[0] == nil || used.Usages[0].Used < 0 {
-		return fmt.Errorf("connector usage reader returned %T without one valid total", value)
-	}
-	if used.Usages[0].Used > 0 {
-		return publicError(409, "connector is referenced by a report")
+	scopeID := ""
+	if input.ScopeID != nil {
+		scopeID = *input.ScopeID
+		if scopeID == "" {
+			return publicError(400, "local connector scopeId is required")
+		}
+		var headers struct {
+			Authorization string `bind:"kind=header,in=Authorization"`
+		}
+		if err = session.Binder().Bind(ctx, &headers); err != nil {
+			return err
+		}
+		ctx = oauth.WithBearer(ctx, strings.TrimPrefix(headers.Authorization, "Bearer "))
+		ctx = exec.WithTransactionIsolation(ctx, exec.IsolationSerializable)
+	} else {
+		guard := &access.Input{}
+		guard.SetName(input.Name)
+		guard.SetSubject(input.Jwt.Subject)
+		guard.SetPermission("edit")
+		value, err = invoker.InvokeComponent(ctx, exec.ComponentRequest{Target: target(reflect.TypeFor[access.ConnectorComponent](), "connector", "GET", "/_studio/connector-store/access"), Input: guard})
+		if err != nil {
+			return err
+		}
+		allowed, ok := value.(*access.Output)
+		if !ok || allowed == nil {
+			return fmt.Errorf("connector edit guard returned %T", value)
+		}
+		if len(allowed.Connectors) == 0 {
+			return publicError(403, "Studio authorization denied")
+		}
+		if len(allowed.Connectors) != 1 || allowed.Connectors[0] == nil || allowed.Connectors[0].Name != input.Name {
+			return fmt.Errorf("connector edit guard returned ambiguous or mismatched rows")
+		}
+		count := &usage.Input{}
+		count.SetName(input.Name)
+		value, err = invoker.InvokeComponent(ctx, exec.ComponentRequest{Target: target(reflect.TypeFor[usage.UsageComponent](), "usage", "GET", "/_studio/connector-store/usage"), Input: count})
+		if err != nil {
+			return err
+		}
+		used, ok := value.(*usage.Output)
+		if !ok || used == nil || len(used.Usages) != 1 || used.Usages[0] == nil || used.Usages[0].Used < 0 {
+			return fmt.Errorf("connector usage reader returned %T without one valid total", value)
+		}
+		if used.Usages[0].Used > 0 {
+			return publicError(409, "connector is referenced by a report")
+		}
 	}
 	now, etag := time.Now().UTC(), input.ETag
-	row := &stored.StoredConnector{Name: input.Name, Etag: &etag, UpdatedAt: &now, DeletedAt: &now,
-		Has: &stored.StoredConnectorHas{Name: true, Etag: true, UpdatedAt: true, DeletedAt: true}}
+	row := &stored.StoredConnector{ScopeId: scopeID, Name: input.Name, Etag: &etag, UpdatedAt: &now, DeletedAt: &now,
+		Has: &stored.StoredConnectorHas{ScopeId: true, Name: true, Etag: true, UpdatedAt: true, DeletedAt: true}}
 	write := &stored.Input{}
 	write.SetOperation("delete")
+	write.SetBindingName(input.Name)
+	write.SetScopeId(scopeID)
+	write.SetRemovalActor(input.Jwt.Subject)
 	write.SetConnectors([]*stored.StoredConnector{row})
 	value, err = invoker.InvokeComponent(ctx, exec.ComponentRequest{Target: target(reflect.TypeFor[stored.ConnectorComponent](), "connector", "PATCH", "/_studio/connector-store/status"), Input: write})
 	if err != nil {
+		if errors.Is(err, stored.ErrRemovalDenied) {
+			return publicError(403, "Studio authorization denied")
+		}
 		var conflict *xhandler.Conflict
 		if errors.As(err, &conflict) {
+			if scopeID != "" {
+				return publicError(409, conflict.Reason)
+			}
 			return publicError(404, "connector not found")
 		}
 		return err
 	}
 	updated, ok := value.(*stored.Output)
 	if !ok || updated == nil || len(updated.Data) != 1 || updated.Data[0] == nil ||
-		updated.Data[0].Name != input.Name || updated.Data[0].Status != "deleted" || updated.Data[0].DeletedAt == nil {
+		updated.Data[0].ScopeId != scopeID || updated.Data[0].Name != input.Name || updated.Data[0].Status != "deleted" || updated.Data[0].DeletedAt == nil {
 		return fmt.Errorf("connector status writer returned %T without one deleted row", value)
 	}
 	session.Response().SetStatusCode(http.StatusNoContent)

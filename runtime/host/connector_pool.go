@@ -8,6 +8,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/viant/datly-studio/internal/compiledartifact"
 	"github.com/viant/datly-studio/internal/connectorinit"
 	"github.com/viant/datly-studio/internal/connectorsecret"
 	"github.com/viant/datly-studio/internal/predicatepolicy"
@@ -25,6 +26,8 @@ import (
 // A generation owns Datly's connector set. Readers borrow its named pools;
 // retiring a reader must not close a pool still used by another reader.
 type runtimeConnectorSet struct {
+	bindings    map[string]compiledartifact.Connector
+	captured    map[string]map[string]compiledartifact.Connector
 	native      []*connector.Set
 	connections column.Connections
 }
@@ -100,7 +103,6 @@ func openRuntimeConnectorSetObserved(ctx context.Context, definitions []definiti
 		names = append(names, name)
 	}
 	sort.Strings(names)
-	configs := make([]connector.Config, 0, len(names))
 	rejectConnector := func(name string, err error) bool {
 		if isolate == nil {
 			return false
@@ -112,56 +114,56 @@ func openRuntimeConnectorSetObserved(ctx context.Context, definitions []definiti
 		}
 		return true
 	}
+	result := &runtimeConnectorSet{bindings: map[string]compiledartifact.Connector{}, captured: map[string]map[string]compiledartifact.Connector{}, connections: column.Connections{}}
 	for _, name := range names {
-		item, ok := active[name]
-		if !ok {
-			err := fmt.Errorf("dynamic readers require active Studio connector %q", name)
-			if rejectConnector(name, err) {
-				continue
-			}
-			return nil, err
-		}
-		dsn, err := connectorsecret.Resolve(ctx, resolver, item.dsn, item.secretRef, instance)
-		if err != nil {
-			cause := fmt.Errorf("resolve Studio connector %q secret: %w", name, err)
-			if rejectConnector(name, cause) {
-				continue
-			}
-			return nil, cause
-		}
-		configs = append(configs, connector.Config{Name: name, Driver: normalizeDriver(item.driver), DSN: dsn})
-	}
-	result := &runtimeConnectorSet{connections: column.Connections{}}
-	// Each configured connector owns one native pool shared by every dependent
-	// reader. Opening a failed connector cannot close another connector's pool.
-	for _, config := range configs {
-		name := config.Name
-		native, err := connector.Open(ctx, []connector.Config{config}, name)
-		if err != nil {
+		if err := result.open(ctx, name, active, resolver, instance); err != nil {
 			if rejectConnector(name, err) {
 				continue
 			}
 			_ = result.Close()
 			return nil, err
 		}
-		db, err := native.ResolveDB(ctx, name)
-		if err == nil {
-			item := active[name]
-			err = connectorinit.Configure(ctx, db, item.driver, item.options)
-		}
-		if err != nil {
-			_ = native.Close()
-			if rejectConnector(name, err) {
-				continue
+		for _, d := range owners[name] {
+			if result.captured[d.reportID] == nil {
+				result.captured[d.reportID] = map[string]compiledartifact.Connector{}
 			}
-			_ = result.Close()
-			return nil, err
+			result.captured[d.reportID][name] = result.bindings[name]
 		}
-		result.native = append(result.native, native)
-		result.connections[name] = db
 	}
-
 	return result, nil
+}
+
+// open attaches one selected binding to the generation. Readers in the same
+// namespace can share its pool, including connectors discovered during warmup initialization.
+func (p *runtimeConnectorSet) open(ctx context.Context, name string, active map[string]connectorDefinition, resolver connectorsecret.Resolver, instance *constant.Values) error {
+	if p.connections[name] != nil {
+		return nil
+	}
+	item, ok := active[name]
+	if !ok {
+		return fmt.Errorf("dynamic readers require active Studio connector %q", name)
+	}
+	dsn, err := connectorsecret.Resolve(ctx, resolver, item.dsn, item.secretRef, instance)
+	if err != nil {
+		return fmt.Errorf("resolve Studio connector %q secret: %w", name, err)
+	}
+	config := connector.Config{Name: name, Driver: normalizeDriver(item.driver), DSN: dsn}
+	native, err := connector.Open(ctx, []connector.Config{config}, name)
+	if err != nil {
+		return err
+	}
+	db, err := native.ResolveDB(ctx, name)
+	if err == nil {
+		err = connectorinit.Configure(ctx, db, item.driver, item.options)
+	}
+	if err != nil {
+		_ = native.Close()
+		return err
+	}
+	p.native = append(p.native, native)
+	p.connections[name] = db
+	p.bindings[name] = compiledartifact.Connector{Driver: config.Driver, DSN: dsn, SecretRef: item.secretRef, Options: item.options, Etag: item.etag}
+	return nil
 }
 
 // referencedRuntimeConnectors is the same declared DQL connector closure used

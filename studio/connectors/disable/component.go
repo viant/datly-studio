@@ -142,7 +142,7 @@ func (handler *statusHandler) Exec(ctx context.Context, session xhandler.Session
 	}
 	now, etag := time.Now().UTC(), input.ETag
 	row := &stored.StoredConnector{Name: input.Name, Etag: &etag, UpdatedAt: &now,
-		Has: &stored.StoredConnectorHas{Name: true, Etag: true, UpdatedAt: true}}
+		Has: &stored.StoredConnectorHas{ScopeId: true, Name: true, Etag: true, UpdatedAt: true}}
 	write := &stored.Input{}
 	write.SetOperation(handler.operation)
 	write.SetConnectors([]*stored.StoredConnector{row})

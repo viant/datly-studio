@@ -22,6 +22,10 @@ import (
 
 // writeConnectorConfig invokes the server-only transcribed PATCH component.
 func (t *Transport) writeConnectorConfig(ctx context.Context, row *stored.StoredConnector) error {
+	return t.writeBindingConfig(ctx, row, false)
+}
+func (t *Transport) writeBindingConfig(ctx context.Context, row *stored.StoredConnector, recreate bool) error {
+	row.SetScopeId(row.ScopeId)
 	resources := resource.New()
 	if err := resources.Register(stored.ConnectorDatlyResourceNamespace, stored.ConnectorDatlyResources); err != nil {
 		return err
@@ -79,6 +83,7 @@ func (t *Transport) writeConnectorConfig(ctx context.Context, row *stored.Stored
 		target.Route = spec.RouteRef{Method: component.Routes[0].Method, Path: component.Routes[0].Path}
 	}
 	input := &stored.Input{}
+	input.SetRecreate(recreate)
 	input.SetConnectors([]*stored.StoredConnector{row})
 	value, err := runtime.InvokeComponent(ctx, dexec.ComponentRequest{Target: target, Input: input})
 	if err != nil {

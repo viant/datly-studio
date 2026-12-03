@@ -5,5 +5,5 @@ SELECT c.name, c.driver, c.dsn_template, c.secret_ref,
        c.last_test_status, c.last_test_error_code, c.last_tested_at,
        c.etag, c.created_at, c.updated_at
 FROM connectors c
-WHERE c.deleted_at IS NULL
+WHERE c.scope_id = '' AND c.deleted_at IS NULL
 ${predicate.Builder().CombineAnd($predicate.FilterGroup(2, "AND")).Build("AND")}

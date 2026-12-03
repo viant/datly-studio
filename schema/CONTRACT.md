@@ -82,3 +82,5 @@ by a foreign key. Native removal graphs delete schedules with their owned versio
 Apply `030-warmup-schedules` explicitly after layout 29 with writers stopped.
 The host starts recurring triggering only when its verified system credential
 provider is supplied. Startup verifies existing storage without migrating it.
+
+Layout 31 keys connector bindings by `(scope_id, name)`. The empty scope identifies global bindings. Both connectors and component defaults reference `connector_names.name`.

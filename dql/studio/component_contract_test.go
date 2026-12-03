@@ -26,9 +26,10 @@ func TestGeneratedPackagesMatchCanonicalInventory(t *testing.T) {
 		"connectors": true, "namespaces": true, "components": true, "reports": true, "component_versions": true, "component_views": true,
 		"component_parameters": true, "component_cube_configs": true, "component_mcp_exposures": true,
 		"component_resource_files": true, "component_resource_folders": true, "component_skill_roots": true,
-		"runtime_generations": true, "component_warmup_runs": true, "component_publications": true, "component_acl": true,
+		"runtime_generations": true, "component_warmup_runs": true, "component_warmup_schedules": true, "component_publications": true, "component_acl": true,
 		"component_publication_events": true,
 		// Cohesive graphs own these tables without one package per table.
+		"connector_names":                  true,
 		"component_deletions":              true,
 		"artifact_release":                 true,
 		"artifact_release_bundles":         true,
@@ -131,6 +132,7 @@ func TestServerOnlyStoreComponentsRemainInProcessOnly(t *testing.T) {
 		"github.com/viant/datly-studio/studio/report_versions/store_preview_definition",
 		"github.com/viant/datly-studio/studio/connectors/store_preview_scoped",
 		"github.com/viant/datly-studio/studio/connectors/store_insert",
+		"github.com/viant/datly-studio/studio/connectors/store_patch",
 		"github.com/viant/datly-studio/studio/connectors/store_runtime_catalog",
 		"github.com/viant/datly-studio/studio/report_versions/store_state",
 		"github.com/viant/datly-studio/studio/report_versions/store_mcp_names",
@@ -223,7 +225,7 @@ func TestGeneratedJSONColumnsRetainJSONEncoding(t *testing.T) {
 	repoRoot := filepath.Clean(filepath.Join("..", ".."))
 	want := map[string][]string{
 		"studio/connectors/reader/views.go":          {"OptionsJson"},
-		"studio/connectors/writer/views.go":          {"OptionsJson"},
+		"studio/connectors/store_patch/views.go":     {"OptionsJson"},
 		"studio/report_versions/reader/views.go":     {"ComponentSpecJson", "DqlExportLimitsJson", "TypeManifestJson", "ResourceManifestJson", "ComponentDescriptorJson", "CompileDiagnosticsJson"},
 		"studio/report_versions/writer/views.go":     {"ComponentSpecJson", "DqlExportLimitsJson", "TypeManifestJson", "ResourceManifestJson", "ComponentDescriptorJson", "CompileDiagnosticsJson"},
 		"studio/report_views/reader/views.go":        {"MetadataJson"},
@@ -269,7 +271,7 @@ func TestGeneratedJSONColumnsRetainJSONEncoding(t *testing.T) {
 func TestEveryStaticDatlyComponentContract(t *testing.T) {
 	components := []staticComponent{
 		{"auth/reader/context.dql", "get"},
-		{"connectors/reader/connector.dql", "get"}, {"connectors/writer/connector.dql", "patch"},
+		{"connectors/reader/connector.dql", "get"},
 		{"connectors/get/connector.dql", "get"},
 		{"connectors/store_active/connector.dql", "get"},
 		{"connectors/store_preview_scoped/connector.dql", "get"},

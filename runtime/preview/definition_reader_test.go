@@ -13,6 +13,7 @@ func TestDefinitionReaderPinsReportAndVersionAndDeniesDeletedReports(t *testing.
 	ctx := context.Background()
 	db := datatest.OpenSQLite(t, "preview_definition", "studio")
 	_, err := db.ExecContext(ctx, `
+INSERT INTO connector_names(name) VALUES('main');
 INSERT INTO connectors(name,driver,dsn_template,owner_id,status,options_json,etag,created_at,updated_at)
 VALUES('main','sqlite','file:main.db','owner','active','{"busy_timeout_ms":5000}',1,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP);
 INSERT INTO namespaces(owner_id,name,title,status,etag,created_at,updated_at)
@@ -41,6 +42,7 @@ VALUES('report',2,'validated','dql','SELECT 2','SELECT 2','{}','studio.v1','two'
 		}
 	}
 	if _, err = db.ExecContext(ctx, `
+INSERT INTO connector_names(name) VALUES('secret');
 INSERT INTO connectors(name,driver,secret_ref,owner_id,status,options_json,etag,created_at,updated_at)
 VALUES('secret','sqlite','file:///tmp/fixture-dsn','owner','active','{}',1,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP);
 INSERT INTO components(id,namespace,slug,title,owner_id,status,default_connector_name,component_scope,component_name,etag,created_at,updated_at)

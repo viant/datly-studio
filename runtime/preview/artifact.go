@@ -31,10 +31,7 @@ func (d Dynamic) previewContract(ctx context.Context, definition *definition, so
 	if !fullReader || d.StudioDB == nil || strings.TrimSpace(d.ModulePath) == "" || definition.ResourceHash == "" {
 		return live()
 	}
-	captured := make(map[string]compiledartifact.Connector, len(sources.captured))
-	for name, c := range sources.captured {
-		captured[name] = compiledartifact.Connector{Driver: normalizeDriver(c.Driver), DSN: c.DSN, SecretRef: c.SecretRef, Options: c.Options}
-	}
+	captured := sources.capturedBindings()
 	id, owner, err := compiledartifact.Identity(definition.NamespaceID, d.ModulePath, d.RootDir, compiledartifact.Source{Preview: true, ReportID: definition.ReportID, VersionNo: definition.VersionNo, DQL: dql, Scope: definition.Scope, Name: definition.Name, Connector: definition.Connector, Driver: definition.Driver}, definition.ResourceHash, d.Const.Identity(), captured, definition.Types)
 	if err != nil {
 		return live()
@@ -119,4 +116,15 @@ func previewArtifactError(err error) error {
 		return err
 	}
 	return &sdk.Error{Code: sdk.ErrorInternal, Message: "compiled preview artifact is unavailable", Cause: err}
+}
+
+func (sources *sources) capturedBindings() map[string]compiledartifact.Connector {
+	captured := make(map[string]compiledartifact.Connector, len(sources.captured))
+	for name, c := range sources.captured {
+		captured[name] = compiledartifact.Connector{Driver: normalizeDriver(c.Driver), DSN: c.DSN, SecretRef: c.SecretRef, Options: c.Options}
+	}
+	return captured
+}
+func (sources *sources) dataIdentity(ns string) string {
+	return compiledartifact.DataIdentity(ns, sources.capturedBindings())
 }

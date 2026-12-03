@@ -5,5 +5,5 @@ SELECT c.name, c.driver,
        c.last_test_error_code, c.last_tested_at, c.etag,
        c.created_at, c.updated_at
 FROM connectors c
-WHERE c.deleted_at IS NULL
+WHERE c.scope_id = '' AND c.deleted_at IS NULL
 ${predicate.Builder().CombineAnd($predicate.FilterGroup(0, "OR"), $predicate.FilterGroup(1, "AND")).Build("AND")}

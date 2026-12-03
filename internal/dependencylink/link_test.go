@@ -281,7 +281,7 @@ func TestNamespaceCreateSelectsBuiltInMutationWriter(t *testing.T) {
 	}
 }
 
-func TestConnectorCreateSelectsBuiltInMutationWriter(t *testing.T) {
+func TestConnectorCreateSelectsNativeCreationHandler(t *testing.T) {
 	reflected, err := bootstrap.ReflectPackages([]string{"github.com/viant/datly-studio/studio/connectors/create"})
 	if err != nil {
 		t.Fatal(err)
@@ -290,7 +290,7 @@ func TestConnectorCreateSelectsBuiltInMutationWriter(t *testing.T) {
 		t.Fatalf("native connector create components=%d, want 1", len(reflected.Components))
 	}
 	component := reflected.Components[0]
-	if component.Tag.Handler != "" || component.Tag.Settings.Mutation != "post" || component.Tag.Internal || component.Tag.Path != "/v1/studio/sdk/connectors.create" {
+	if component.Tag.Handler != "NewConnectorCreate" || component.LinkedHandler == nil || component.Tag.Internal || component.Tag.Path != "/v1/studio/sdk/connectors.create" {
 		t.Fatalf("native connector writer metadata=%+v", component.Tag)
 	}
 }

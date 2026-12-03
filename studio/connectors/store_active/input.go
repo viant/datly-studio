@@ -3,4 +3,11 @@
 package store_active
 
 // Input is the generated input scaffold for connector.
-type Input struct{}
+type Input struct {
+	NamespaceId string    `parameter:"NamespaceId,kind=query,in=namespaceId,dataType=string,required=false"`
+	Has         *InputHas `json:"-" setMarker:"true" sqlx:"-" typeName:"InputHas"`
+}
+
+type InputHas struct {
+	NamespaceId bool
+}

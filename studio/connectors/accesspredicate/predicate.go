@@ -47,6 +47,8 @@ func (p *ConnectorAccess) Compute(ctx context.Context, _ any) (*xpredicate.Crite
 	return &xpredicate.Criteria{Expression: `c.name = ? AND (c.owner_id = ? OR EXISTS (
 SELECT 1 FROM components r JOIN component_acl acl ON acl.report_id = r.id
 WHERE r.default_connector_name = c.name AND r.deleted_at IS NULL
+  AND NOT EXISTS (SELECT 1 FROM connectors local_binding WHERE local_binding.scope_id=r.namespace_id
+    AND local_binding.scope_id<>'' AND local_binding.name=c.name AND local_binding.deleted_at IS NULL)
   AND acl.subject_type = 'user' AND acl.subject_id = ? AND acl.` + column + ` = TRUE))`,
 		Placeholders: []any{name, subject, subject}}, nil
 }

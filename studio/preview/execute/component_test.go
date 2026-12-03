@@ -55,6 +55,7 @@ func TestPreviewArtifactsNativeHTTPAndMCP(t *testing.T) {
 #define($_ = $Rows<[]*Record>(output/view))
 SELECT records.*,type(records,'Record') FROM (SELECT * FROM records) records`
 	if err = datatest.Hydrate(ctx, db,
+		datatest.Table{Name: "connector_names", Rows: []datatest.Row{{"name": "main"}}},
 		datatest.Table{Name: "connectors", Rows: []datatest.Row{{"name": "main", "driver": "sqlite", "dsn_template": dsn, "owner_id": "owner", "status": "active", "created_at": now, "updated_at": now}}},
 		datatest.Table{Name: "namespaces", Rows: []datatest.Row{{"owner_id": "owner", "name": "general", "title": "General", "status": "active", "created_at": now, "updated_at": now}}},
 		datatest.Table{Name: "components", Rows: []datatest.Row{{"id": "reader", "slug": "reader", "title": "Reader", "owner_id": "owner", "status": "draft", "default_connector_name": "main", "namespace": "general", "component_scope": "github.com/viant/datly-studio/proof/records", "component_name": "reader", "created_at": now, "updated_at": now}}},
@@ -235,4 +236,8 @@ SELECT records.*,type(records,'Record') FROM (SELECT * FROM records) records`
 	if err = db.QueryRowContext(ctx, `SELECT COUNT(*) FROM component_resource_files WHERE report_id='reader' AND namespace='__datly_compiled'`).Scan(&count); err != nil || count != 1 {
 		t.Fatalf("preview artifact count=%d err=%v", count, err)
 	}
+	t.Run("indexed replay", func(t *testing.T) {
+		checkIndexedReplay(t, db, httpHandler, jwt.Bearer(t, "owner"), source)
+	})
+
 }

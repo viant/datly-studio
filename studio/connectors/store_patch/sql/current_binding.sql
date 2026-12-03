@@ -1,0 +1,2 @@
+SELECT r.scope_id, r.name, r.driver, r.dsn_template, r.secret_ref, r.description, r.owner_id, r.status, r.options_json, r.last_test_status, r.last_test_error_code, r.last_tested_at, r.etag, r.created_at, r.updated_at, r.deleted_at FROM (SELECT * FROM (SELECT c.*, '' AS should_delete FROM connectors c WHERE c.scope_id=''
+) binding) r WHERE $criteria.CompositeIn("r", $Unsafe.ProjectCurrentBindingParentKeys($CurrentConnector))
