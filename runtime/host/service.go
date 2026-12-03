@@ -370,36 +370,46 @@ func (s *Service) compileDefinitionsObserved(ctx context.Context, seed *typecata
 		s.prepareResourcePolicyReader(ctx, access.Resource{Kind: "component", ID: first.reportID, Version: strconv.Itoa(first.versionNo), Tenant: s.config.Access.Tenant})
 		compiledArtifactTiming(ctx, "namespace.policy.prepare", time.Since(phaseStarted), 0)
 	}
-	var pooled *runtimeConnectorSet
+	pools := map[string]*runtimeConnectorSet{}
+	activeByNamespace := map[string]map[string]connectorDefinition{}
+	closePools := func() error {
+		var e error
+		for _, pool := range pools {
+			e = errors.Join(e, pool.Close())
+		}
+		return e
+	}
 	caches := &aerospike.Pool{}
 	defer func() {
 		if err != nil {
 			_ = caches.Close()
-			if pooled != nil {
-				_ = pooled.Close()
-			}
+			_ = closePools()
 		}
 	}()
-	phaseStarted = time.Now()
-	active, activeErr := s.activeConnectors(ctx)
-	if activeErr != nil {
-		return nil, activeErr
-	}
-	compiledArtifactTiming(ctx, "namespace.connectors.read", time.Since(phaseStarted), 0)
-	phaseStarted = time.Now()
-	connectorDefinitions := definitions[:0:0]
+	groups := map[string][]definition{}
 	for _, d := range definitions {
 		if !failed[d.reportID] {
-			connectorDefinitions = append(connectorDefinitions, d)
+			groups[d.namespaceID] = append(groups[d.namespaceID], d)
 		}
 	}
-	pooled, err = openRuntimeConnectorSetObserved(ctx, connectorDefinitions, active, s.secrets, func(definition definition) fs.FS {
-		return loadedResources.ByVersion[studiors.Version{ReportID: definition.reportID, VersionNo: definition.versionNo}]
-	}, types, s.predicates, s.config.Const, isolate)
-	if err != nil {
-		return nil, err
+	for ns, group := range groups {
+		phaseStarted = time.Now()
+		active, readErr := s.connectorStore.readNamespace(ctx, ns)
+		if readErr != nil {
+			return nil, readErr
+		}
+		compiledArtifactTiming(ctx, "namespace.connectors.read", time.Since(phaseStarted), 0)
+		activeByNamespace[ns] = active
+		phaseStarted = time.Now()
+		pool, openErr := openRuntimeConnectorSetObserved(ctx, group, active, s.secrets, func(d definition) fs.FS {
+			return loadedResources.ByVersion[studiors.Version{ReportID: d.reportID, VersionNo: d.versionNo}]
+		}, types, s.predicates, s.config.Const, isolate)
+		if openErr != nil {
+			return nil, openErr
+		}
+		pools[ns] = pool
+		compiledArtifactTiming(ctx, "namespace.connectors.open", time.Since(phaseStarted), 0)
 	}
-	compiledArtifactTiming(ctx, "namespace.connectors.open", time.Since(phaseStarted), 0)
 	type contractResult struct {
 		failure  error
 		sources  *runtimeSources
@@ -407,6 +417,8 @@ func (s *Service) compileDefinitionsObserved(ctx context.Context, seed *typecata
 		elapsed  time.Duration
 	}
 	compileOne := func(compileCtx context.Context, definition definition, catalog *typecatalog.Catalog) (contractResult, error) {
+		active := activeByNamespace[definition.namespaceID]
+		pooled := pools[definition.namespaceID]
 		var predicatePackages []string
 		if definition.policy != nil && definition.policy.Security != nil {
 			predicatePackages = append([]string(nil), definition.policy.Security.PredicatePackages...)
@@ -441,18 +453,18 @@ func (s *Service) compileDefinitionsObserved(ctx context.Context, seed *typecata
 				return contractResult{}, inspectErr
 			}
 			for _, name := range names {
-				item, exists := active[name]
+				binding, exists := pooled.captured[definition.reportID][name]
 				if !exists {
 					cacheable = false
 					bypassReason = "connector-unavailable"
 					break
 				}
-				selected[name] = compiledartifact.Connector{Driver: item.driver, DSN: item.dsn, SecretRef: item.secretRef, Options: item.options, Etag: item.etag}
+				selected[name] = binding
 			}
 			if cacheable {
 				var identityErr error
 				identityStarted := time.Now()
-				cacheIdentity, cacheOwner, identityErr = compiledartifact.Identity(s.config.NamespaceID, s.config.ModulePath, s.config.RootDir,
+				cacheIdentity, cacheOwner, identityErr = compiledartifact.Identity(definition.namespaceID, s.config.ModulePath, s.config.RootDir,
 					compiledartifact.Source{ReportID: definition.reportID, VersionNo: definition.versionNo, DQL: definition.dql, Scope: definition.scope, Name: definition.name, Connector: definition.connector, Driver: definition.driver}, loadedResources.Fingerprints[version], s.config.Const.Identity(), selected, catalog)
 				compiledArtifactTiming(compileCtx, "artifact.identity", time.Since(identityStarted), 0)
 				if identityErr != nil {
@@ -639,10 +651,30 @@ func (s *Service) compileDefinitionsObserved(ctx context.Context, seed *typecata
 				return report.RuntimeCapabilities{}, nil
 			}
 			compiled := artifact.ReaderCompilation()
-			readerConfig := bootstrap.ReaderRuntimeConfig{SQL: sources.sql, CacheSettings: s.config.ReaderCaches, Aerospike: caches}
+			readerConfig := bootstrap.ReaderRuntimeConfig{SQL: sources.sql, CacheIdentity: compiledartifact.DataIdentity(definition.namespaceID, pools[definition.namespaceID].captured[definition.reportID]), CacheSettings: s.config.ReaderCaches, Aerospike: caches}
 			reader, readerErr := compiled.NewExecution(readerConfig)
 			if readerErr != nil {
 				return report.RuntimeCapabilities{}, readerErr
+			}
+			// Host-named policies become authoritative only after native reader initialization.
+			if targeter, ok := reader.(dexec.ReaderWarmupTargeter); ok {
+				pool := pools[definition.namespaceID]
+				readBindings := pool.captured[definition.reportID]
+				for _, target := range targeter.WarmupTargets() {
+					if target.Settings == nil || target.Settings.Connector == "" {
+						continue
+					}
+					name := target.Settings.Connector
+					if _, exists := readBindings[name]; exists {
+						continue
+					}
+					if err := pool.open(ctx, name, activeByNamespace[definition.namespaceID], s.secrets, s.config.Const); err != nil {
+						return report.RuntimeCapabilities{}, err
+					}
+					if err := sources.sql.RegisterConnector(name, pool.connections[name]); err != nil {
+						return report.RuntimeCapabilities{}, err
+					}
+				}
 			}
 			providers, providerErr := compiled.NewProviders(readerConfig)
 			if providerErr != nil {
@@ -860,7 +892,7 @@ func (s *Service) compileDefinitionsObserved(ctx context.Context, seed *typecata
 		Version: fmt.Sprintf("dynamic-%d-%d", s.manager.Revision()+1, len(registrations)),
 		Shutdown: func(context.Context) error {
 			result := caches.Close()
-			result = errors.Join(result, pooled.Close())
+			result = errors.Join(result, closePools())
 			return result
 		},
 	}, nil
@@ -996,7 +1028,7 @@ func reportForResourceURI(prefixes map[string]string, uri string) string {
 type definition struct {
 	sourceRevision                                                int64
 	authoredDQL                                                   string
-	owner, namespace                                              string
+	owner, namespace, namespaceID                                 string
 	resourceCheck                                                 bool
 	policy                                                        *settings.Namespace
 	reportID, scope, name, connector, driver, dsn, secretRef, dql string
@@ -1018,10 +1050,6 @@ func compiledArtifactTimingReason(ctx context.Context, phase, reason string, ela
 	}
 	slog.InfoContext(ctx, "Studio compiled artifact", "phase", phase, "reason", reason,
 		"elapsedMs", float64(elapsed)/float64(time.Millisecond), "bytes", bytes)
-}
-
-func (s *Service) activeConnectors(ctx context.Context) (map[string]connectorDefinition, error) {
-	return s.connectorStore.Read(ctx)
 }
 
 func (s *Service) definitions(ctx context.Context, candidate *int64) ([]definition, error) {

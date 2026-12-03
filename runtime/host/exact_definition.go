@@ -69,6 +69,7 @@ func (r *exactDefinitionReader) read(ctx context.Context, id string, version int
 	}
 	mapped, err := mapPublishedDefinition(row.ReportID, row.VersionNo, row.ComponentScope, row.ComponentName, row.DefaultConnectorName, row.Driver, row.DSNTemplate, row.SecretRef, row.GeneratedDQL, row.AuthoredDQL)
 	mapped.owner, mapped.namespace, mapped.resourceCheck = row.OwnerID, row.Namespace, row.ResourceCheckEnabled
+	mapped.namespaceID = row.NamespaceID
 	mapped.sourceRevision, mapped.authoredDQL = row.SourceRevision, row.AuthoredDQL
 	return mapped, err
 }
