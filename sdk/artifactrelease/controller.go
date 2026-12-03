@@ -57,6 +57,7 @@ type ControllerConfig struct {
 
 type Controller struct {
 	config           ControllerConfig
+	stores           channelStores
 	gate             *releasegate.Gate
 	syncMu           sync.Mutex
 	syncFingerprint  string
@@ -264,13 +265,22 @@ func NewController(config ControllerConfig) (*Controller, error) {
 	if config.ProjectionTenant != "" && !(contract.Key{Tenant: config.ProjectionTenant, Account: config.Scope.Account, Workspace: config.Scope.Workspace, Namespace: config.Scope.Namespace, Name: "scope"}).Valid() {
 		return nil, contract.ErrInvalid
 	}
-	c := &Controller{config: config}
-	gate, err := releasegate.New(config.Store, releasegate.Projection{Reconcile: c.reconcile, Snapshot: c.snapshot, Project: c.project, Restore: c.restore, Updated: c.refreshProjectedSelections})
+	c := &Controller{config: config, stores: channelStores{ReleaseStore: config.Store}}
+	if scoped, ok := config.Store.(interface{ NamespaceReleaseStore() ReleaseStore }); ok {
+		c.stores.namespace = scoped.NamespaceReleaseStore()
+	}
+	gate, err := releasegate.New(&c.stores, releasegate.Projection{Reconcile: c.reconcile, Snapshot: c.snapshot, Project: c.project, Restore: c.restore, Updated: c.refreshProjectedSelections})
 	if err != nil {
 		return nil, err
 	}
 	c.gate = gate
 	return c, nil
+}
+
+// CommittedReleaseSelections returns durable selections to trusted producer
+// reconciliation. Runtime callers must use the release gate and audience admission.
+func (c *Controller) CommittedReleaseSelections(ctx context.Context) ([]ActiveSelection, error) {
+	return c.stores.allSelections(ctx, true)
 }
 
 func (c *Controller) Gate() *releasegate.Gate              { return c.gate }
@@ -338,11 +348,14 @@ func (c *Controller) RunSync(ctx context.Context, interval time.Duration, observ
 }
 
 func (c *Controller) committedFingerprint(ctx context.Context) (string, error) {
-	selections, err := c.config.Store.ActiveSelections(ctx)
+	selections, err := c.stores.allSelections(ctx, true)
 	if err != nil {
 		return "", err
 	}
-	sort.Slice(selections, func(i, j int) bool { return selections[i].Channel.Key.Name < selections[j].Channel.Key.Name })
+	sort.Slice(selections, func(i, j int) bool {
+		a, b := selections[i].Channel.Key, selections[j].Channel.Key
+		return a.Scope < b.Scope || a.Scope == b.Scope && a.Name < b.Name
+	})
 	type activeState struct {
 		Channel     contract.Channel
 		Roots       []bool
@@ -410,7 +423,7 @@ func (c *Controller) RefreshPolicies(ctx context.Context, changed authz.Resource
 	if c == nil || ctx == nil || ctx.Err() != nil || changed.Kind != "policy" || changed.Tenant != c.config.Scope.Tenant || changed.ID == "" {
 		return contract.ErrInvalid
 	}
-	selections, err := c.config.Store.ActiveSelections(ctx)
+	selections, err := c.stores.allSelections(ctx, true)
 	if err != nil {
 		return err
 	}
@@ -435,7 +448,11 @@ func (c *Controller) RefreshPolicies(ctx context.Context, changed authz.Resource
 		compiled, compileErr := c.compile(ctx, next, bundle)
 		if compileErr == nil {
 			stage := func(ctx context.Context, old, new contract.Channel, selected contract.Bundle) (string, error) {
-				return c.config.Store.StageRevisionWithBindingsAndDependencies(ctx, old, new, selected, bindings, compiled.Dependencies)
+				store, err := c.stores.forScope(old.Key.Scope)
+				if err != nil {
+					return "", err
+				}
+				return store.StageRevisionWithBindingsAndDependencies(ctx, old, new, selected, bindings, compiled.Dependencies)
 			}
 			compileErr = c.gate.PromoteWithStage(ctx, current, next, bundle, nil, stage)
 		}
@@ -495,6 +512,10 @@ func (c *Controller) List(ctx context.Context, in contract.ListInput) (contract.
 	if err := in.Validate(); err != nil {
 		return contract.ListOutput{}, err
 	}
+	store, scopeErr := c.stores.forScope(in.Scope)
+	if scopeErr != nil {
+		return contract.ListOutput{}, scopeErr
+	}
 	if err := c.check(ctx, in.Namespace, "list"); err != nil {
 		return contract.ListOutput{}, err
 	}
@@ -504,7 +525,7 @@ func (c *Controller) List(ctx context.Context, in contract.ListInput) (contract.
 		if manifestErr != nil {
 			return manifestErr
 		}
-		selections, err := c.config.Store.ChannelSelections(ctx)
+		selections, err := store.ChannelSelections(ctx)
 		if err != nil {
 			return err
 		}
@@ -589,6 +610,10 @@ func (c *Controller) Publish(ctx context.Context, in contract.PublishInput) (con
 	if err := in.Validate(); err != nil {
 		return contract.Result{}, err
 	}
+	store, scopeErr := c.stores.forScope(in.Scope)
+	if scopeErr != nil {
+		return contract.Result{}, scopeErr
+	}
 	if err := c.check(ctx, in.Namespace, "publish"); err != nil {
 		return contract.Result{}, err
 	}
@@ -630,11 +655,11 @@ func (c *Controller) Publish(ctx context.Context, in contract.PublishInput) (con
 	if err != nil {
 		return contract.Result{}, err
 	}
-	if err = c.config.Store.PutBundle(ctx, bundle); err != nil {
+	if err = store.PutBundle(ctx, bundle); err != nil {
 		return contract.Result{}, err
 	}
-	key := c.key(in.Name)
-	current, err := c.config.Store.Channel(ctx, key)
+	key := c.key(in.Name, in.Scope)
+	current, err := store.Channel(ctx, key)
 	if errors.Is(err, sql.ErrNoRows) {
 		if in.ExpectedRevision != 0 {
 			return contract.Result{}, contract.ErrConflict
@@ -647,7 +672,7 @@ func (c *Controller) Publish(ctx context.Context, in contract.PublishInput) (con
 		if err != nil {
 			return contract.Result{}, err
 		}
-		if err = c.config.Store.CreateChannel(ctx, current); err != nil {
+		if err = store.CreateChannel(ctx, current); err != nil {
 			return contract.Result{}, err
 		}
 	} else if err != nil {
@@ -662,7 +687,7 @@ func (c *Controller) Publish(ctx context.Context, in contract.PublishInput) (con
 		return contract.Result{}, err
 	}
 	stage := func(ctx context.Context, current, next contract.Channel, bundle contract.Bundle) (string, error) {
-		return c.config.Store.StageRevisionWithBindingsAndDependencies(ctx, current, next, bundle, bindings, compiled.Dependencies)
+		return store.StageRevisionWithBindingsAndDependencies(ctx, current, next, bundle, bindings, compiled.Dependencies)
 	}
 	if err = c.gate.PromoteWithStage(ctx, current, next, bundle, func(ctx context.Context) error { return c.check(ctx, in.Namespace, "publish") }, stage); err != nil {
 		return contract.Result{}, err
@@ -677,18 +702,25 @@ func (c *Controller) Promote(ctx context.Context, in contract.PromoteInput) (con
 	if err := in.Validate(); err != nil {
 		return contract.Result{}, err
 	}
+	if in.SourceNamespace != "" && in.SourceNamespace != c.config.Scope.Namespace {
+		return contract.Result{}, contract.ErrInvalid
+	}
+	store, scopeErr := c.stores.forScope(in.Scope)
+	if scopeErr != nil {
+		return contract.Result{}, scopeErr
+	}
 	if err := c.check(ctx, in.Namespace, "promote"); err != nil {
 		return contract.Result{}, err
 	}
-	bundle, err := c.config.Store.Bundle(ctx, in.BundleHash)
+	bundle, err := store.Bundle(ctx, in.BundleHash)
 	if err != nil {
 		return contract.Result{}, err
 	}
-	bindings, err := c.config.Store.BundleBindings(ctx, bundle)
+	bindings, err := store.BundleBindings(ctx, bundle)
 	if err != nil {
 		return contract.Result{}, err
 	}
-	current, err := c.config.Store.Channel(ctx, c.key(in.Name))
+	current, err := store.Channel(ctx, c.key(in.Name, in.Scope))
 	if err != nil {
 		return contract.Result{}, err
 	}
@@ -701,7 +733,7 @@ func (c *Controller) Promote(ctx context.Context, in contract.PromoteInput) (con
 		return contract.Result{}, err
 	}
 	stage := func(ctx context.Context, current, next contract.Channel, bundle contract.Bundle) (string, error) {
-		return c.config.Store.StageRevisionWithBindingsAndDependencies(ctx, current, next, bundle, bindings, compiled.Dependencies)
+		return store.StageRevisionWithBindingsAndDependencies(ctx, current, next, bundle, bindings, compiled.Dependencies)
 	}
 	if err = c.gate.PromoteWithStage(ctx, current, next, bundle, func(ctx context.Context) error { return c.check(ctx, in.Namespace, "promote") }, stage); err != nil {
 		return contract.Result{}, err
@@ -716,12 +748,19 @@ func (c *Controller) History(ctx context.Context, in contract.HistoryInput) (con
 	if err := in.Validate(); err != nil {
 		return contract.HistoryOutput{}, err
 	}
+	if in.SourceNamespace != "" && in.SourceNamespace != c.config.Scope.Namespace {
+		return contract.HistoryOutput{}, contract.ErrInvalid
+	}
+	store, scopeErr := c.stores.forScope(in.Scope)
+	if scopeErr != nil {
+		return contract.HistoryOutput{}, scopeErr
+	}
 	if err := c.check(ctx, in.Namespace, "history"); err != nil {
 		return contract.HistoryOutput{}, err
 	}
 	out := contract.HistoryOutput{Entries: []contract.HistoryEntry{}}
 	err := c.gate.Read(func() error {
-		items, err := c.config.Store.History(ctx, c.key(in.Name))
+		items, err := store.History(ctx, c.key(in.Name, in.Scope))
 		if err != nil {
 			return err
 		}
@@ -740,9 +779,12 @@ func (c *Controller) History(ctx context.Context, in contract.HistoryInput) (con
 	return out, err
 }
 
-func (c *Controller) key(name string) contract.Key {
+func (c *Controller) key(name, scope string) contract.Key {
 	s := c.config.Scope
-	return contract.Key{Tenant: s.Tenant, Account: s.Account, Workspace: s.Workspace, Namespace: s.Namespace, Name: name}
+	if scope == contract.ScopeGlobal {
+		scope = ""
+	}
+	return contract.Key{Tenant: s.Tenant, Account: s.Account, Workspace: s.Workspace, Namespace: s.Namespace, Name: name, Scope: scope}
 }
 
 type controllerProjection struct {
@@ -838,11 +880,15 @@ func (c *Controller) retainRoots(ctx context.Context, roots []artifactcohort.Roo
 	return err
 }
 func (c *Controller) project(ctx context.Context, item contract.PendingRevision) error {
-	bundle, err := c.config.Store.Bundle(ctx, item.BundleHash)
+	store, err := c.stores.forScope(item.Next.Key.Scope)
 	if err != nil {
 		return err
 	}
-	bindings, err := c.config.Store.BundleBindings(ctx, bundle)
+	bundle, err := store.Bundle(ctx, item.BundleHash)
+	if err != nil {
+		return err
+	}
+	bindings, err := store.BundleBindings(ctx, bundle)
 	if err != nil {
 		return err
 	}
@@ -853,7 +899,7 @@ func (c *Controller) project(ctx context.Context, item contract.PendingRevision)
 	if err != nil {
 		return err
 	}
-	stagedDeps, err := c.config.Store.PendingDependencies(ctx, item.OperationID)
+	stagedDeps, err := store.PendingDependencies(ctx, item.OperationID)
 	if err != nil || !(len(stagedDeps) == 0 && len(compiled.Dependencies) == 0 || reflect.DeepEqual(stagedDeps, compiled.Dependencies)) {
 		return contract.ErrConflict
 	}
@@ -933,7 +979,7 @@ func (c *Controller) setActive(manifest artifactcohort.Manifest, selections []Ac
 	c.activeGeneration = manifest.Generation
 }
 func (c *Controller) reconcile(ctx context.Context) error {
-	selections, err := c.config.Store.ChannelSelections(ctx)
+	selections, err := c.stores.allSelections(ctx, false)
 	if err != nil {
 		return err
 	}

@@ -27,7 +27,7 @@ func (s *Store) channelSelections(ctx context.Context, activeOnly bool) ([]relea
 		return nil, contract.ErrInvalid
 	}
 	input := new(snapshotview.Input)
-	input.SetScopeId(s.scope.ID())
+	input.SetScopeId(s.scopeID)
 	if activeOnly {
 		input.SetActiveOnly(true)
 	}
@@ -41,11 +41,11 @@ func (s *Store) channelSelections(ctx context.Context, activeOnly bool) ([]relea
 	}
 	result := make([]releasevalue.ActiveSelection, 0, len(output.Data))
 	for _, row := range output.Data {
-		if row == nil || str(row.ScopeId) != s.scope.ID() {
+		if row == nil || str(row.ScopeId) != s.scopeID {
 			return nil, contract.ErrInvalid
 		}
-		selected, err := channel(row)
-		if err != nil || !s.scope.Owns(selected.Key) {
+		selected, err := s.channel(row)
+		if err != nil || !s.owns(selected.Key) {
 			return nil, contract.ErrInvalid
 		}
 		if selected.ActiveBundleHash == "" {
@@ -57,9 +57,9 @@ func (s *Store) channelSelections(ctx context.Context, activeOnly bool) ([]relea
 		}
 		bundleRow, bindingRow := row.Bundle, row.Binding
 		if bundleRow == nil || bundleRow.BundleJson == nil || bindingRow == nil || bindingRow.BindingsJson == nil ||
-			str(bundleRow.ScopeId) != s.scope.ID() || str(bundleRow.BundleHash) != selected.ActiveBundleHash ||
+			str(bundleRow.ScopeId) != s.scopeID || str(bundleRow.BundleHash) != selected.ActiveBundleHash ||
 			str(bundleRow.TenantId) != s.scope.Tenant || str(bundleRow.AccountId) != s.scope.Account || str(bundleRow.WorkspaceId) != s.scope.Workspace || str(bundleRow.Namespace) != s.scope.Namespace ||
-			str(bindingRow.ScopeId) != s.scope.ID() || str(bindingRow.BundleHash) != selected.ActiveBundleHash {
+			str(bindingRow.ScopeId) != s.scopeID || str(bindingRow.BundleHash) != selected.ActiveBundleHash {
 			return nil, contract.ErrInvalid
 		}
 		var bundle contract.Bundle

@@ -146,10 +146,11 @@ export function useNamespaceWorkspace(api, subject, busy) {
       api.setNamespace(id);
       api.setNamespaceBlocked?.(false);
       setState((previous) => ({ ...previous, ready: true, current, synchronizationError: false, error: '' }));
+      return true;
     };
     try {
-      if (globalThis.navigator?.locks) await navigator.locks.request(key, change);
-      else change();
+      if (globalThis.navigator?.locks) return await navigator.locks.request(key, change);
+      return change();
     } catch (cause) { reject(`Namespace synchronization failed: ${cause.message}`, true); }
   };
   const refresh = async () => {

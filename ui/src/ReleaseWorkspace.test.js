@@ -100,3 +100,29 @@ test('release policy choices use the existing named-policy API without changing 
   api.nativeCallTool=async()=>({policies:null});
   await assert.rejects(()=>api.listReleasePolicies(),/Release policy choices are unavailable/);
 });
+
+
+test('global release calls require explicit workspace-global capability and preserve the selected namespace header',async()=>{
+  let supported=false;
+  const calls=[];
+  const api=new StudioAPI({mode:'authenticated',apiBaseURL:'http://studio.test'},{
+    nativeCallTool:async(method,input,options)=>{calls.push({method,input,headers:options.headers});return {channels:[]};},
+  });
+  api.setNamespace(namespaceId);
+  api.getRuntimeStatus=async()=>({releasesAvailable:true,releaseNamespace:namespace,workspaceGlobalReleases:supported});
+  let wireScope=false;
+  api.listReleaseTools=async()=>methods.map(name=>({name,inputSchema:{properties:wireScope ? {scope:{type:'string',enum:['namespace','global']},sourceNamespace:{type:'string'}} : {}}}));
+  const input={namespace,scope:'global'};
+  await assert.rejects(()=>api.callReleaseTool('releases/list',input),/Explicit release scopes are unavailable/);
+  assert.equal(calls.length,0);
+  supported=true;
+  api.setNamespace('c'.repeat(64));
+  await assert.rejects(()=>api.callReleaseTool('releases/publish',{...input,name:'old-schema'}),/Explicit release scopes are unavailable/);
+  assert.equal(calls.length,0);
+  wireScope=true;
+  api.setNamespace('b'.repeat(64));
+  assert.equal(await api.supportsWorkspaceGlobalReleases(namespace),true);
+  await api.callReleaseTool('releases/list',input);
+  assert.deepEqual(calls[0].input,input);
+  assert.equal(calls[0].headers['X-Studio-Namespace'],'b'.repeat(64));
+});

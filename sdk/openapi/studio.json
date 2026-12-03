@@ -3947,6 +3947,9 @@
           },
           "status": {
             "type": "string"
+          },
+          "workspaceGlobalReleases": {
+            "type": "boolean"
           }
         }
       },

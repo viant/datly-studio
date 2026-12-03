@@ -41,11 +41,11 @@ func sourceScope(input *Input) releasevalue.Scope {
 	}
 	return releasevalue.Scope{Tenant: input.ScopeTenant, Account: input.ScopeAccount, Workspace: input.ScopeWorkspace, Namespace: input.ScopeNamespace}
 }
-func channelValue(scope releasevalue.Scope, name string, description *string, policies *json.RawMessage, active *string, revision int64) (contract.Channel, error) {
+func channelValue(scope releasevalue.Scope, family, name string, description *string, policies *json.RawMessage, active *string, revision int64) (contract.Channel, error) {
 	if description == nil || policies == nil || revision < 0 {
 		return contract.Channel{}, contract.ErrInvalid
 	}
-	result := contract.Channel{Key: contract.Key{Tenant: scope.Tenant, Account: scope.Account, Workspace: scope.Workspace, Namespace: scope.Namespace, Name: name}, Description: *description, ActiveBundleHash: text(active), Revision: uint64(revision)}
+	result := contract.Channel{Key: contract.Key{Tenant: scope.Tenant, Account: scope.Account, Workspace: scope.Workspace, Namespace: scope.Namespace, Name: name, Scope: family}, Description: *description, ActiveBundleHash: text(active), Revision: uint64(revision)}
 	if releasevalue.DecodeAudience(*policies, &result) != nil {
 		return result, contract.ErrInvalid
 	}
@@ -55,7 +55,11 @@ func (rules *StageRules) Init(ctx context.Context, row *StageChannel, state xhan
 	input := rules.Input
 	scope := sourceScope(input)
 	previous := state.Previous
-	if input == nil || row == nil || previous == nil || !scope.Valid() || scope.ID() != input.ScopeId || row.ScopeId == nil || *row.ScopeId != input.ScopeId || text(row.Name) != input.Name || input.Actor == "" || strings.TrimSpace(input.Actor) != input.Actor || strings.ContainsRune(input.Actor, 0) {
+	if input == nil {
+		return contract.ErrInvalid
+	}
+	family, validScope := scope.ChannelFamily(input.ScopeId)
+	if row == nil || previous == nil || !validScope || row.ScopeId == nil || *row.ScopeId != input.ScopeId || text(row.Name) != input.Name || input.Actor == "" || strings.TrimSpace(input.Actor) != input.Actor || strings.ContainsRune(input.Actor, 0) {
 		return contract.ErrInvalid
 	}
 	reads, err := input.ReadIndexes(ctx)
@@ -72,11 +76,11 @@ func (rules *StageRules) Init(ctx context.Context, row *StageChannel, state xhan
 	if text(row.ExpectedTenantId) != scope.Tenant || text(row.ExpectedAccountId) != scope.Account || text(row.ExpectedWorkspaceId) != scope.Workspace || text(row.ExpectedNamespace) != scope.Namespace || text(snapshot.TenantId) != scope.Tenant || text(snapshot.AccountId) != scope.Account || text(snapshot.WorkspaceId) != scope.Workspace || text(snapshot.Namespace) != scope.Namespace {
 		return contract.ErrInvalid
 	}
-	current, err := channelValue(scope, input.Name, row.ExpectedDescription, row.ExpectedPolicyRefsJson, row.ExpectedActiveBundleHash, row.Revision)
+	current, err := channelValue(scope, family, input.Name, row.ExpectedDescription, row.ExpectedPolicyRefsJson, row.ExpectedActiveBundleHash, row.Revision)
 	if err != nil {
 		return err
 	}
-	stored, err := channelValue(scope, input.Name, snapshot.Description, snapshot.PolicyRefsJson, snapshot.ActiveBundleHash, snapshot.Revision)
+	stored, err := channelValue(scope, family, input.Name, snapshot.Description, snapshot.PolicyRefsJson, snapshot.ActiveBundleHash, snapshot.Revision)
 	if err != nil {
 		return err
 	}

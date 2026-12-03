@@ -10,6 +10,7 @@ import (
 	"encoding/json"
 	"errors"
 	"github.com/viant/authz"
+	"github.com/viant/datly-studio/sdk/artifactrelease"
 	releasevalue "github.com/viant/datly-studio/sdk/artifactrelease/value"
 	bundleview "github.com/viant/datly-studio/studio/artifact_release/bundle"
 	channelsview "github.com/viant/datly-studio/studio/artifact_release/channels"
@@ -36,18 +37,34 @@ type Invoker interface {
 	InvokeComponent(context.Context, exec.ComponentRequest) (any, error)
 }
 type Store struct {
-	invoker Invoker
-	scope   releasevalue.Scope
-	actor   func(context.Context) (string, error)
-	clock   func() time.Time
+	invoker      Invoker
+	scope        releasevalue.Scope
+	scopeID      string
+	channelScope string
+	actor        func(context.Context) (string, error)
+	clock        func() time.Time
 }
 
 func New(invoker Invoker, scope releasevalue.Scope, actor func(context.Context) (string, error)) (*Store, error) {
 	if invoker == nil || !scope.Valid() || actor == nil {
 		return nil, contract.ErrInvalid
 	}
-	return &Store{invoker: invoker, scope: scope, actor: actor, clock: func() time.Time { return time.Now().UTC() }}, nil
+	return &Store{invoker: invoker, scope: scope, scopeID: scope.ID(), actor: actor, clock: func() time.Time { return time.Now().UTC() }}, nil
 }
+
+// NamespaceReleaseStore addresses the separate namespace-local channel family
+// on the same verified owner, native component graph and transaction boundary.
+func (s *Store) NamespaceReleaseStore() artifactrelease.ReleaseStore {
+	local := *s
+	local.channelScope = contract.ScopeNamespace
+	local.scopeID = s.scope.NamespaceChannelID()
+	return &local
+}
+
+func (s *Store) owns(key contract.Key) bool {
+	return key.Scope == s.channelScope && s.scope.Owns(key)
+}
+
 func (s *Store) ready(ctx context.Context) bool {
 	return s != nil && s.invoker != nil && ctx != nil && ctx.Err() == nil
 }
@@ -76,11 +93,11 @@ func str(v *string) string {
 	return *v
 }
 func (s *Store) snapshot(ctx context.Context, key contract.Key) (*snapshotview.ReleaseChannel, error) {
-	if !s.ready(ctx) || !s.scope.Owns(key) {
+	if !s.ready(ctx) || !s.owns(key) {
 		return nil, contract.ErrInvalid
 	}
 	i := &snapshotview.Input{}
-	i.SetScopeId(s.scope.ID())
+	i.SetScopeId(s.scopeID)
 	i.SetName(key.Name)
 	v, e := s.invoke(ctx, reflect.TypeFor[snapshotview.SnapshotComponent](), "snapshot", "GET", i)
 	if e != nil {
@@ -97,7 +114,7 @@ func (s *Store) snapshot(ctx context.Context, key contract.Key) (*snapshotview.R
 		return nil, contract.ErrInvalid
 	}
 	r := o.Data[0]
-	if str(r.TenantId) != s.scope.Tenant || str(r.AccountId) != s.scope.Account || str(r.WorkspaceId) != s.scope.Workspace || str(r.Namespace) != s.scope.Namespace || str(r.ScopeId) != s.scope.ID() || str(r.Name) != key.Name {
+	if str(r.TenantId) != s.scope.Tenant || str(r.AccountId) != s.scope.Account || str(r.WorkspaceId) != s.scope.Workspace || str(r.Namespace) != s.scope.Namespace || str(r.ScopeId) != s.scopeID || str(r.Name) != key.Name {
 		return nil, contract.ErrInvalid
 	}
 	return r, nil
@@ -107,10 +124,10 @@ func (s *Store) Channel(ctx context.Context, key contract.Key) (contract.Channel
 	if e != nil {
 		return contract.Channel{}, e
 	}
-	return channel(r)
+	return s.channel(r)
 }
-func channel(r *snapshotview.ReleaseChannel) (contract.Channel, error) {
-	c := contract.Channel{Key: contract.Key{Tenant: str(r.TenantId), Account: str(r.AccountId), Workspace: str(r.WorkspaceId), Namespace: str(r.Namespace), Name: str(r.Name)}, Description: str(r.Description), ActiveBundleHash: str(r.ActiveBundleHash)}
+func (s *Store) channel(r *snapshotview.ReleaseChannel) (contract.Channel, error) {
+	c := contract.Channel{Key: contract.Key{Tenant: str(r.TenantId), Account: str(r.AccountId), Workspace: str(r.WorkspaceId), Namespace: str(r.Namespace), Name: str(r.Name), Scope: s.channelScope}, Description: str(r.Description), ActiveBundleHash: str(r.ActiveBundleHash)}
 	if r.Revision < 0 || r.PolicyRefsJson == nil {
 		return c, contract.ErrInvalid
 	}
@@ -125,7 +142,7 @@ func (s *Store) storedBundle(ctx context.Context, hash string) (*bundleview.Stor
 		return nil, contract.ErrInvalid
 	}
 	i := &bundleview.Input{}
-	i.SetScopeId(s.scope.ID())
+	i.SetScopeId(s.scopeID)
 	i.SetBundleHash(hash)
 	v, e := s.invoke(ctx, reflect.TypeFor[bundleview.BundleComponent](), "bundle", "GET", i)
 	if e != nil {
@@ -142,7 +159,7 @@ func (s *Store) storedBundle(ctx context.Context, hash string) (*bundleview.Stor
 		return nil, contract.ErrInvalid
 	}
 	r := o.Data[0]
-	if str(r.TenantId) != s.scope.Tenant || str(r.AccountId) != s.scope.Account || str(r.WorkspaceId) != s.scope.Workspace || str(r.Namespace) != s.scope.Namespace || str(r.ScopeId) != s.scope.ID() || str(r.BundleHash) != hash {
+	if str(r.TenantId) != s.scope.Tenant || str(r.AccountId) != s.scope.Account || str(r.WorkspaceId) != s.scope.Workspace || str(r.Namespace) != s.scope.Namespace || str(r.ScopeId) != s.scopeID || str(r.BundleHash) != hash {
 		return nil, contract.ErrInvalid
 	}
 	return r, nil
@@ -191,7 +208,7 @@ func (s *Store) StageRevisionWithBindings(ctx context.Context, current, next con
 	return s.StageRevisionWithBindingsAndDependencies(ctx, current, next, b, bindings, nil)
 }
 func (s *Store) StageRevisionWithBindingsAndDependencies(ctx context.Context, current, next contract.Channel, b contract.Bundle, bindings []releasevalue.ComponentBinding, deps []authz.NamedDependency) (string, error) {
-	if !s.ready(ctx) || !s.scope.Owns(current.Key) || next.Key != current.Key || current.Revision >= math.MaxInt64 || next.Revision != current.Revision+1 || next.ActiveBundleHash != b.Hash || b.Namespace != s.scope.Namespace || contract.ValidateChannel(current) != nil || contract.ValidateChannel(next) != nil || contract.ValidateBundle(b) != nil {
+	if !s.ready(ctx) || !s.owns(current.Key) || next.Key != current.Key || current.Revision >= math.MaxInt64 || next.Revision != current.Revision+1 || next.ActiveBundleHash != b.Hash || b.Namespace != s.scope.Namespace || contract.ValidateChannel(current) != nil || contract.ValidateChannel(next) != nil || contract.ValidateBundle(b) != nil {
 		return "", contract.ErrInvalid
 	}
 	_, raw, hash, e := releasevalue.ValidateBindings(b, bindings)
@@ -236,7 +253,7 @@ func (s *Store) StageRevisionWithBindingsAndDependencies(ctx context.Context, cu
 	}
 	id := hex.EncodeToString(nonce)
 	now := s.clock().UTC()
-	scope := s.scope.ID()
+	scope := s.scopeID
 	name := current.Key.Name
 	row := &stageview.StageChannel{}
 	row.SetScopeId(&scope)
@@ -334,7 +351,7 @@ func (s *Store) intent(ctx context.Context, id string) (*intentview.ReleaseOpera
 		return nil, contract.ErrInvalid
 	}
 	i := &intentview.Input{}
-	i.SetScopeId(s.scope.ID())
+	i.SetScopeId(s.scopeID)
 	i.SetOperationId(id)
 	v, e := s.invoke(ctx, reflect.TypeFor[intentview.IntentComponent](), "intent", "GET", i)
 	if e != nil {
@@ -347,7 +364,7 @@ func (s *Store) intent(ctx context.Context, id string) (*intentview.ReleaseOpera
 	if len(o.Data) == 0 {
 		return nil, sql.ErrNoRows
 	}
-	if len(o.Data) != 1 || o.Data[0] == nil || str(o.Data[0].ScopeId) != s.scope.ID() || str(o.Data[0].OperationId) != id {
+	if len(o.Data) != 1 || o.Data[0] == nil || str(o.Data[0].ScopeId) != s.scopeID || str(o.Data[0].OperationId) != id {
 		return nil, contract.ErrInvalid
 	}
 	return o.Data[0], nil
@@ -381,7 +398,7 @@ func (s *Store) applied(ctx context.Context, key contract.Key, expected uint64, 
 }
 
 func (s *Store) CompleteRevision(ctx context.Context, key contract.Key, expected uint64, id string) error {
-	if !s.ready(ctx) || !s.scope.Owns(key) || expected >= math.MaxInt64 || !validOperation(id) {
+	if !s.ready(ctx) || !s.owns(key) || expected >= math.MaxInt64 || !validOperation(id) {
 		return contract.ErrInvalid
 	}
 
@@ -395,7 +412,7 @@ func (s *Store) CompleteRevision(ctx context.Context, key contract.Key, expected
 		return nil
 	}
 	now := s.clock().UTC()
-	scope := s.scope.ID()
+	scope := s.scopeID
 	row := &completeview.CompleteChannel{}
 	row.SetScopeId(&scope)
 	row.SetName(&key.Name)
@@ -430,7 +447,7 @@ func (s *Store) CompleteRevision(ctx context.Context, key contract.Key, expected
 }
 
 func (s *Store) FailRevision(ctx context.Context, key contract.Key, expected uint64, id string, code string) error {
-	if !s.ready(ctx) || !s.scope.Owns(key) || expected >= math.MaxInt64 || !validOperation(id) {
+	if !s.ready(ctx) || !s.owns(key) || expected >= math.MaxInt64 || !validOperation(id) {
 		return contract.ErrInvalid
 	}
 	if code == "" || len(code) > 64 {
@@ -446,7 +463,7 @@ func (s *Store) FailRevision(ctx context.Context, key contract.Key, expected uin
 		return e
 	}
 	now := s.clock().UTC()
-	scope := s.scope.ID()
+	scope := s.scopeID
 	row := &failview.FailChannel{}
 	row.SetScopeId(&scope)
 	row.SetName(&key.Name)
@@ -488,7 +505,7 @@ func (s *Store) PutBundle(ctx context.Context, b contract.Bundle) error {
 	if e != nil {
 		return e
 	}
-	now, scope := s.clock().UTC(), s.scope.ID()
+	now, scope := s.clock().UTC(), s.scopeID
 	j := json.RawMessage(raw)
 	row := &putview.NewBundle{ScopeId: &scope, TenantId: &s.scope.Tenant, AccountId: &s.scope.Account, WorkspaceId: &s.scope.Workspace, Namespace: &s.scope.Namespace, BundleHash: &b.Hash, BundleJson: &j, CreatedAt: &now, CreatedBy: &a, UpdatedAt: &now, UpdatedBy: &a}
 	i := &putview.Input{}
@@ -508,7 +525,7 @@ func (s *Store) PutBundle(ctx context.Context, b contract.Bundle) error {
 	return e
 }
 func (s *Store) CreateChannel(ctx context.Context, c contract.Channel) error {
-	if !s.ready(ctx) || !s.scope.Owns(c.Key) || contract.ValidateChannel(c) != nil || c.Revision != 0 || c.ActiveBundleHash != "" {
+	if !s.ready(ctx) || !s.owns(c.Key) || contract.ValidateChannel(c) != nil || c.Revision != 0 || c.ActiveBundleHash != "" {
 		return contract.ErrInvalid
 	}
 	a, e := s.requestActor(ctx)
@@ -520,7 +537,7 @@ func (s *Store) CreateChannel(ctx context.Context, c contract.Channel) error {
 		return e
 	}
 	j := json.RawMessage(pol)
-	now, scope := s.clock().UTC(), s.scope.ID()
+	now, scope := s.clock().UTC(), s.scopeID
 	row := &createview.NewChannel{ScopeId: &scope, TenantId: &s.scope.Tenant, AccountId: &s.scope.Account, WorkspaceId: &s.scope.Workspace, Namespace: &s.scope.Namespace, Name: &c.Key.Name, Description: &c.Description, PolicyRefsJson: &j, CreatedAt: &now, CreatedBy: &a, UpdatedAt: &now, UpdatedBy: &a}
 	i := &createview.Input{}
 	i.SetScopeId(scope)
@@ -543,7 +560,7 @@ func (s *Store) ListChannels(ctx context.Context) ([]contract.Channel, error) {
 		return nil, contract.ErrInvalid
 	}
 	i := &channelsview.Input{}
-	i.SetScopeId(s.scope.ID())
+	i.SetScopeId(s.scopeID)
 	v, e := s.invoke(ctx, reflect.TypeFor[channelsview.ChannelsComponent](), "channels", "GET", i)
 	if e != nil {
 		return nil, e
@@ -557,7 +574,7 @@ func (s *Store) ListChannels(ctx context.Context) ([]contract.Channel, error) {
 		if r == nil {
 			return nil, contract.ErrInvalid
 		}
-		key := contract.Key{Tenant: s.scope.Tenant, Account: s.scope.Account, Workspace: s.scope.Workspace, Namespace: s.scope.Namespace, Name: str(r.Name)}
+		key := contract.Key{Tenant: s.scope.Tenant, Account: s.scope.Account, Workspace: s.scope.Workspace, Namespace: s.scope.Namespace, Name: str(r.Name), Scope: s.channelScope}
 		c, e := s.Channel(ctx, key)
 		if e != nil {
 			return nil, e
@@ -569,11 +586,11 @@ func (s *Store) ListChannels(ctx context.Context) ([]contract.Channel, error) {
 }
 
 func (s *Store) History(ctx context.Context, key contract.Key) ([]releasevalue.HistoryEntry, error) {
-	if !s.ready(ctx) || !s.scope.Owns(key) {
+	if !s.ready(ctx) || !s.owns(key) {
 		return nil, contract.ErrInvalid
 	}
 	i := &historyview.Input{}
-	i.SetScopeId(s.scope.ID())
+	i.SetScopeId(s.scopeID)
 	i.SetName(key.Name)
 	v, e := s.invoke(ctx, reflect.TypeFor[historyview.HistoryComponent](), "history", "GET", i)
 	if e != nil {
@@ -585,7 +602,7 @@ func (s *Store) History(ctx context.Context, key contract.Key) ([]releasevalue.H
 	}
 	var result []releasevalue.HistoryEntry
 	for _, r := range o.Data {
-		if r == nil || str(r.ScopeId) != s.scope.ID() || str(r.ChannelName) != key.Name || !validOperation(str(r.OperationId)) || r.NextChannelJson == nil || r.CreatedAt == nil {
+		if r == nil || str(r.ScopeId) != s.scopeID || str(r.ChannelName) != key.Name || !validOperation(str(r.OperationId)) || r.NextChannelJson == nil || r.CreatedAt == nil {
 			return nil, contract.ErrInvalid
 		}
 		item := releasevalue.HistoryEntry{OperationID: str(r.OperationId), Status: str(r.Status), CreatedAt: *r.CreatedAt, CreatedBy: str(r.CreatedBy), CompletedAt: r.CompletedAt, FailureCode: str(r.FailureCode)}
@@ -616,12 +633,12 @@ func (s *Store) Pending(ctx context.Context) ([]contract.PendingRevision, error)
 		if r.PendingOperationId == nil {
 			continue
 		}
-		current, e := channel(r)
+		current, e := s.channel(r)
 		if e != nil {
 			return nil, e
 		}
 		op := r.Operation
-		if op == nil || str(op.ScopeId) != s.scope.ID() || str(op.ChannelName) != c.Key.Name || str(op.OperationId) != *r.PendingOperationId || !validOperation(*r.PendingOperationId) || str(op.Status) != "pending" || op.ExpectedRevision < 0 || op.TargetRevision != op.ExpectedRevision+1 || current.Revision != uint64(op.ExpectedRevision) || op.NextChannelJson == nil {
+		if op == nil || str(op.ScopeId) != s.scopeID || str(op.ChannelName) != c.Key.Name || str(op.OperationId) != *r.PendingOperationId || !validOperation(*r.PendingOperationId) || str(op.Status) != "pending" || op.ExpectedRevision < 0 || op.TargetRevision != op.ExpectedRevision+1 || current.Revision != uint64(op.ExpectedRevision) || op.NextChannelJson == nil {
 			return nil, contract.ErrInvalid
 		}
 		var next contract.Channel

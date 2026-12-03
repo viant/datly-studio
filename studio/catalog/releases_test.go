@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"reflect"
+	"strings"
 	"testing"
 
 	"github.com/viant/authz/oauth"
@@ -166,5 +167,51 @@ func TestReleaseContractErrorsPreserveRecoverableStatus(t *testing.T) {
 	failure := errors.New("internal failure")
 	if releaseContractError(failure) != failure || releaseContractError(nil) != nil {
 		t.Fatal("unexpected internal error rewrite")
+	}
+}
+
+type workspaceGlobalManagerFixture struct {
+	catalogReleaseFixture
+	history contract.HistoryInput
+	promote contract.PromoteInput
+}
+
+func (*workspaceGlobalManagerFixture) SupportsWorkspaceGlobalReleases() bool { return true }
+func (m *workspaceGlobalManagerFixture) History(ctx context.Context, in contract.HistoryInput) (contract.HistoryOutput, error) {
+	m.history = in
+	return contract.HistoryOutput{}, nil
+}
+func (m *workspaceGlobalManagerFixture) Promote(ctx context.Context, in contract.PromoteInput) (contract.Result, error) {
+	m.promote = in
+	return contract.Result{}, nil
+}
+
+func TestWorkspaceGlobalHistoryAndPromotionForwardOriginAfterContextSelection(t *testing.T) {
+	defer ConfigureReleaseManagement(nil)
+	const selectedID = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+	ctx := context.Background()
+	claims := &jwt.Claims{}
+	claims.Subject = "publisher"
+	identity := ReleaseIdentity{Jwt: claims, Auth: &studioauth.Output{Auth: &studioauth.AuthContext{Subject: claims.Subject}}, NamespaceID: selectedID}
+	row := &stored.StoredNamespace{NamespaceId: selectedID, Name: "sales"}
+	session := releaseTestSession{binder: releaseTestBinder{invoker: releaseTestInvoker{rows: []*stored.StoredNamespace{row}}}}
+	manager := &workspaceGlobalManagerFixture{}
+	ConfigureReleaseManagementResolver(func(_ context.Context, id string) (artifactrelease.Manager, error) {
+		if id != selectedID {
+			t.Fatalf("routed by unverified source %s", id)
+		}
+		return manager, nil
+	})
+	history := &ReleaseHistoryInput{ReleaseIdentity: identity, Request: contract.HistoryInput{Namespace: "sales", Scope: contract.ScopeGlobal, SourceNamespace: "operations", Name: "stable"}}
+	if err := runReleaseHistory(ctx, session, history, &ReleaseHistoryOutput{}); err != nil || manager.history != history.Request {
+		t.Fatalf("history: %+v, %v", manager.history, err)
+	}
+	promotion := &ReleasePromoteInput{ReleaseIdentity: identity, Request: contract.PromoteInput{Namespace: "sales", Scope: contract.ScopeGlobal, SourceNamespace: "operations", Name: "stable", BundleHash: strings.Repeat("a", 64), ExpectedRevision: 3}}
+	if err := runReleasePromote(ctx, session, promotion, &ReleaseResultOutput{}); err != nil || manager.promote != promotion.Request {
+		t.Fatalf("promote: %+v, %v", manager.promote, err)
+	}
+	ConfigureReleaseManagement(&catalogReleaseFixture{})
+	if err := runReleasePromote(ctx, session, promotion, &ReleaseResultOutput{}); err == nil {
+		t.Fatal("legacy manager accepted global promote")
 	}
 }

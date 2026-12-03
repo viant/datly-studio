@@ -41,11 +41,12 @@ func (rules *Rules) Init(ctx context.Context, row *CompleteChannel, state xhandl
 		return contract.ErrConflict
 	}
 	scope := releasevalue.Scope{Tenant: str(snapshot.TenantId), Account: str(snapshot.AccountId), Workspace: str(snapshot.WorkspaceId), Namespace: str(snapshot.Namespace)}
-	if !scope.Valid() || scope.ID() != input.ScopeId || intent.NextChannelJson == nil {
+	family, validScope := scope.ChannelFamily(input.ScopeId)
+	if !validScope || intent.NextChannelJson == nil {
 		return contract.ErrInvalid
 	}
 	var next contract.Channel
-	if releasevalue.StrictJSON(*intent.NextChannelJson, &next) != nil || contract.ValidateChannel(next) != nil || !scope.Owns(next.Key) || next.Key.Name != input.Name || next.Revision != uint64(intent.TargetRevision) || next.ActiveBundleHash != str(intent.TargetBundleHash) {
+	if releasevalue.StrictJSON(*intent.NextChannelJson, &next) != nil || contract.ValidateChannel(next) != nil || !scope.Owns(next.Key) || next.Key.Scope != family || next.Key.Name != input.Name || next.Revision != uint64(intent.TargetRevision) || next.ActiveBundleHash != str(intent.TargetBundleHash) {
 		return contract.ErrInvalid
 	}
 	if len(row.Operation) != 1 || row.Operation[0] == nil || row.UpdatedAt == nil || str(row.UpdatedBy) != input.Actor {

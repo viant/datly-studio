@@ -10,6 +10,7 @@ import (
 	"reflect"
 
 	"github.com/viant/authz"
+	sdkrelease "github.com/viant/datly-studio/sdk/artifactrelease"
 	releasevalue "github.com/viant/datly-studio/sdk/artifactrelease/value"
 	"github.com/viant/forge/backend/artifactcohort"
 	contract "github.com/viant/forge/backend/artifactrelease"
@@ -48,12 +49,28 @@ func (r *Reader) Allowed(ctx context.Context, componentID, revision, permission 
 	if actual != r.Scope {
 		return false, contract.ErrInvalid
 	}
-	selections, err := r.Store.ActiveSelections(ctx)
+	allowed, err := r.allowedIn(ctx, r.Store, componentID, revision, permission)
+	if err != nil || allowed {
+		return allowed, err
+	}
+	if provider, ok := r.Store.(interface {
+		NamespaceReleaseStore() sdkrelease.ReleaseStore
+	}); ok {
+		return r.allowedIn(ctx, provider.NamespaceReleaseStore(), componentID, revision, permission)
+	}
+	return false, nil
+}
+
+func (r *Reader) allowedIn(ctx context.Context, store SelectionStore, componentID, revision, permission string) (bool, error) {
+	selections, err := store.ActiveSelections(ctx)
 	if err != nil {
 		return false, err
 	}
 	for _, selected := range selections {
 		channel, bundle, bindings := selected.Channel, selected.Bundle, selected.Bindings
+		if !r.Scope.Owns(channel.Key) {
+			return false, contract.ErrInvalid
+		}
 		matched := false
 		for _, binding := range bindings {
 			if binding.ComponentID != componentID || revision != "" && binding.ComponentRevision != revision {
@@ -102,11 +119,11 @@ func (r *Reader) Allowed(ctx context.Context, componentID, revision, permission 
 		if !reflect.DeepEqual(compiled.Dependencies, persisted) {
 			continue
 		}
-		store, readErr := authz.NewStaticStore(compiled.Policies)
+		policyStore, readErr := authz.NewStaticStore(compiled.Policies)
 		if readErr != nil {
 			return false, readErr
 		}
-		service := &authz.Service{Store: store, Provider: r.Provider, Decisions: r.Decisions}
+		service := &authz.Service{Store: policyStore, Provider: r.Provider, Decisions: r.Decisions}
 		for _, cohort := range compiled.Cohorts {
 			decision, _, observed, decisionErr := service.AuthorizeWithStatus(ctx, authz.Request{Resource: cohort.PolicyResource, Action: artifactcohort.PolicyAction})
 			if errors.Is(decisionErr, authz.ErrDenied) || errors.Is(decisionErr, authz.ErrIdentityDenied) {
@@ -130,7 +147,7 @@ func (r *Reader) Allowed(ctx context.Context, componentID, revision, permission 
 			}
 			// Policy heads can remain unchanged while a channel moves to another
 			// bundle. Fence the exact committed selection as well as its policy.
-			current, readErr := r.Store.Channel(ctx, channel.Key)
+			current, readErr := store.Channel(ctx, channel.Key)
 			if readErr != nil {
 				return false, readErr
 			}
