@@ -24,8 +24,10 @@ import (
 	cget "github.com/viant/datly-studio/studio/connectors/get"
 	caccess "github.com/viant/datly-studio/studio/connectors/store_access"
 	connectorcatalog "github.com/viant/datly-studio/studio/connectors/store_catalog"
+	cconfig "github.com/viant/datly-studio/studio/connectors/store_config"
 	cstatus "github.com/viant/datly-studio/studio/connectors/store_status"
 	cprobe "github.com/viant/datly-studio/studio/connectors/test"
+	cupdate "github.com/viant/datly-studio/studio/connectors/update"
 	versionget "github.com/viant/datly-studio/studio/report_versions/get"
 	inspection "github.com/viant/datly-studio/studio/report_versions/inspect"
 	versioncatalog "github.com/viant/datly-studio/studio/report_versions/store_catalog"
@@ -188,11 +190,19 @@ SELECT records.*,type(records,'Record') FROM (SELECT * FROM records) records`
 	if err != nil {
 		t.Fatal(err)
 	}
-	entries = append(entries, statusWriter)
+	if err = resources.Register(cconfig.ConnectorDatlyResourceNamespace, cconfig.ConnectorDatlyResources); err != nil {
+		t.Fatal(err)
+	}
+	configWriter, _, err := writercomponent.Compile(reflect.TypeFor[cconfig.ConnectorComponent](), reflect.TypeFor[cconfig.Input](), reflect.TypeFor[cconfig.Output](), resources, connector, db, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	entries = append(entries, statusWriter, configWriter)
 	for _, route := range []struct {
 		holder, in, out reflect.Type
 		factory         func() (rhandler.TypedHandler, error)
 	}{
+		{reflect.TypeFor[cupdate.Component](), reflect.TypeFor[cupdate.Input](), reflect.TypeFor[cupdate.Output](), cupdate.Component{}.DatlyHandler("NewConnectorUpdate")},
 		{reflect.TypeFor[creation.ConnectorComponent](), reflect.TypeFor[creation.ConnectorCreateInput](), reflect.TypeFor[creation.ConnectorCreateOutput](), creation.ConnectorComponent{}.DatlyHandler("NewConnectorCreate")},
 		{reflect.TypeFor[cprobe.Component](), reflect.TypeFor[cprobe.Input](), reflect.TypeFor[cprobe.Output](), cprobe.Component{}.DatlyHandler("NewTest")},
 		{reflect.TypeFor[cactivate.Component](), reflect.TypeFor[cactivate.Input](), reflect.TypeFor[cactivate.Output](), cactivate.Component{}.DatlyHandler("NewConnectorActivate")},
@@ -306,6 +316,8 @@ SELECT records.*,type(records,'Record') FROM (SELECT * FROM records) records`
 			{"create", map[string]any{"scopeId": east, "name": "mcp-source", "driver": "sqlite", "dsnTemplate": dsn}, "draft"},
 			{"test", map[string]any{"scopeId": east, "name": "mcp-source"}, "passed"},
 			{"activate", map[string]any{"scopeId": east, "name": "mcp-source", "etag": 1}, "active"},
+			{"get", map[string]any{"scopeId": east, "name": "mcp-source"}, "active"},
+			{"update", map[string]any{"scopeId": east, "name": "mcp-source", "input": map[string]any{"etag": 2, "dsnTemplate": "file:replacement.db"}}, "draft"},
 		} {
 			name := "studio.sdk.connectors." + step.op
 			tool, ok := tools.Registry().ToolRegistry.Get(name)

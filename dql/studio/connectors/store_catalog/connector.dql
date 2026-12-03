@@ -10,6 +10,7 @@
 #setting($_ = $connector('studio'))
 #setting($_ = $sql_dest('connector', 'sql/read.sql'))
 
+#define($_ = $ForView<bool>(query/forView))
 #define($_ = $ScopeId<string>(query/scopeId))
 #define($_ = $Name<string>(query/name).Required())
 #define($_ = $Query<string>(query/q).Required())

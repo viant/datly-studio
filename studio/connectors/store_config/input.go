@@ -5,6 +5,10 @@ package store_config
 // Input is the generated input scaffold for connector.
 type Input struct {
 	Recreate                     bool                         `parameter:"Recreate,kind=query,in=recreate,dataType=bool,required=false"`
+	ScopeId                      string                       `parameter:"ScopeId,kind=query,in=scopeId,dataType=string,required=false"`
+	BindingName                  string                       `parameter:"BindingName,kind=query,in=bindingName,dataType=string,required=false"`
+	Actor                        string                       `parameter:"Actor,kind=query,in=actor,dataType=string,required=false"`
+	Editors                      []*BindingEditor             `parameter:"Editors,kind=view,in=Editors,dataType=[]*github.com/viant/datly-studio/studio/connectors/store_config.BindingEditor,cardinality=many" sql:"uri=studio_connectors_store_config_connector:sql/editors.sql" view:"Editors,connector=studio,table=namespaces,selectorNoLimit=true"`
 	Connectors                   []*StoredConnector           `parameter:"Connectors,kind=body,in=data,dataType=[]*github.com/viant/datly-studio/studio/connectors/store_config.StoredConnector" sql:"uri=studio_connectors_store_config_connector:sql/read.sql" view:"connector,type=StoredConnector,entityHooks=ConnectorConfigRules,table=connectors"`
 	ConnectorKeys                []ConnectorKeysRow           `codec:"structql,'uri=studio_connectors_store_config_connector:sql/connector_keys.sql'" parameter:"ConnectorKeys,kind=param,in=Connectors,cardinality=Many"`
 	CurrentConnector             []*CurrentConnectorView      `parameter:"CurrentConnector,kind=view,in=CurrentConnector,cardinality=Many" sql:"uri=studio_connectors_store_config_connector:sql/current_connector.sql" view:"CurrentConnector,table=connectors"`
@@ -14,6 +18,10 @@ type Input struct {
 
 type InputHas struct {
 	Recreate         bool
+	ScopeId          bool
+	BindingName      bool
+	Actor            bool
+	Editors          bool
 	Connectors       bool
 	ConnectorKeys    bool
 	CurrentConnector bool

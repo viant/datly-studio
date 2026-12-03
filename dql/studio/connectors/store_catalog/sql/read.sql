@@ -3,7 +3,7 @@ SELECT c.scope_id, ns.owner_id AS namespace_owner, CAST(ns.allowed_roles_json AS
        c.last_test_error_code, c.last_tested_at, c.etag, c.created_at, c.updated_at
 FROM connectors c
 LEFT JOIN namespaces ns ON c.scope_id<>'' AND ns.namespace_id=c.scope_id AND ns.status='active' AND ns.deleted_at IS NULL
-WHERE c.scope_id = $ScopeId AND (c.scope_id='' OR (ns.owner_id IS NOT NULL AND c.name=$Name AND $Scoped=TRUE)) AND c.deleted_at IS NULL
+WHERE c.scope_id = $ScopeId AND (c.scope_id='' OR (ns.owner_id IS NOT NULL AND c.name=$Name AND ($Scoped=TRUE OR $ForView=TRUE))) AND c.deleted_at IS NULL
   AND ($Name = '' OR c.name = $Name)
   AND ($Query = '' OR LOWER(c.name) LIKE $Query OR LOWER(c.description) LIKE $Query
        OR LOWER(c.driver) LIKE $Query OR LOWER(c.owner_id) LIKE $Query)
@@ -18,7 +18,7 @@ WHERE c.scope_id = $ScopeId AND (c.scope_id='' OR (ns.owner_id IS NOT NULL AND c
         AND studio_sdk_acl.subject_type = 'user'
         AND studio_sdk_acl.subject_id = $Subject
         AND ((c.scope_id='' AND studio_sdk_acl.can_view=TRUE) OR
-             (c.scope_id=studio_sdk_report.namespace_id AND c.scope_id<>'' AND studio_sdk_acl.can_edit=TRUE))
+             (c.scope_id=studio_sdk_report.namespace_id AND c.scope_id<>'' AND (($ForView=TRUE AND studio_sdk_acl.can_view=TRUE) OR ($ForView=FALSE AND studio_sdk_acl.can_edit=TRUE))))
   ))
 ORDER BY c.updated_at DESC, c.name ASC
 LIMIT $PageLimit OFFSET $PageOffset

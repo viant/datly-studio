@@ -43,6 +43,12 @@ type StoredConnectorHas struct {
 	DeletedAt         bool
 }
 
+// BindingEditor is generated canonical view metadata for connector.
+type BindingEditor struct {
+	OwnerId       string `json:"ownerId,omitempty" sqlx:"owner_id"`
+	GrantDocument string `json:"grantDocument,omitempty" sqlx:"grant_document"`
+}
+
 // CurrentConnectorView is generated canonical view metadata for connector.
 type CurrentConnectorView struct {
 	ScopeId           string          `json:"scopeId,omitempty" sqlx:"scope_id,primaryKey"`

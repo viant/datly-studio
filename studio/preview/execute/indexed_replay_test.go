@@ -150,7 +150,27 @@ func checkIndexedReplay(t *testing.T, db *sql.DB, handler http.Handler, bearer, 
 	t.Run("east batch disabled", func(t *testing.T) {
 		request(t, east, "east-warmed", 1, true)
 	})
-	exec("UPDATE connectors SET dsn_template=? WHERE scope_id=? AND name='analytics'", dest("east-new-primary"), east)
+	local := map[string]any{"scopeId": east, "name": "analytics"}
+	global := map[string]any{"name": "analytics"}
+	before := call("get", global, 200)
+	old := call("get", local, 200)
+	require.Equal(t, "active", old["status"])
+	patch := map[string]any{"scopeId": east, "name": "analytics", "input": map[string]any{"etag": old["etag"], "dsnTemplate": dest("east-new-primary")}}
+	require.Equal(t, "draft", call("update", patch, 200)["status"])
+	call("update", patch, 409)
+	edited := call("get", local, 200)
+	require.Equal(t, "draft", edited["status"])
+	require.Equal(t, old["etag"].(float64)+1, edited["etag"])
+	require.Empty(t, edited["lastTestStatus"])
+	require.Empty(t, edited["lastTestedAt"])
+	activate := map[string]any{"scopeId": east, "name": "analytics", "etag": edited["etag"]}
+	call("activate", activate, 400)
+	move(west, "west")
+	request(t, west, "global-primary-cold", 2, false)
+	move(east, "east")
+	require.Equal(t, "passed", call("test", local, 200)["status"])
+	require.Equal(t, "active", call("activate", activate, 200)["status"])
+	require.Equal(t, before, call("get", global, 200))
 	t.Run("cold primary read with batch disabled", func(t *testing.T) {
 		request(t, east, "east-new-primary-cold", 2, false)
 	})

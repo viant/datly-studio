@@ -4689,6 +4689,7 @@ export type PostV1StudioSdkConnectorsDiscoverResponse = PostV1StudioSdkConnector
 export type PostV1StudioSdkConnectorsGetData = {
     body: {
         name: string;
+        scopeId?: string | null;
     };
     path?: never;
     query?: never;
@@ -4847,6 +4848,7 @@ export type PostV1StudioSdkConnectorsUpdateData = {
     body: {
         input: Input9Aad80E5262Dd4Bec1816Caf72B4Dd6364E8940A81D02Db58A19387Fcec5E859;
         name: string;
+        scopeId?: string | null;
     };
     path?: never;
     query?: never;

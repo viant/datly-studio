@@ -9,20 +9,21 @@ import (
 
 // Connector is generated canonical view metadata for connector.
 type Connector struct {
-	Name              string          `sqlx:"name,required=true,primaryKey=true" json:"name"`
-	Driver            string          `sqlx:"driver,required=true" json:"driver"`
-	DsnTemplate       *string         `sqlx:"dsn_template" json:"dsnTemplate"`
-	SecretRef         *string         `sqlx:"secret_ref" json:"secretRef"`
-	DsnConfigured     bool            `sqlx:"dsn_configured" json:"dsnConfigured"`
-	SecretConfigured  bool            `sqlx:"secret_configured" json:"secretConfigured"`
-	Description       *string         `sqlx:"description" json:"description"`
-	OwnerId           string          `sqlx:"owner_id,required=true" json:"ownerId"`
-	Status            string          `sqlx:"status,required=true" json:"status"`
-	OptionsJson       json.RawMessage `sqlx:"options_json,enc=JSON" json:"optionsJson"`
-	LastTestStatus    *string         `sqlx:"last_test_status" json:"lastTestStatus"`
-	LastTestErrorCode *string         `sqlx:"last_test_error_code" json:"lastTestErrorCode"`
-	LastTestedAt      *time.Time      `sqlx:"last_tested_at" json:"lastTestedAt"`
-	Etag              int64           `sqlx:"etag,required=true" json:"etag"`
-	CreatedAt         time.Time       `sqlx:"created_at,required=true" json:"createdAt"`
-	UpdatedAt         time.Time       `sqlx:"updated_at,required=true" json:"updatedAt"`
+	ScopeId           string          `json:"scopeId" sqlx:"scope_id,required=true,primaryKey=true"`
+	Name              string          `json:"name" sqlx:"name,refTable=connector_names,refColumn=name,required=true,primaryKey=true"`
+	Driver            string          `json:"driver" sqlx:"driver,required=true"`
+	DsnTemplate       *string         `json:"dsnTemplate" sqlx:"dsn_template"`
+	SecretRef         *string         `json:"secretRef" sqlx:"secret_ref"`
+	DsnConfigured     bool            `json:"dsnConfigured" sqlx:"dsn_configured"`
+	SecretConfigured  bool            `json:"secretConfigured" sqlx:"secret_configured"`
+	Description       *string         `json:"description" sqlx:"description"`
+	OwnerId           string          `json:"ownerId" sqlx:"owner_id,required=true"`
+	Status            string          `json:"status" sqlx:"status,required=true"`
+	OptionsJson       json.RawMessage `json:"optionsJson" sqlx:"options_json,enc=JSON"`
+	LastTestStatus    *string         `json:"lastTestStatus" sqlx:"last_test_status"`
+	LastTestErrorCode *string         `json:"lastTestErrorCode" sqlx:"last_test_error_code"`
+	LastTestedAt      *time.Time      `json:"lastTestedAt" sqlx:"last_tested_at"`
+	Etag              int64           `json:"etag" sqlx:"etag,required=true"`
+	CreatedAt         time.Time       `json:"createdAt" sqlx:"created_at,required=true"`
+	UpdatedAt         time.Time       `json:"updatedAt" sqlx:"updated_at,required=true"`
 }

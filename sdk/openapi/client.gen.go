@@ -5718,7 +5718,8 @@ type POSTv1studiosdkconnectorsDiscoverJSONBody struct {
 
 // POSTv1studiosdkconnectorsGetJSONBody defines parameters for POSTv1studiosdkconnectorsGet.
 type POSTv1studiosdkconnectorsGetJSONBody struct {
-	Name string `json:"name"`
+	Name    string  `json:"name"`
+	ScopeId *string `json:"scopeId,omitempty"`
 }
 
 // POSTv1studiosdkconnectorsListJSONBody defines parameters for POSTv1studiosdkconnectorsList.
@@ -5771,8 +5772,9 @@ type POSTv1studiosdkconnectorsTestSqlJSONBody struct {
 
 // POSTv1studiosdkconnectorsUpdateJSONBody defines parameters for POSTv1studiosdkconnectorsUpdate.
 type POSTv1studiosdkconnectorsUpdateJSONBody struct {
-	Input Input9aad80e5262dd4bec1816caf72b4dd6364e8940a81d02db58a19387fcec5e859 `json:"input"`
-	Name  string                                                                `json:"name"`
+	Input   Input9aad80e5262dd4bec1816caf72b4dd6364e8940a81d02db58a19387fcec5e859 `json:"input"`
+	Name    string                                                                `json:"name"`
+	ScopeId *string                                                               `json:"scopeId,omitempty"`
 }
 
 // POSTv1studiosdknamespaceSkillsCreateJSONBody defines parameters for POSTv1studiosdknamespaceSkillsCreate.

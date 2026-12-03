@@ -101,8 +101,9 @@ func (a SDKAuthorizer) Authorize(ctx context.Context, request sqltransport.Autho
 		}
 		return err
 	}
-	// Scoped mutations verify binding edit and namespace management on the exact target.
-	if request.ConnectorScopeID != "" && (request.Operation == sdk.OperationConnectorDelete || request.Operation == sdk.OperationConnectorTest || request.Operation == sdk.OperationConnectorActivate) {
+	// The scoped catalog enforces exact binding reads. Mutation writers also
+	// verify connector edit and namespace management within their transaction.
+	if request.ConnectorScopeID != "" && (request.Operation == sdk.OperationConnectorDelete || request.Operation == sdk.OperationConnectorTest || request.Operation == sdk.OperationConnectorActivate || request.Operation == sdk.OperationConnectorGet || request.Operation == sdk.OperationConnectorUpdate) {
 		return nil
 	}
 	if request.ConnectorName != "" {

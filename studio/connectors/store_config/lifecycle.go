@@ -2,8 +2,10 @@ package store_config
 
 import (
 	context "context"
+	"errors"
 	"fmt"
 	"github.com/viant/datly-studio/internal/connectorinit"
+	"github.com/viant/datly-studio/internal/namespacevisibility"
 	xhandler "github.com/viant/xdatly/handler"
 	reflect "reflect"
 )
@@ -12,6 +14,8 @@ import (
 type ConnectorConfigRules struct {
 	Input *Input `bind:"kind=input,required"`
 }
+
+var ErrEditDenied = errors.New("Studio authorization denied")
 
 func ConnectorConfigRulesDatlyType() reflect.Type {
 	return reflect.TypeOf((*ConnectorConfigRules)(nil)).Elem()
@@ -22,7 +26,7 @@ var (
 	ConnectorConfigRulesDatly = ConnectorConfigRulesDatlyType()
 )
 
-func (hooks *ConnectorConfigRules) Init(_ context.Context, entity *StoredConnector, state xhandler.LifecycleContext[StoredConnector, xhandler.NoParent, Output]) error {
+func (hooks *ConnectorConfigRules) Init(ctx context.Context, entity *StoredConnector, state xhandler.LifecycleContext[StoredConnector, xhandler.NoParent, Output]) error {
 	if entity == nil || entity.Name == "" || entity.Etag == nil || entity.UpdatedAt == nil || state.Original == nil || !state.Original.Available() {
 		return fmt.Errorf("connector config requires a complete configuration snapshot and expected etag")
 	}
@@ -33,6 +37,16 @@ func (hooks *ConnectorConfigRules) Init(_ context.Context, entity *StoredConnect
 	}
 	previous := state.Previous
 	recreate := hooks.Input != nil && hooks.Input.Recreate && entity.ScopeId != ""
+	if entity.ScopeId != "" && !recreate {
+		in := hooks.Input
+		if in == nil || in.ScopeId != entity.ScopeId || in.BindingName != entity.Name || len(in.Editors) != 1 || in.Editors[0] == nil {
+			return ErrEditDenied
+		}
+		editor := in.Editors[0]
+		if !namespacevisibility.CanManage(ctx, in.Actor, editor.OwnerId, &editor.GrantDocument) {
+			return ErrEditDenied
+		}
+	}
 	if previous == nil || (previous.DeletedAt != nil) != recreate {
 		return &xhandler.Conflict{Entity: "connector", Field: "name", Reason: "connector is absent or deleted"}
 	}

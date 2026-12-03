@@ -207,6 +207,41 @@ func TestConnectorGetSDKDatlyHTTPMCPAndOpenAPI(t *testing.T) {
 	if mcpWire["dsnTemplate"] != nil || mcpWire["dsnDisplay"] != "file:private-token" || mcpWire["secretRefDisplay"] != "secret://private-token" {
 		t.Fatalf("MCP connector leaked secret material: %s", structured)
 	}
+	// Bob's view grant follows the component's namespace. Each binding has
+	// its own revision so a same-name global or foreign read is observable.
+	if _, err = db.ExecContext(ctx, `INSERT INTO namespaces(namespace_id,name,title,owner_id,status,created_at,updated_at) VALUES
+	('east','east','East','alice','active',CURRENT_TIMESTAMP,CURRENT_TIMESTAMP),
+	('west','west','West','alice','active',CURRENT_TIMESTAMP,CURRENT_TIMESTAMP);
+	INSERT INTO connectors(scope_id,name,driver,owner_id,status,etag,created_at,updated_at) VALUES
+	('east','main','sqlite','alice','draft',11,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP),
+	('west','main','sqlite','alice','draft',12,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP);
+	UPDATE components SET namespace_id='east' WHERE id='r1'`); err != nil {
+		t.Fatal(err)
+	}
+	for _, check := range []struct {
+		scope string
+		code  int
+		etag  float64
+	}{{"east", 200, 11}, {"west", 404, 0}, {"missing", 404, 0}, {"", 400, 0}} {
+		body, err := json.Marshal(map[string]string{"name": "main", "scopeId": check.scope})
+		if err != nil {
+			t.Fatal(err)
+		}
+		req := httptest.NewRequestWithContext(ctx, http.MethodPost, "/v1/studio/sdk/connectors.get", bytes.NewReader(body))
+		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set("Authorization", jwt.Bearer(t, "bob"))
+		res := httptest.NewRecorder()
+		handler.ServeHTTP(res, req)
+		if res.Code != check.code {
+			t.Fatalf("get %q status %d: %s", check.scope, res.Code, res.Body.String())
+		}
+		if check.code == 200 {
+			var got map[string]any
+			if err := json.Unmarshal(res.Body.Bytes(), &got); err != nil || got["etag"] != check.etag {
+				t.Fatalf("get %q: %v, %v", check.scope, got, err)
+			}
+		}
+	}
 	if _, err = db.ExecContext(ctx, "UPDATE components SET deleted_at = CURRENT_TIMESTAMP WHERE id = ?", "r1"); err != nil {
 		t.Fatal(err)
 	}

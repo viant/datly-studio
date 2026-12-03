@@ -2,6 +2,17 @@
 
 package store_catalog
 
+func (input *Input) SetForView(value bool) {
+	if input == nil {
+		return
+	}
+	input.ForView = value
+	if input.Has == nil {
+		input.Has = &InputHas{}
+	}
+	input.Has.ForView = true
+}
+
 func (input *Input) SetScopeId(value string) {
 	if input == nil {
 		return

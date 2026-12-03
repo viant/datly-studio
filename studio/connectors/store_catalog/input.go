@@ -4,6 +4,7 @@ package store_catalog
 
 // Input is the generated input scaffold for connector.
 type Input struct {
+	ForView    bool      `parameter:"ForView,kind=query,in=forView,dataType=bool,required=false"`
 	ScopeId    string    `parameter:"ScopeId,kind=query,in=scopeId,dataType=string,required=false"`
 	Name       string    `parameter:"Name,kind=query,in=name,dataType=string,required=true"`
 	Query      string    `parameter:"Query,kind=query,in=q,dataType=string,required=true"`
@@ -18,6 +19,7 @@ type Input struct {
 }
 
 type InputHas struct {
+	ForView    bool
 	ScopeId    bool
 	Name       bool
 	Query      bool

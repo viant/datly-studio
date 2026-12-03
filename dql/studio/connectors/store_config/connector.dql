@@ -11,6 +11,12 @@
 #setting($_ = $sql_dest('connector', 'sql/read.sql'))
 
 #define($_ = $Recreate<bool>(query/recreate))
+#define($_ = $ScopeId<string>(query/scopeId))
+#define($_ = $BindingName<string>(query/bindingName))
+#define($_ = $Actor<string>(query/actor))
+#define($_ = $Editors<[]*BindingEditor>(view/Editors).WithConnector('studio').WithColumnType('owner_id','string').WithColumnType('grant_document','string').WithLimit(0) /*
+${embed:sql/editors.sql}
+*/)
 #define($_ = $Connectors<[]*StoredConnector>(body/data))
 
 SELECT connector.*, type(connector, 'StoredConnector'),

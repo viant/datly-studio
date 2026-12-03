@@ -9,21 +9,21 @@ import (
 
 // ConnectorGetOutput is the generated output scaffold for connector.
 type ConnectorGetOutput struct {
-	Item              *Connector      `parameter:"Item,kind=output,in=view,dataType=*Connector" json:"-" view:"connector,type=Connector,table=connectors,limit=1" sql:"uri=studio_connectors_get_connector:sql/read.sql"`
-	ResponseName      string          `parameter:"ResponseName,kind=output,in=body,dataType=string" json:"name"`
-	Driver            string          `parameter:"Driver,kind=output,in=body,dataType=string" json:"driver"`
-	DsnDisplay        string          `parameter:"DsnDisplay,kind=output,in=body,dataType=string" json:"dsnDisplay,omitempty"`
-	SecretRefDisplay  string          `parameter:"SecretRefDisplay,kind=output,in=body,dataType=string" json:"secretRefDisplay,omitempty"`
-	DsnConfigured     bool            `parameter:"DsnConfigured,kind=output,in=body,dataType=bool" json:"dsnConfigured"`
-	SecretConfigured  bool            `parameter:"SecretConfigured,kind=output,in=body,dataType=bool" json:"secretConfigured"`
-	Description       string          `parameter:"Description,kind=output,in=body,dataType=string" json:"description,omitempty"`
-	OwnerId           string          `parameter:"OwnerId,kind=output,in=body,dataType=string" json:"ownerId"`
-	Status            string          `parameter:"Status,kind=output,in=body,dataType=string" json:"status"`
-	Options           json.RawMessage `parameter:"Options,kind=output,in=body,dataType=json.RawMessage" json:"options,omitempty"`
-	LastTestStatus    string          `parameter:"LastTestStatus,kind=output,in=body,dataType=string" json:"lastTestStatus,omitempty"`
-	LastTestErrorCode string          `parameter:"LastTestErrorCode,kind=output,in=body,dataType=string" json:"lastTestErrorCode,omitempty"`
-	LastTestedAt      *time.Time      `parameter:"LastTestedAt,kind=output,in=body,dataType=*time.Time" json:"lastTestedAt,omitempty"`
-	Etag              int64           `parameter:"Etag,kind=output,in=body,dataType=int64" json:"etag"`
-	CreatedAt         time.Time       `parameter:"CreatedAt,kind=output,in=body,dataType=time.Time" json:"createdAt"`
-	UpdatedAt         time.Time       `parameter:"UpdatedAt,kind=output,in=body,dataType=time.Time" json:"updatedAt"`
+	Item              *Connector      `json:"-" parameter:"Item,kind=output,in=view,dataType=*github.com/viant/datly-studio/studio/connectors/get.Connector" sql:"uri=studio_connectors_get_connector:sql/read.sql" view:"connector,type=Connector,table=connectors,limit=1"`
+	ResponseName      string          `json:"name" parameter:"ResponseName,kind=output,in=body,dataType=string"`
+	Driver            string          `json:"driver" parameter:"Driver,kind=output,in=body,dataType=string"`
+	DsnDisplay        string          `json:"dsnDisplay,omitempty" parameter:"DsnDisplay,kind=output,in=body,dataType=string"`
+	SecretRefDisplay  string          `json:"secretRefDisplay,omitempty" parameter:"SecretRefDisplay,kind=output,in=body,dataType=string"`
+	DsnConfigured     bool            `json:"dsnConfigured" parameter:"DsnConfigured,kind=output,in=body,dataType=bool"`
+	SecretConfigured  bool            `json:"secretConfigured" parameter:"SecretConfigured,kind=output,in=body,dataType=bool"`
+	Description       string          `json:"description,omitempty" parameter:"Description,kind=output,in=body,dataType=string"`
+	OwnerId           string          `json:"ownerId" parameter:"OwnerId,kind=output,in=body,dataType=string"`
+	Status            string          `json:"status" parameter:"Status,kind=output,in=body,dataType=string"`
+	Options           json.RawMessage `json:"options,omitempty" parameter:"Options,kind=output,in=body,dataType=encoding/json.RawMessage"`
+	LastTestStatus    string          `json:"lastTestStatus,omitempty" parameter:"LastTestStatus,kind=output,in=body,dataType=string"`
+	LastTestErrorCode string          `json:"lastTestErrorCode,omitempty" parameter:"LastTestErrorCode,kind=output,in=body,dataType=string"`
+	LastTestedAt      *time.Time      `json:"lastTestedAt,omitempty" parameter:"LastTestedAt,kind=output,in=body,dataType=*time.Time"`
+	Etag              int64           `json:"etag" parameter:"Etag,kind=output,in=body,dataType=int64"`
+	CreatedAt         time.Time       `json:"createdAt" parameter:"CreatedAt,kind=output,in=body,dataType=time.Time"`
+	UpdatedAt         time.Time       `json:"updatedAt" parameter:"UpdatedAt,kind=output,in=body,dataType=time.Time"`
 }

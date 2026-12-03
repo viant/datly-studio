@@ -1,9 +1,10 @@
-SELECT c.name, c.driver, c.dsn_template, c.secret_ref,
+SELECT c.scope_id, c.name, c.driver, c.dsn_template, c.secret_ref,
        CASE WHEN c.dsn_template IS NOT NULL AND TRIM(c.dsn_template) <> '' THEN 1 ELSE 0 END AS dsn_configured,
        CASE WHEN c.secret_ref IS NOT NULL AND TRIM(c.secret_ref) <> '' THEN 1 ELSE 0 END AS secret_configured,
        c.description, c.owner_id, c.status, c.options_json,
        c.last_test_status, c.last_test_error_code, c.last_tested_at,
        c.etag, c.created_at, c.updated_at
 FROM connectors c
-WHERE c.scope_id = '' AND c.deleted_at IS NULL
+WHERE c.scope_id = COALESCE($ScopeId,'') AND (c.scope_id='' OR EXISTS (
+ SELECT 1 FROM namespaces n WHERE n.namespace_id=c.scope_id AND n.status='active' AND n.deleted_at IS NULL)) AND c.deleted_at IS NULL
 ${predicate.Builder().CombineAnd($predicate.FilterGroup(2, "AND")).Build("AND")}

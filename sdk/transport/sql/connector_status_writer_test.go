@@ -215,6 +215,28 @@ func TestScopedProbeAndActivationUseExactBinding(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, "draft", global.Status)
 	require.Empty(t, global.LastTestStatus)
+	before := *global
+	seen, err := api.GetScoped(ctx, east, local.Name)
+	require.NoError(t, err)
+	require.Equal(t, active.ETag, seen.ETag)
+	dsn := "replacement.db"
+	patch := sdk.UpdateConnectorInput{ETag: seen.ETag, DSNTemplate: &dsn}
+	_, err = api.GetScoped(other, east, local.Name)
+	require.Error(t, err)
+	_, err = api.UpdateScoped(other, east, local.Name, patch)
+	require.Error(t, err)
+	updated, err := api.UpdateScoped(ctx, east, local.Name, patch)
+	require.NoError(t, err)
+	require.Equal(t, "draft", updated.Status)
+	require.Empty(t, updated.LastTestStatus)
+	_, err = api.ActivateScoped(ctx, east, local.Name, updated.ETag)
+	require.Error(t, err)
+	_, err = api.UpdateScoped(ctx, east, local.Name, patch)
+	require.Error(t, err)
+	global, err = api.Get(ctx, local.Name)
+	require.NoError(t, err)
+	require.Equal(t, before, *global)
+
 }
 
 // The fixture is a disposable MySQL metadata database with the current schema.
@@ -304,4 +326,31 @@ func TestScopedConnectorLifecycleMySQL(t *testing.T) {
 	require.Equal(t, sdk.ErrorConflict, sdkErr.Code)
 	require.Equal(t, final, read(east))
 	require.Equal(t, before, read(""))
+	current, err := api.GetScoped(ctx, east, local.Name)
+	require.NoError(t, err)
+	require.Equal(t, final.Revision, current.ETag)
+	cfg.DBName = "studio_east_updated_fixture"
+	_, err = db.ExecContext(ctx, "CREATE DATABASE studio_east_updated_fixture")
+	require.NoError(t, err)
+	destination := cfg.FormatDSN()
+	patch := sdk.UpdateConnectorInput{ETag: current.ETag, DSNTemplate: &destination}
+	updated, err := api.UpdateScoped(ctx, east, local.Name, patch)
+	require.NoError(t, err)
+	require.Equal(t, "draft", updated.Status)
+	require.Empty(t, updated.LastTestStatus)
+	require.Nil(t, updated.LastTestedAt)
+	_, err = api.UpdateScoped(ctx, east, local.Name, patch)
+	require.ErrorAs(t, err, &sdkErr)
+	require.Equal(t, sdk.ErrorConflict, sdkErr.Code)
+	_, err = api.ActivateScoped(ctx, east, local.Name, updated.ETag)
+	require.ErrorAs(t, err, &sdkErr)
+	require.Equal(t, sdk.ErrorInvalidArgument, sdkErr.Code)
+	tested, err = api.TestScoped(ctx, east, local.Name)
+	require.NoError(t, err)
+	require.Equal(t, "passed", tested.Status)
+	active, err = api.ActivateScoped(ctx, east, local.Name, updated.ETag)
+	require.NoError(t, err)
+	require.Equal(t, updated.ETag+1, active.ETag)
+	require.Equal(t, before, read(""))
+
 }

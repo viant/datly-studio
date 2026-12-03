@@ -21,6 +21,7 @@ func LocalForEdit(ctx context.Context, invoker exec.ComponentInvoker, subject, s
 	}
 	in := &Input{}
 	in.SetScopeId(scope)
+	in.SetForView(false)
 	in.SetName(name)
 	in.SetQuery("")
 	in.SetStatus("")

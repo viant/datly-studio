@@ -14,7 +14,7 @@ var _anchorConnectorComponent = reflect.TypeFor[ConnectorComponent]()
 
 // Component is the generated component scaffold for connector.
 type ConnectorComponent struct {
-	Contract xdatly.Component[ConnectorGetInput, ConnectorGetOutput] "component:\"connector,path=/v1/studio/sdk/connectors.get,method=POST,connector=studio,view=connector\" routeName:\"connector\" mcp:\"[{\\\"kind\\\":\\\"tool\\\",\\\"name\\\":\\\"studio.sdk.connectors.get\\\",\\\"description\\\":\\\"Read one authorized Datly Studio connector\\\"}]\" caseFormat:\"lc\""
+	Contract xdatly.Component[ConnectorGetInput, ConnectorGetOutput] `caseFormat:"lc" component:"connector,path=/v1/studio/sdk/connectors.get,method=POST,connector=studio,view=connector" mcp:"[{\"kind\":\"tool\",\"name\":\"studio.sdk.connectors.get\",\"description\":\"Read one authorized Datly Studio connector\"}]" routeName:"connector"`
 }
 
 // ConnectorDatlyType returns the public component type.

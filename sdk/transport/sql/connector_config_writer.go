@@ -3,6 +3,7 @@ package sqltransport
 import (
 	"context"
 	"fmt"
+	"github.com/viant/datly-studio/sdk"
 	"reflect"
 
 	"github.com/viant/bindly/locator"
@@ -83,6 +84,16 @@ func (t *Transport) writeBindingConfig(ctx context.Context, row *stored.StoredCo
 		target.Route = spec.RouteRef{Method: component.Routes[0].Method, Path: component.Routes[0].Path}
 	}
 	input := &stored.Input{}
+	if row.ScopeId != "" && !recreate {
+		principal, ok := sdk.PrincipalFromContext(ctx)
+		if !ok || principal.Subject == "" {
+			return stored.ErrEditDenied
+		}
+		input.SetScopeId(row.ScopeId)
+		input.SetBindingName(row.Name)
+		input.SetActor(principal.Subject)
+		ctx = dexec.WithTransactionIsolation(ctx, dexec.IsolationSerializable)
+	}
 	input.SetRecreate(recreate)
 	input.SetConnectors([]*stored.StoredConnector{row})
 	value, err := runtime.InvokeComponent(ctx, dexec.ComponentRequest{Target: target, Input: input})

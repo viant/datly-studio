@@ -106,6 +106,8 @@ type ConnectorService interface {
 	List(context.Context, ListConnectorsInput) (*ConnectorPage, error)
 	Update(context.Context, string, UpdateConnectorInput) (*Connector, error)
 	Test(context.Context, string) (*ConnectorTestResult, error)
+	GetScoped(ctx context.Context, scopeID, name string) (*Connector, error)
+	UpdateScoped(ctx context.Context, scopeID, name string, input UpdateConnectorInput) (*Connector, error)
 	TestScoped(ctx context.Context, scopeID, name string) (*ConnectorTestResult, error)
 	ActivateScoped(ctx context.Context, scopeID, name string, etag int64) (*Connector, error)
 	Activate(context.Context, string, int64) (*Connector, error)
@@ -139,6 +141,19 @@ func (c connectorClient) Test(ctx context.Context, name string) (*ConnectorTestR
 }
 func (c connectorClient) Activate(ctx context.Context, name string, etag int64) (*Connector, error) {
 	return invoke[Connector](ctx, c.transport, OperationConnectorActivate, connectorIdentity{Name: name, ETag: etag})
+}
+func (c connectorClient) GetScoped(ctx context.Context, scopeID, name string) (*Connector, error) {
+	return invoke[Connector](ctx, c.transport, OperationConnectorGet, struct {
+		Name    string `json:"name"`
+		ScopeID string `json:"scopeId"`
+	}{name, scopeID})
+}
+func (c connectorClient) UpdateScoped(ctx context.Context, scopeID, name string, input UpdateConnectorInput) (*Connector, error) {
+	return invoke[Connector](ctx, c.transport, OperationConnectorUpdate, struct {
+		Name    string               `json:"name"`
+		ScopeID string               `json:"scopeId"`
+		Input   UpdateConnectorInput `json:"input"`
+	}{name, scopeID, input})
 }
 func (c connectorClient) TestScoped(ctx context.Context, scopeID, name string) (*ConnectorTestResult, error) {
 	return invoke[ConnectorTestResult](ctx, c.transport, OperationConnectorTest, struct {

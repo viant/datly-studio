@@ -13,6 +13,50 @@ func (input *Input) SetRecreate(value bool) {
 	input.Has.Recreate = true
 }
 
+func (input *Input) SetScopeId(value string) {
+	if input == nil {
+		return
+	}
+	input.ScopeId = value
+	if input.Has == nil {
+		input.Has = &InputHas{}
+	}
+	input.Has.ScopeId = true
+}
+
+func (input *Input) SetBindingName(value string) {
+	if input == nil {
+		return
+	}
+	input.BindingName = value
+	if input.Has == nil {
+		input.Has = &InputHas{}
+	}
+	input.Has.BindingName = true
+}
+
+func (input *Input) SetActor(value string) {
+	if input == nil {
+		return
+	}
+	input.Actor = value
+	if input.Has == nil {
+		input.Has = &InputHas{}
+	}
+	input.Has.Actor = true
+}
+
+func (input *Input) SetEditors(value []*BindingEditor) {
+	if input == nil {
+		return
+	}
+	input.Editors = value
+	if input.Has == nil {
+		input.Has = &InputHas{}
+	}
+	input.Has.Editors = true
+}
+
 func (input *Input) SetConnectors(value []*StoredConnector) {
 	if input == nil {
 		return

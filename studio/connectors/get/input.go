@@ -9,14 +9,16 @@ import (
 
 // ConnectorGetInput is the generated input scaffold for connector.
 type ConnectorGetInput struct {
-	Jwt  *jwt.Claims           `parameter:"Jwt,kind=header,in=Authorization,dataType=string,errorCode=401,required=true" codec:"JwtClaim"`
-	Auth *studioauth.Output    `parameter:"Auth,kind=component,in=GET:/v1/studio/auth/context,dataType=*studioauth.Output,required=true" predicate:"handler,group=3,github.com/viant/datly-studio/studio/authorization.ConnectorRead"`
-	Name string                `parameter:"Name,kind=body,in=name,dataType=string,required=true" json:"name" predicate:"equal,group=2,c,name"`
-	Has  *ConnectorGetInputHas `setMarker:"true" typeName:"ConnectorGetInputHas" json:"-" sqlx:"-"`
+	Jwt     *jwt.Claims           `codec:"JwtClaim" parameter:"Jwt,kind=header,in=Authorization,dataType=string,errorCode=401,required=true"`
+	Auth    *studioauth.Output    `parameter:"Auth,kind=component,in=GET:/v1/studio/auth/context,dataType=*github.com/viant/datly-studio/studio/auth/reader.Output,required=true" predicate:"handler,group=3,github.com/viant/datly-studio/studio/authorization.ConnectorRead"`
+	ScopeId *string               `json:"scopeId,omitempty" parameter:"ScopeId,kind=body,in=scopeId,dataType=*string"`
+	Name    string                `json:"name" parameter:"Name,kind=body,in=name,dataType=string,required=true" predicate:"equal,group=2,c,name"`
+	Has     *ConnectorGetInputHas `json:"-" setMarker:"true" sqlx:"-" typeName:"ConnectorGetInputHas"`
 }
 
 type ConnectorGetInputHas struct {
-	Jwt  bool
-	Auth bool
-	Name bool
+	Jwt     bool
+	Auth    bool
+	ScopeId bool
+	Name    bool
 }
