@@ -35,15 +35,15 @@ func (input *Input) SetPhysicalName(value string) {
 	input.Has.PhysicalName = true
 }
 
-func (input *Input) SetOccupied(value []*ExistingBinding) {
+func (input *Input) SetCurrentConnector(value []*ExistingBinding) {
 	if input == nil {
 		return
 	}
-	input.Occupied = value
+	input.CurrentConnector = value
 	if input.Has == nil {
 		input.Has = &InputHas{}
 	}
-	input.Has.Occupied = true
+	input.Has.CurrentConnector = true
 }
 
 func (input *Input) SetManagers(value []*NamespaceManager) {

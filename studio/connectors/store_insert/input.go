@@ -7,20 +7,20 @@ type Input struct {
 	ScopeId                      string                       `parameter:"ScopeId,kind=query,in=scopeId,dataType=string,required=false"`
 	LogicalName                  string                       `parameter:"LogicalName,kind=query,in=logicalName,dataType=string,required=false"`
 	PhysicalName                 string                       `parameter:"PhysicalName,kind=query,in=physicalName,dataType=string,required=false"`
-	Occupied                     []*ExistingBinding           `parameter:"Occupied,kind=view,in=Occupied,dataType=[]*github.com/viant/datly-studio/studio/connectors/store_insert.ExistingBinding,cardinality=many" sql:"uri=studio_connectors_store_insert_connector:sql/occupied.sql" view:"Occupied,connector=studio,table=connectors,selectorNoLimit=true"`
+	CurrentConnector             []*ExistingBinding           `parameter:"CurrentConnector,kind=view,in=CurrentConnector,dataType=[]*github.com/viant/datly-studio/studio/connectors/store_insert.ExistingBinding,cardinality=many" sql:"uri=studio_connectors_store_insert_connector:sql/current_connector.sql" view:"CurrentConnector,connector=studio,table=connectors,selectorNoLimit=true"`
 	Managers                     []*NamespaceManager          `parameter:"Managers,kind=view,in=Managers,dataType=[]*github.com/viant/datly-studio/studio/connectors/store_insert.NamespaceManager,cardinality=many" sql:"uri=studio_connectors_store_insert_connector:sql/managers.sql" view:"Managers,connector=studio,table=namespaces,selectorNoLimit=true"`
-	Globals                      []*GlobalConnector           `parameter:"Globals,kind=view,in=Globals,dataType=[]*github.com/viant/datly-studio/studio/connectors/store_insert.GlobalConnector,cardinality=many" sql:"uri=studio_connectors_store_insert_connector:sql/globals.sql" view:"Globals,connector=studio,table=connectors,selectorNoLimit=true"`
+	Globals                      []*GlobalConnector           `parameter:"Globals,kind=view,in=Globals,dataType=[]*github.com/viant/datly-studio/studio/connectors/store_insert.GlobalConnector,cardinality=many" sql:"uri=studio_connectors_store_insert_connector:sql/globals.sql" view:"Globals,connector=studio,table=connectors,auxiliary=true,selectorNoLimit=true"`
 	Connectors                   []*StoredConnector           `parameter:"Connectors,kind=body,in=data,dataType=[]*github.com/viant/datly-studio/studio/connectors/store_insert.StoredConnector" sql:"uri=studio_connectors_store_insert_connector:sql/read.sql" view:"connector,type=StoredConnector,entityHooks=ConnectorInsertRules,table=connectors"`
 	_connectorHandlerReadIndexes *ConnectorHandlerReadIndexes `json:"-" sqlx:"-"`
 	Has                          *InputHas                    `json:"-" setMarker:"true" sqlx:"-" typeName:"InputHas"`
 }
 
 type InputHas struct {
-	ScopeId      bool
-	LogicalName  bool
-	PhysicalName bool
-	Occupied     bool
-	Managers     bool
-	Globals      bool
-	Connectors   bool
+	ScopeId          bool
+	LogicalName      bool
+	PhysicalName     bool
+	CurrentConnector bool
+	Managers         bool
+	Globals          bool
+	Connectors       bool
 }

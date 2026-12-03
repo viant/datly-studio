@@ -29,6 +29,14 @@ func Insert(ctx context.Context, db *sql.DB, scope *string, row *StoredConnector
 	}
 	input.SetPhysicalName(row.Name)
 	input.SetConnectors([]*StoredConnector{row})
-	_, err := writercomponent.Invoke(ctx, db, reflect.TypeFor[ConnectorComponent](), reflect.TypeFor[Input](), reflect.TypeFor[Output](), ConnectorDatlyResourceNamespace, ConnectorDatlyResources, input)
-	return err
+	value, err := writercomponent.Invoke(ctx, db, reflect.TypeFor[ConnectorComponent](), reflect.TypeFor[Input](), reflect.TypeFor[Output](), ConnectorDatlyResourceNamespace, ConnectorDatlyResources, input)
+	if err != nil {
+		return err
+	}
+	output, ok := value.(*Output)
+	if !ok || output == nil || len(output.Data) != 1 || output.Data[0] == nil {
+		return errors.New("connector creation returned no binding")
+	}
+	row.Etag = output.Data[0].Etag
+	return nil
 }

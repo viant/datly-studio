@@ -7,5 +7,5 @@ import "embed"
 // DatlyResourceNamespace identifies this package's generated resource filesystem.
 const ConnectorDatlyResourceNamespace = "studio_connectors_store_insert_connector"
 
-//go:embed "sql/globals.sql" "sql/managers.sql" "sql/occupied.sql" "sql/read.sql"
+//go:embed "sql/current_connector.sql" "sql/globals.sql" "sql/managers.sql" "sql/read.sql"
 var ConnectorDatlyResources embed.FS

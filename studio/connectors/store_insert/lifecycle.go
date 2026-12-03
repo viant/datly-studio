@@ -26,7 +26,7 @@ var (
 	ConnectorInsertRulesDatly = ConnectorInsertRulesDatlyType()
 )
 
-func (hooks *ConnectorInsertRules) Init(ctx context.Context, entity *StoredConnector, _ xhandler.LifecycleContext[StoredConnector, xhandler.NoParent, Output]) error {
+func (hooks *ConnectorInsertRules) Init(ctx context.Context, entity *StoredConnector, state xhandler.LifecycleContext[StoredConnector, xhandler.NoParent, Output]) error {
 	if entity == nil || entity.Name == "" || entity.Driver == "" || entity.OwnerId == "" ||
 		entity.Status != "draft" || entity.Etag != 1 || entity.CreatedAt.IsZero() ||
 		entity.UpdatedAt.IsZero() {
@@ -44,8 +44,16 @@ func (hooks *ConnectorInsertRules) Init(ctx context.Context, entity *StoredConne
 			return ErrMissingGlobal
 		}
 	}
-	if len(in.Occupied) > 0 {
-		return &xhandler.Conflict{Entity: "connector", Field: "name", Reason: "connector already exists"}
+	if len(in.CurrentConnector) > 0 {
+		previous := state.Previous
+		if previous == nil || in.ScopeId == "" || previous.Name != entity.Name || previous.DeletedAt == nil || previous.Status != "deleted" {
+			return &xhandler.Conflict{Entity: "connector", Field: "name", Reason: "connector already exists"}
+		}
+		entity.SetDeletedAt(nil)
+		entity.SetLastTestStatus(nil)
+		entity.SetLastTestErrorCode(nil)
+		entity.SetLastTestedAt(nil)
+		entity.SetEtag(previous.Etag + 1)
 	}
 	return nil
 }

@@ -16,7 +16,7 @@ var _anchorConnectorInsertRules_ConnectorComponent = reflect.TypeFor[ConnectorIn
 
 // Component is the generated component scaffold for connector.
 type ConnectorComponent struct {
-	Contract xdatly.Component[Input, Output] `caseFormat:"lc" component:"connector,path=/_studio/connector-store/insert,method=POST,connector=studio,view=connector,internal=true" mutation:"post" routeName:"connector"`
+	Contract xdatly.Component[Input, Output] `caseFormat:"lc" component:"connector,path=/_studio/connector-store/insert,method=PATCH,connector=studio,view=connector,internal=true" mutation:"patch" routeName:"connector"`
 }
 
 // ConnectorDatlyType returns the public component type.

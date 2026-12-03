@@ -599,7 +599,7 @@ func (t *Transport) createConnector(ctx context.Context, input, output any) erro
 			return &sdk.Error{Code: sdk.ErrorForbidden, Message: "verified Studio owner is required"}
 		}
 	}
-	err := connectorinsert.Insert(ctx, t.DB, in.ScopeID, &connectorinsert.StoredConnector{
+	binding := &connectorinsert.StoredConnector{
 		Name: in.Name, Driver: in.Driver, DsnTemplate: namespaceOptionalDescription(in.DSNTemplate),
 		SecretRef: namespaceOptionalDescription(in.SecretRef), Description: namespaceOptionalDescription(in.Description),
 		OwnerId: in.OwnerID, Status: "draft", OptionsJson: json.RawMessage(options), Etag: 1,
@@ -607,7 +607,8 @@ func (t *Transport) createConnector(ctx context.Context, input, output any) erro
 		Has: &connectorinsert.StoredConnectorHas{Name: true, Driver: true, DsnTemplate: true,
 			SecretRef: true, Description: true, OwnerId: true, Status: true, OptionsJson: true,
 			Etag: true, CreatedAt: true, UpdatedAt: true},
-	})
+	}
+	err := connectorinsert.Insert(ctx, t.DB, in.ScopeID, binding)
 	if err != nil {
 		if errors.Is(err, connectorinsert.ErrManagementDenied) {
 			return &sdk.Error{Code: sdk.ErrorForbidden, Message: err.Error()}
@@ -622,7 +623,7 @@ func (t *Transport) createConnector(ctx context.Context, input, output any) erro
 		return classify(err, "connector", in.Name)
 	}
 	if in.ScopeID != nil {
-		return assign(output, &sdk.Connector{ScopeID: *in.ScopeID, Name: in.Name, Driver: in.Driver, OwnerID: in.OwnerID, Description: in.Description, Status: "draft", Options: json.RawMessage(options), DSNConfigured: in.DSNTemplate != "", SecretConfigured: in.SecretRef != "", ETag: 1, CreatedAt: now, UpdatedAt: now})
+		return assign(output, &sdk.Connector{ScopeID: *in.ScopeID, Name: in.Name, Driver: in.Driver, OwnerID: in.OwnerID, Description: in.Description, Status: "draft", Options: json.RawMessage(options), DSNConfigured: in.DSNTemplate != "", SecretConfigured: in.SecretRef != "", ETag: binding.Etag, CreatedAt: now, UpdatedAt: now})
 	}
 	return t.getConnector(ctx, struct {
 		Name string `json:"name"`

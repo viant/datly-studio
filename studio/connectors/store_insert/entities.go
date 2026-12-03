@@ -118,6 +118,46 @@ func (entity *StoredConnector) SetUpdatedAt(value time.Time) {
 	}
 	entity.Has.UpdatedAt = true
 }
+func (entity *StoredConnector) GetDeletedAt() *time.Time {
+	return entity.DeletedAt
+}
+func (entity *StoredConnector) SetDeletedAt(value *time.Time) {
+	entity.DeletedAt = value
+	if entity.Has == nil {
+		entity.Has = &StoredConnectorHas{}
+	}
+	entity.Has.DeletedAt = true
+}
+func (entity *StoredConnector) GetLastTestStatus() *string {
+	return entity.LastTestStatus
+}
+func (entity *StoredConnector) SetLastTestStatus(value *string) {
+	entity.LastTestStatus = value
+	if entity.Has == nil {
+		entity.Has = &StoredConnectorHas{}
+	}
+	entity.Has.LastTestStatus = true
+}
+func (entity *StoredConnector) GetLastTestErrorCode() *string {
+	return entity.LastTestErrorCode
+}
+func (entity *StoredConnector) SetLastTestErrorCode(value *string) {
+	entity.LastTestErrorCode = value
+	if entity.Has == nil {
+		entity.Has = &StoredConnectorHas{}
+	}
+	entity.Has.LastTestErrorCode = true
+}
+func (entity *StoredConnector) GetLastTestedAt() *time.Time {
+	return entity.LastTestedAt
+}
+func (entity *StoredConnector) SetLastTestedAt(value *time.Time) {
+	entity.LastTestedAt = value
+	if entity.Has == nil {
+		entity.Has = &StoredConnectorHas{}
+	}
+	entity.Has.LastTestedAt = true
+}
 func (s *StoredConnector) SynchronizePresentMarker(prev *StoredConnector) {
 	if s == nil || prev == nil || s.Has == nil {
 		return
@@ -136,6 +176,10 @@ func (s *StoredConnector) SynchronizePresentMarker(prev *StoredConnector) {
 	has.Etag = present.Etag && s.Etag != prev.Etag
 	has.CreatedAt = present.CreatedAt && !s.CreatedAt.Equal(prev.CreatedAt)
 	has.UpdatedAt = present.UpdatedAt && !s.UpdatedAt.Equal(prev.UpdatedAt)
+	has.DeletedAt = present.DeletedAt && !(s.DeletedAt == prev.DeletedAt || (s.DeletedAt != nil && prev.DeletedAt != nil && s.DeletedAt.Equal(*prev.DeletedAt)))
+	has.LastTestStatus = present.LastTestStatus && !(s.LastTestStatus == prev.LastTestStatus || (s.LastTestStatus != nil && prev.LastTestStatus != nil && *s.LastTestStatus == *prev.LastTestStatus))
+	has.LastTestErrorCode = present.LastTestErrorCode && !(s.LastTestErrorCode == prev.LastTestErrorCode || (s.LastTestErrorCode != nil && prev.LastTestErrorCode != nil && *s.LastTestErrorCode == *prev.LastTestErrorCode))
+	has.LastTestedAt = present.LastTestedAt && !(s.LastTestedAt == prev.LastTestedAt || (s.LastTestedAt != nil && prev.LastTestedAt != nil && s.LastTestedAt.Equal(*prev.LastTestedAt)))
 	if *has != (StoredConnectorHas{}) {
 		s.Has = has
 	}

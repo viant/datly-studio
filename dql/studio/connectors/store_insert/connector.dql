@@ -5,7 +5,7 @@
 #setting($_ = $input_type('Input'))
 #setting($_ = $output_type('Output'))
 #setting($_ = $case_format('lc'))
-#setting($_ = $route('/_studio/connector-store/insert', 'POST'))
+#setting($_ = $route('/_studio/connector-store/insert', 'PATCH'))
 #setting($_ = $internal(true))
 #setting($_ = $connector('studio'))
 #setting($_ = $sql_dest('connector', 'sql/read.sql'))
@@ -13,8 +13,8 @@
 #define($_ = $ScopeId<string>(query/scopeId))
 #define($_ = $LogicalName<string>(query/logicalName))
 #define($_ = $PhysicalName<string>(query/physicalName))
-#define($_ = $Occupied<[]*ExistingBinding>(view/Occupied).WithConnector('studio').WithColumnType('name','string').WithLimit(0) /*
-${embed:sql/occupied.sql}
+#define($_ = $CurrentConnector<[]*ExistingBinding>(view/CurrentConnector).WithConnector('studio').WithColumnType('name','string').WithColumnType('driver','string').WithColumnType('dsn_template','*string').WithColumnType('secret_ref','*string').WithColumnType('description','*string').WithColumnType('owner_id','string').WithColumnType('status','string').WithColumnType('options_json','json.RawMessage').WithColumnType('etag','int64').WithColumnType('last_test_status','*string').WithColumnType('last_test_error_code','*string').WithColumnType('last_tested_at','*time.Time').WithColumnType('deleted_at','*time.Time').WithColumnType('created_at','time.Time').WithColumnType('updated_at','time.Time').WithLimit(0) /*
+${embed:sql/current_connector.sql}
 */)
 #define($_ = $Managers<[]*NamespaceManager>(view/Managers).WithConnector('studio').WithColumnType('owner_id','string').WithColumnType('grant_document','string').WithLimit(0) /*
 ${embed:sql/managers.sql}
@@ -29,7 +29,9 @@ SELECT connector.*, type(connector, 'StoredConnector'),
        CAST(connector.dsn_template AS *string), CAST(connector.secret_ref AS *string),
        CAST(connector.description AS *string), CAST(connector.owner_id AS string),
        CAST(connector.status AS string), CAST(connector.options_json AS json.RawMessage),
-       CAST(connector.etag AS int64), CAST(connector.created_at AS time.Time),
+       CAST(connector.etag AS int64), CAST(connector.last_test_status AS *string), CAST(connector.last_test_error_code AS *string),
+       CAST(connector.last_tested_at AS *time.Time), CAST(connector.deleted_at AS *time.Time),
+       CAST(connector.created_at AS time.Time),
        CAST(connector.updated_at AS time.Time),
        tag(connector.name, 'sqlx:"name,primaryKey"'),
        tag(connector.options_json, 'sqlx:"options_json,enc=JSON"'),

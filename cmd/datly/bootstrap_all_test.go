@@ -1734,7 +1734,7 @@ FROM (SELECT status,COUNT(*) AS product_count FROM components GROUP BY status) s
 		{http.MethodPatch, "/_studio/connector-store/config"},
 		{http.MethodGet, "/_studio/connector-store/usage?name=main"},
 		{http.MethodPatch, "/_studio/connector-store/status"},
-		{http.MethodPost, "/_studio/connector-store/insert"},
+		{http.MethodPatch, "/_studio/connector-store/insert"},
 		{http.MethodGet, "/_studio/namespace-store/read?ownerId=alice&name=general"},
 		{http.MethodGet, "/_studio/namespace-store/usage?ownerId=alice&name=general"},
 		{http.MethodPatch, "/_studio/namespace-store/write"},

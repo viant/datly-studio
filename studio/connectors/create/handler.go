@@ -72,6 +72,7 @@ func (*createHandler) Exec(ctx context.Context, session xhandler.Session, input 
 		}
 		return err
 	}
+	row.Etag = binding.Etag
 	output.Data = row
 	return nil
 }

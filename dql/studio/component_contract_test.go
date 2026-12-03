@@ -274,7 +274,7 @@ func TestEveryStaticDatlyComponentContract(t *testing.T) {
 		{"connectors/store_active/connector.dql", "get"},
 		{"connectors/store_preview_scoped/connector.dql", "get"},
 		{"connectors/store_catalog/connector.dql", "get"},
-		{"connectors/store_insert/connector.dql", "post"},
+		{"connectors/store_insert/connector.dql", "patch"},
 		{"connectors/store_usage/usage.dql", "get"},
 		{"connectors/store_status/connector.dql", "patch"},
 		{"connectors/store_config/connector.dql", "patch"},

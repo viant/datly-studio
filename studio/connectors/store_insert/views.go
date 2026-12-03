@@ -9,37 +9,59 @@ import (
 
 // StoredConnector is generated canonical view metadata for connector.
 type StoredConnector struct {
-	Name        string              `json:",omitempty" sqlx:"name,primaryKey"`
-	Driver      string              `json:",omitempty" sqlx:"driver"`
-	DsnTemplate *string             `json:",omitempty" sqlx:"dsn_template"`
-	SecretRef   *string             `json:",omitempty" sqlx:"secret_ref"`
-	Description *string             `json:",omitempty" sqlx:"description"`
-	OwnerId     string              `json:",omitempty" sqlx:"owner_id"`
-	Status      string              `json:",omitempty" sqlx:"status"`
-	OptionsJson json.RawMessage     `json:",omitempty" sqlx:"options_json,enc=JSON"`
-	Etag        int64               `json:",omitempty" sqlx:"etag"`
-	CreatedAt   time.Time           `json:",omitempty" sqlx:"created_at"`
-	UpdatedAt   time.Time           `json:",omitempty" sqlx:"updated_at"`
-	Has         *StoredConnectorHas `diff:"-" format:"-" json:"-" setMarker:"true" sqlx:"-" typeName:"StoredConnectorHas"`
+	Name              string              `json:",omitempty" sqlx:"name,primaryKey"`
+	Driver            string              `json:",omitempty" sqlx:"driver"`
+	DsnTemplate       *string             `json:",omitempty" sqlx:"dsn_template"`
+	SecretRef         *string             `json:",omitempty" sqlx:"secret_ref"`
+	Description       *string             `json:",omitempty" sqlx:"description"`
+	OwnerId           string              `json:",omitempty" sqlx:"owner_id"`
+	Status            string              `json:",omitempty" sqlx:"status"`
+	OptionsJson       json.RawMessage     `json:",omitempty" sqlx:"options_json,enc=JSON"`
+	Etag              int64               `json:",omitempty" sqlx:"etag"`
+	CreatedAt         time.Time           `json:",omitempty" sqlx:"created_at"`
+	UpdatedAt         time.Time           `json:",omitempty" sqlx:"updated_at"`
+	DeletedAt         *time.Time          `json:",omitempty" sqlx:"deleted_at"`
+	LastTestStatus    *string             `json:",omitempty" sqlx:"last_test_status"`
+	LastTestErrorCode *string             `json:",omitempty" sqlx:"last_test_error_code"`
+	LastTestedAt      *time.Time          `json:",omitempty" sqlx:"last_tested_at"`
+	Has               *StoredConnectorHas `diff:"-" format:"-" json:"-" setMarker:"true" sqlx:"-" typeName:"StoredConnectorHas"`
 }
 
 type StoredConnectorHas struct {
-	Name        bool
-	Driver      bool
-	DsnTemplate bool
-	SecretRef   bool
-	Description bool
-	OwnerId     bool
-	Status      bool
-	OptionsJson bool
-	Etag        bool
-	CreatedAt   bool
-	UpdatedAt   bool
+	Name              bool
+	Driver            bool
+	DsnTemplate       bool
+	SecretRef         bool
+	Description       bool
+	OwnerId           bool
+	Status            bool
+	OptionsJson       bool
+	Etag              bool
+	CreatedAt         bool
+	UpdatedAt         bool
+	DeletedAt         bool
+	LastTestStatus    bool
+	LastTestErrorCode bool
+	LastTestedAt      bool
 }
 
 // ExistingBinding is generated canonical view metadata for connector.
 type ExistingBinding struct {
-	Name string `json:"name,omitempty" sqlx:"name"`
+	Name              string          `json:"name,omitempty" sqlx:"name"`
+	Driver            string          `json:"driver,omitempty" sqlx:"driver"`
+	DsnTemplate       *string         `json:"dsnTemplate,omitempty" sqlx:"dsn_template"`
+	SecretRef         *string         `json:"secretRef,omitempty" sqlx:"secret_ref"`
+	Description       *string         `json:"description,omitempty" sqlx:"description"`
+	OwnerId           string          `json:"ownerId,omitempty" sqlx:"owner_id"`
+	Status            string          `json:"status,omitempty" sqlx:"status"`
+	OptionsJson       json.RawMessage `json:"optionsJson,omitempty" sqlx:"options_json,enc=JSON"`
+	Etag              int64           `json:"etag,omitempty" sqlx:"etag"`
+	LastTestStatus    *string         `json:"lastTestStatus,omitempty" sqlx:"last_test_status"`
+	LastTestErrorCode *string         `json:"lastTestErrorCode,omitempty" sqlx:"last_test_error_code"`
+	LastTestedAt      *time.Time      `json:"lastTestedAt,omitempty" sqlx:"last_tested_at"`
+	DeletedAt         *time.Time      `json:"deletedAt,omitempty" sqlx:"deleted_at"`
+	CreatedAt         time.Time       `json:"createdAt,omitempty" sqlx:"created_at"`
+	UpdatedAt         time.Time       `json:"updatedAt,omitempty" sqlx:"updated_at"`
 }
 
 // NamespaceManager is generated canonical view metadata for connector.
