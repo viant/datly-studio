@@ -271,6 +271,10 @@
           "ownerId": {
             "type": "string"
           },
+          "scopeId": {
+            "type": "string",
+            "nullable": true
+          },
           "secretRef": {
             "type": "string",
             "nullable": true
@@ -3328,6 +3332,10 @@
           "options": {},
           "ownerId": {
             "type": "string"
+          },
+          "scopeId": {
+            "type": "string",
+            "nullable": true
           },
           "secretConfigured": {
             "type": "boolean"

@@ -10,21 +10,26 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/viant/bindly/locator"
 	"github.com/viant/bindly/resource"
+	"github.com/viant/datly-studio/internal/connectorkey"
 	"github.com/viant/datly-studio/internal/datatest"
+	"github.com/viant/datly-studio/internal/datatest/connectorfixture"
+	"github.com/viant/datly-studio/internal/namespaceaccess"
+	get "github.com/viant/datly-studio/studio/connectors/get"
+	list "github.com/viant/datly-studio/studio/connectors/reader"
+
 	"github.com/viant/datly/bootstrap"
 	gateway "github.com/viant/datly/gateway/http"
 	"github.com/viant/datly/gateway/openapi"
 	"github.com/viant/datly/gateway/openapi/openapi3"
 	"github.com/viant/datly/mcp"
 	druntime "github.com/viant/datly/runtime"
-	writerhandler "github.com/viant/datly/runtime/handler/writer"
+
 	"github.com/viant/datly/runtime/registry"
 	"github.com/viant/datly/spec"
 	dsql "github.com/viant/datly/sql"
 	"github.com/viant/datly/sql/dml"
-	viewprovider "github.com/viant/datly/sql/reader/provider"
+
 	dtag "github.com/viant/datly/tag"
 	"github.com/viant/mcp-protocol/authorization"
 	"github.com/viant/mcp-protocol/schema"
@@ -32,7 +37,7 @@ import (
 
 func TestConnectorCreateSDKDatlyHTTPMCPAndOpenAPI(t *testing.T) {
 	ctx := context.Background()
-	db := datatest.OpenSQLite(t, "sdk_connector_create", "studio")
+	db := connectorfixture.ConnectorDB(ctx, t, "STUDIO_CREATE_MCP_MYSQL_DSN")
 	jwt := datatest.NewJWTFixture(t)
 	holder := reflect.TypeFor[ConnectorComponent]()
 	field, ok := holder.FieldByName("Contract")
@@ -54,9 +59,13 @@ func TestConnectorCreateSDKDatlyHTTPMCPAndOpenAPI(t *testing.T) {
 		t.Fatal(err)
 	}
 	authEntry := datatest.AuthRegistration(t, db, jwt.Factory, resources)
+	handlerImpl, err := (ConnectorComponent{}).DatlyHandler("NewConnectorCreate")()
+	if err != nil {
+		t.Fatal(err)
+	}
 	artifact, err := bootstrap.BuildArtifact(bootstrap.ArtifactInput{Component: component,
 		InputType: reflect.TypeFor[ConnectorCreateInput](), OutputType: reflect.TypeFor[ConnectorCreateOutput](),
-		Resources: resources, Types: datatest.StudioAuthorizationTypes(t), CodecFactory: jwt.Factory})
+		Handler: handlerImpl, HandlerOwnedOutput: true, Resources: resources, Types: datatest.StudioAuthorizationTypes(t), CodecFactory: jwt.Factory})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -64,34 +73,25 @@ func TestConnectorCreateSDKDatlyHTTPMCPAndOpenAPI(t *testing.T) {
 	if err = connector.RegisterConnector("studio", db); err != nil {
 		t.Fatal(err)
 	}
-	var providers []locator.Provider
-	if len(artifact.ViewDependencies) > 0 {
-		views, providerErr := viewprovider.New(viewprovider.Config{Dependencies: artifact.ViewDependencies, Input: artifact.Input, SQL: connector})
-		if providerErr != nil {
-			t.Fatal(providerErr)
-		}
-		providers = append(providers, views)
-	}
-	writer, err := writerhandler.New(component, reflect.TypeFor[ConnectorCreateInput](), reflect.TypeFor[ConnectorCreateOutput](), "post")
-	if err != nil {
-		t.Fatal(err)
-	}
-	registration := registry.RegisteredComponent{Handler: writer, Providers: providers, DataSource: dml.Source{DB: db}}
+	registration := registry.RegisteredComponent{DataSource: dml.Source{DB: db}}
 	registration.Capabilities.Connector = connector
 	entry, err := artifact.Registration(registration)
 	if err != nil {
 		t.Fatal(err)
 	}
-	runtime, err := druntime.NewRuntime([]*registry.RegisteredComponent{authEntry, entry}, druntime.WithResources(resources))
+	entries := []*registry.RegisteredComponent{authEntry, entry,
+		datatest.ReaderRegistration(t, db, jwt.Factory, resources, reflect.TypeFor[get.ConnectorComponent](), reflect.TypeFor[get.ConnectorGetInput](), reflect.TypeFor[get.ConnectorGetOutput](), get.ConnectorDatlyResourceNamespace, get.ConnectorDatlyResources),
+		datatest.ReaderRegistration(t, db, jwt.Factory, resources, reflect.TypeFor[list.ConnectorComponent](), reflect.TypeFor[list.Input](), reflect.TypeFor[list.Output](), list.ConnectorDatlyResourceNamespace, list.ConnectorDatlyResources)}
+	runtime, err := druntime.NewRuntime(entries, druntime.WithResources(resources))
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = runtime.Shutdown(ctx) })
-	tools, err := mcp.New(mcp.Config{Components: []*registry.RegisteredComponent{authEntry, entry}, Invoker: runtime, Resources: resources})
+	tools, err := mcp.New(mcp.Config{Components: entries, Invoker: runtime, Resources: resources})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if names := tools.Catalog().ToolNames(); !reflect.DeepEqual(names, []string{"studio.sdk.connectors.create"}) {
+	if names := tools.Catalog().ToolNames(); !reflect.DeepEqual(names, []string{"studio.sdk.connectors.create", "studio.sdk.connectors.get", "studio.sdk.connectors.list"}) {
 		t.Fatalf("MCP tools=%v", names)
 	}
 	handler := gateway.NewHandler(runtime, nil, "test")
@@ -118,7 +118,7 @@ func TestConnectorCreateSDKDatlyHTTPMCPAndOpenAPI(t *testing.T) {
 	}
 	var owner, status, dsn, secret, options string
 	var etag int
-	if err = db.QueryRowContext(ctx, "SELECT owner_id,status,etag,dsn_template,secret_ref,options_json FROM connectors WHERE name=?", "warehouse").Scan(&owner, &status, &etag, &dsn, &secret, &options); err != nil || owner != "alice" || status != "draft" || etag != 1 || dsn != privateDSN || secret != privateSecret || options != `{"pool":3}` {
+	if err = db.QueryRowContext(ctx, "SELECT owner_id,status,etag,dsn_template,secret_ref,options_json FROM connectors WHERE name=?", "warehouse").Scan(&owner, &status, &etag, &dsn, &secret, &options); err != nil || owner != "alice" || status != "draft" || etag != 1 || dsn != privateDSN || secret != privateSecret || strings.ReplaceAll(options, " ", "") != `{"pool":3}` {
 		t.Fatalf("stored connector owner=%q status=%q etag=%d dsn=%q secret=%q options=%q err=%v", owner, status, etag, dsn, secret, options, err)
 	}
 	for _, format := range []string{"csv", "xml", "xlsx", "tabular"} {
@@ -137,7 +137,7 @@ func TestConnectorCreateSDKDatlyHTTPMCPAndOpenAPI(t *testing.T) {
 	for _, check := range []struct {
 		subject, body string
 		status        int
-	}{{"alice", `{"name":"other","driver":"sqlite","ownerId":"bob"}`, 403}, {"alice", `{"name":"invalid"}`, 400}, {"", `{"name":"anonymous","driver":"sqlite"}`, 401}} {
+	}{{"alice", `{"name":"other","driver":"sqlite","ownerId":"bob"}`, 403}, {"alice", `{"name":"invalid"}`, 400}, {"alice", `{"scopeId":"","name":"empty","driver":"sqlite"}`, 400}, {"alice", `{"scopeId":"missing","name":"missing","driver":"sqlite"}`, 400}, {"alice", `{"name":"SCOPED:analytics","driver":"sqlite"}`, 400}, {"", `{"name":"anonymous","driver":"sqlite"}`, 401}} {
 		denied := httptest.NewRecorder()
 		handler.ServeHTTP(denied, request(check.subject, check.body))
 		if denied.Code != check.status {
@@ -171,7 +171,7 @@ func TestConnectorCreateSDKDatlyHTTPMCPAndOpenAPI(t *testing.T) {
 	}
 	requestBody := document.Components.Schemas[strings.TrimPrefix(requestSchema.Ref, "#/components/schemas/")]
 	responseBody := document.Components.Schemas[strings.TrimPrefix(responseSchema.Ref, "#/components/schemas/")]
-	if requestBody == nil || requestBody.Properties["dsnTemplate"] == nil || requestBody.Properties["secretRef"] == nil || requestBody.Properties["status"] != nil || requestBody.Properties["etag"] != nil || responseBody == nil || responseBody.Properties["dsnTemplate"] != nil || responseBody.Properties["secretRef"] != nil || responseBody.Properties["dsnConfigured"] == nil || responseBody.Properties["secretConfigured"] == nil {
+	if requestBody == nil || requestBody.Properties["scopeId"] == nil || requestBody.Properties["dsnTemplate"] == nil || requestBody.Properties["secretRef"] == nil || requestBody.Properties["status"] != nil || requestBody.Properties["etag"] != nil || responseBody == nil || responseBody.Properties["dsnTemplate"] != nil || responseBody.Properties["secretRef"] != nil || responseBody.Properties["dsnConfigured"] == nil || responseBody.Properties["secretConfigured"] == nil {
 		t.Fatalf("OpenAPI create request=%+v response=%+v", requestBody, responseBody)
 	}
 	tool, ok := tools.Registry().ToolRegistry.Get("studio.sdk.connectors.create")
@@ -187,8 +187,61 @@ func TestConnectorCreateSDKDatlyHTTPMCPAndOpenAPI(t *testing.T) {
 	if err != nil || !bytes.Contains(structured, []byte(`"name":"analytics"`)) || bytes.Contains(structured, []byte(privateDSN)) || bytes.Contains(structured, []byte(privateSecret)) {
 		t.Fatalf("MCP create response leaked connection material: %s err=%v", structured, err)
 	}
-	var bobOwner string
-	if err = db.QueryRowContext(ctx, "SELECT owner_id FROM connectors WHERE name=?", "analytics").Scan(&bobOwner); err != nil || bobOwner != "bob" {
-		t.Fatalf("MCP-created owner=%q err=%v", bobOwner, err)
+	scope := namespaceaccess.ID("alice", "east")
+	if _, err = db.ExecContext(ctx, "INSERT INTO namespaces(namespace_id,owner_id,name,title,status,created_at,updated_at) VALUES(?,'alice','east','East','active',CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)", scope); err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		subject, name string
+		want          int
+	}{{"bob", "analytics", 403}, {"alice", "missing", 400}} {
+		res := httptest.NewRecorder()
+		handler.ServeHTTP(res, request(tc.subject, `{"scopeId":"`+scope+`","name":"`+tc.name+`","driver":"sqlite"}`))
+		if res.Code != tc.want {
+			t.Fatalf("%s/%s: %d %s", tc.subject, tc.name, res.Code, res.Body)
+		}
+	}
+	localContext := context.WithValue(ctx, authorization.TokenKey, &authorization.Token{Token: jwt.Bearer(t, "alice")})
+	args := map[string]any{"scopeId": scope, "name": "analytics", "driver": "sqlite"}
+	local, rpcErr := tool.Handler(localContext, &schema.CallToolRequest{Method: schema.MethodToolsCall, Params: schema.CallToolRequestParams{Name: "studio.sdk.connectors.create", Arguments: args}})
+	if rpcErr != nil || local == nil || (local.IsError != nil && *local.IsError) {
+		t.Fatalf("local create: %+v, %v", local, rpcErr)
+	}
+	data, err := json.Marshal(local.StructuredContent)
+	if err != nil || !bytes.Contains(data, []byte(`"scopeId":"`+scope+`"`)) || !bytes.Contains(data, []byte(`"name":"analytics"`)) {
+		t.Fatalf("local response: %s, %v", data, err)
+	}
+	duplicate = httptest.NewRecorder()
+	handler.ServeHTTP(duplicate, request("alice", `{"scopeId":"`+scope+`","name":"analytics","driver":"other"}`))
+	if duplicate.Code != 409 {
+		t.Fatalf("duplicate %d: %s", duplicate.Code, duplicate.Body)
+	}
+	key, err := connectorkey.Local(scope, "analytics")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, owner := range map[string]string{"analytics": "bob", key: "alice"} {
+		var actual, driver, status string
+		var revision int
+		if err = db.QueryRowContext(ctx, "SELECT owner_id,driver,status,etag FROM connectors WHERE name=?", name).Scan(&actual, &driver, &status, &revision); err != nil || actual != owner || driver != "sqlite" || status != "draft" || revision != 1 {
+			t.Fatalf("binding %q: %s %s %s %d %v", name, actual, driver, status, revision, err)
+		}
+	}
+	getTool, _ := tools.Registry().ToolRegistry.Get("studio.sdk.connectors.get")
+	hidden, getErr := getTool.Handler(localContext, &schema.CallToolRequest{Method: schema.MethodToolsCall, Params: schema.CallToolRequestParams{Name: "studio.sdk.connectors.get", Arguments: map[string]any{"name": key}}})
+	if getErr == nil && (hidden == nil || hidden.IsError == nil || !*hidden.IsError) {
+		t.Fatalf("physical MCP get: %+v", hidden)
+	}
+	listTool, _ := tools.Registry().ToolRegistry.Get("studio.sdk.connectors.list")
+	for _, subject := range []string{"alice", "bob"} {
+		callCtx := context.WithValue(ctx, authorization.TokenKey, &authorization.Token{Token: jwt.Bearer(t, subject)})
+		page, pageErr := listTool.Handler(callCtx, &schema.CallToolRequest{Method: schema.MethodToolsCall, Params: schema.CallToolRequestParams{Name: "studio.sdk.connectors.list", Arguments: map[string]any{"query": "analytics"}}})
+		if pageErr != nil || page == nil || (page.IsError != nil && *page.IsError) {
+			t.Fatalf("MCP list %s: %+v %v", subject, page, pageErr)
+		}
+		data, err := json.Marshal(page.StructuredContent)
+		if err != nil || bytes.Contains(data, []byte(key)) || (subject == "bob" && !bytes.Contains(data, []byte(`"name":"analytics"`))) {
+			t.Fatalf("MCP list %s: %s %v", subject, data, err)
+		}
 	}
 }

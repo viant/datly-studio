@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"github.com/viant/datly-studio/internal/connectordisplay"
+	"github.com/viant/datly-studio/internal/connectorkey"
 	"reflect"
 
 	xresponse "github.com/viant/xdatly/response"
@@ -17,7 +18,7 @@ func (output *ConnectorGetOutput) Finalize(ctx context.Context) error {
 	if !ok || input == nil {
 		return fmt.Errorf("connector get bound input is unavailable")
 	}
-	if output == nil || output.Item == nil {
+	if output == nil || output.Item == nil || connectorkey.ValidateName(output.Item.Name) != nil {
 		return &xresponse.Error{Code: 404, Cause: errors.New("connector not found")}
 	}
 	connector := output.Item

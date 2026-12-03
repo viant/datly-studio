@@ -2,6 +2,7 @@ package datatest
 
 import (
 	"database/sql"
+	"embed"
 	"reflect"
 	"testing"
 
@@ -16,7 +17,11 @@ import (
 
 func AuthRegistration(t testing.TB, db *sql.DB, factory xcodec.Factory, resources *resource.Store) *registry.RegisteredComponent {
 	t.Helper()
-	holder := reflect.TypeFor[authreader.ContextComponent]()
+	return ReaderRegistration(t, db, factory, resources, reflect.TypeFor[authreader.ContextComponent](), reflect.TypeFor[authreader.Input](), reflect.TypeFor[authreader.Output](), authreader.ContextDatlyResourceNamespace, authreader.ContextDatlyResources)
+}
+
+func ReaderRegistration(t testing.TB, db *sql.DB, factory xcodec.Factory, resources *resource.Store, holder, input, output reflect.Type, namespace string, files embed.FS) *registry.RegisteredComponent {
+	t.Helper()
 	field, ok := holder.FieldByName("Contract")
 	if !ok {
 		t.Fatal("missing auth context contract")
@@ -25,20 +30,24 @@ func AuthRegistration(t testing.TB, db *sql.DB, factory xcodec.Factory, resource
 	if err != nil || !present {
 		t.Fatal(err)
 	}
-	component, err := (&bootstrap.RouteSource{HolderType: holder.Name(), FieldName: field.Name, PackagePath: holder.PkgPath(), Tag: metadata}).Resolve(reflect.TypeFor[authreader.Input](), reflect.TypeFor[authreader.Output]())
+	component, err := (&bootstrap.RouteSource{HolderType: holder.Name(), FieldName: field.Name, PackagePath: holder.PkgPath(), Tag: metadata}).Resolve(input, output)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, exists := resources.Lookup(authreader.ContextDatlyResourceNamespace); !exists {
-		if err = resources.Register(authreader.ContextDatlyResourceNamespace, authreader.ContextDatlyResources); err != nil {
+	if _, exists := resources.Lookup(namespace); !exists {
+		if err = resources.Register(namespace, files); err != nil {
 			t.Fatal(err)
 		}
 	}
-	artifact, err := bootstrap.BuildArtifact(bootstrap.ArtifactInput{Component: component, InputType: reflect.TypeFor[authreader.Input](), OutputType: reflect.TypeFor[authreader.Output](), Resources: resources, Types: StudioAuthorizationTypes(t), CodecFactory: factory})
+	artifact, err := bootstrap.BuildArtifact(bootstrap.ArtifactInput{Component: component, InputType: input, OutputType: output, Resources: resources, Types: StudioAuthorizationTypes(t), CodecFactory: factory})
 	if err != nil {
 		t.Fatal(err)
 	}
-	execution, err := artifact.ReaderCompilation().NewExecution(bootstrap.ReaderRuntimeConfig{SQL: &dsql.SQLComponent{DB: db}})
+	connector := &dsql.SQLComponent{DB: db}
+	if err := connector.RegisterConnector("studio", db); err != nil {
+		t.Fatal(err)
+	}
+	execution, err := artifact.ReaderCompilation().NewExecution(bootstrap.ReaderRuntimeConfig{SQL: connector})
 	if err != nil {
 		t.Fatal(err)
 	}

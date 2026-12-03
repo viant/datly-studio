@@ -4,6 +4,7 @@ import (
 	context "context"
 	"fmt"
 	"github.com/viant/datly-studio/internal/connectorinit"
+	"github.com/viant/datly-studio/internal/connectorkey"
 	xhandler "github.com/viant/xdatly/handler"
 	reflect "reflect"
 )
@@ -28,7 +29,7 @@ func (hooks *ConnectorConfigRules) Init(_ context.Context, entity *StoredConnect
 		return fmt.Errorf("connector config requires a complete configuration snapshot and expected etag")
 	}
 	previous := state.Previous
-	if previous == nil || previous.DeletedAt != nil {
+	if previous == nil || previous.DeletedAt != nil || connectorkey.ValidateName(previous.Name) != nil {
 		return &xhandler.Conflict{Entity: "connector", Field: "name", Reason: "connector is absent or deleted"}
 	}
 	if previous.Etag == nil || *previous.Etag != *entity.Etag {

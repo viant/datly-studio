@@ -221,3 +221,19 @@ Before enabling the host scheduler, configure a renewing verified service
 credential provider and grant that identity ordinary warmup publish authority
 and required connector visibility. See [warmup scheduling](warmup-scheduling.md).
 The browser does not supply credentials, deadlines, or background execution inputs.
+
+### Namespace connector overrides on layout 30
+
+A component keeps its global logical connector name as its default. A namespace override
+uses a reserved physical name in the existing connectors table. Existing databases keep layout 30.
+
+Before deployment, run the read-only [MySQL check](../schema/checks/scoped-connector-prefix.mysql.sql)
+or [SQLite check](../schema/checks/scoped-connector-prefix.sqlite.sql) against the Studio metadata database.
+It returns conflicting names, including soft-deleted rows. Resolve any matches before proceeding.
+Drain connector creation during rollout. After upgrading every Studio instance, rerun the check and
+require zero rows before allowing the first scoped creation. The check is a rollout prerequisite;
+once overrides exist, their names also appear in its output. Older instances treat those names as ordinary connectors.
+
+To create an override, pass the namespace ID as `scopeId` and the existing global connector's logical
+name as `name` to `connectors.create`. The caller must manage that active namespace. Local names may use
+up to 56 characters. Omit `scopeId` to create a global connector.

@@ -5,5 +5,5 @@ SELECT c.name, c.driver,
        c.last_test_error_code, c.last_tested_at, c.etag,
        c.created_at, c.updated_at
 FROM connectors c
-WHERE c.deleted_at IS NULL
+WHERE c.deleted_at IS NULL AND HEX(SUBSTR(c.name, 1, 7)) <> HEX('scoped:')
 ${predicate.Builder().CombineAnd($predicate.FilterGroup(0, "OR"), $predicate.FilterGroup(1, "AND")).Build("AND")}

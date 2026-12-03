@@ -241,8 +241,12 @@ func run(ctx context.Context, output string) error {
 	if err != nil {
 		return err
 	}
+	createHandler, err := (connectorcreate.ConnectorComponent{}).DatlyHandler("NewConnectorCreate")()
+	if err != nil {
+		return err
+	}
 	connectorCreate, err := compile(reflect.TypeFor[connectorcreate.ConnectorComponent](), reflect.TypeFor[connectorcreate.ConnectorCreateInput](),
-		reflect.TypeFor[connectorcreate.ConnectorCreateOutput](), resources, types, codec)
+		reflect.TypeFor[connectorcreate.ConnectorCreateOutput](), resources, types, codec, createHandler)
 	if err != nil {
 		return err
 	}

@@ -7,6 +7,7 @@ import (
 
 // ConnectorRecord is generated canonical view metadata for connector.
 type ConnectorRecord struct {
+	ScopeId     *string             `json:"scopeId,omitempty" sqlx:"scope_id"`
 	Name        string              `sqlx:"name,primaryKey" json:"name"`
 	Driver      string              `json:"driver" sqlx:"driver"`
 	DsnTemplate *string             `json:"dsnTemplate,omitempty" sqlx:"dsn_template"`
@@ -22,6 +23,7 @@ type ConnectorRecord struct {
 }
 
 type ConnectorRecordHas struct {
+	ScopeId     bool
 	Name        bool
 	Driver      bool
 	DsnTemplate bool

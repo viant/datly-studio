@@ -37,6 +37,9 @@ func TestConnectorGetSDKDatlyHTTPMCPAndOpenAPI(t *testing.T) {
 			"name": "main", "driver": "sqlite", "dsn_template": "file:private-token", "secret_ref": "secret://private-token",
 			"owner_id": "alice", "status": "active", "options_json": `{}`, "etag": 7,
 			"created_at": "2026-09-17 09:00:00", "updated_at": "2026-09-17 09:00:00",
+		}, {
+			"name": "scoped:reserved", "driver": "sqlite", "owner_id": "alice", "status": "active",
+			"created_at": "2026-09-17 09:00:00", "updated_at": "2026-09-17 09:00:00",
 		}}},
 		datatest.Table{Name: "namespaces", Rows: []datatest.Row{{
 			"owner_id": "alice", "name": "general", "title": "General", "status": "active",
@@ -159,7 +162,7 @@ func TestConnectorGetSDKDatlyHTTPMCPAndOpenAPI(t *testing.T) {
 	for _, check := range []struct {
 		subject, name string
 		status        int
-	}{{"alice", "missing", 404}, {"charlie", "main", 404}, {"", "main", 401}} {
+	}{{"alice", "scoped:reserved", 404}, {"alice", "missing", 404}, {"charlie", "main", 404}, {"", "main", 401}} {
 		denied := httptest.NewRequest(http.MethodPost, "/v1/studio/sdk/connectors.get", bytes.NewBufferString(`{"name":"`+check.name+`"}`))
 		denied.Header.Set("Content-Type", "application/json")
 		if check.subject != "" {

@@ -11,6 +11,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/viant/datly-studio/internal/connectorkey"
 	"github.com/viant/datly-studio/internal/predicatepolicy"
 	"github.com/viant/datly-studio/internal/settingstore"
 	resourcecheckstore "github.com/viant/datly-studio/studio/report_versions/store_resource_check"
@@ -566,18 +567,16 @@ func decode(input, target any) error {
 	return nil
 }
 
-type connectorCreate struct {
-	Name, Driver, DSNTemplate, SecretRef, Description, OwnerID string
-	Options                                                    json.RawMessage
-}
-
 func (t *Transport) createConnector(ctx context.Context, input, output any) error {
-	var in connectorCreate
+	var in sdk.CreateConnectorInput
 	if err := decode(input, &in); err != nil {
 		return invalid(err)
 	}
 	if strings.TrimSpace(in.Name) == "" || strings.TrimSpace(in.Driver) == "" {
 		return invalid(errors.New("name and driver are required"))
+	}
+	if err := connectorkey.ValidateName(in.Name); err != nil {
+		return invalid(err)
 	}
 	if strings.TrimSpace(in.OwnerID) == "" {
 		principal, ok := sdk.PrincipalFromContext(ctx)
@@ -591,7 +590,13 @@ func (t *Transport) createConnector(ctx context.Context, input, output any) erro
 	if options == "" {
 		options = "{}"
 	}
-	err := t.writeConnectorInsertRow(ctx, &connectorinsert.StoredConnector{
+	if in.ScopeID != nil {
+		principal, ok := sdk.PrincipalFromContext(ctx)
+		if !ok || principal.Subject != in.OwnerID {
+			return &sdk.Error{Code: sdk.ErrorForbidden, Message: "verified Studio owner is required"}
+		}
+	}
+	err := connectorinsert.Insert(ctx, t.DB, in.ScopeID, &connectorinsert.StoredConnector{
 		Name: in.Name, Driver: in.Driver, DsnTemplate: namespaceOptionalDescription(in.DSNTemplate),
 		SecretRef: namespaceOptionalDescription(in.SecretRef), Description: namespaceOptionalDescription(in.Description),
 		OwnerId: in.OwnerID, Status: "draft", OptionsJson: json.RawMessage(options), Etag: 1,
@@ -601,7 +606,20 @@ func (t *Transport) createConnector(ctx context.Context, input, output any) erro
 			Etag: true, CreatedAt: true, UpdatedAt: true},
 	})
 	if err != nil {
+		if errors.Is(err, connectorinsert.ErrManagementDenied) {
+			return &sdk.Error{Code: sdk.ErrorForbidden, Message: err.Error()}
+		}
+		if errors.Is(err, connectorinsert.ErrMissingGlobal) || errors.Is(err, connectorinsert.ErrInvalidKey) {
+			return invalid(err)
+		}
+		var conflict *xhandler.Conflict
+		if errors.As(err, &conflict) {
+			return &sdk.Error{Code: sdk.ErrorConflict, Message: "connector already exists"}
+		}
 		return classify(err, "connector", in.Name)
+	}
+	if in.ScopeID != nil {
+		return assign(output, &sdk.Connector{ScopeID: *in.ScopeID, Name: in.Name, Driver: in.Driver, OwnerID: in.OwnerID, Description: in.Description, Status: "draft", Options: json.RawMessage(options), DSNConfigured: in.DSNTemplate != "", SecretConfigured: in.SecretRef != "", ETag: 1, CreatedAt: now, UpdatedAt: now})
 	}
 	return t.getConnector(ctx, struct {
 		Name string `json:"name"`
@@ -835,6 +853,9 @@ func (t *Transport) getConnectorValue(ctx context.Context, name, permission stri
 	}
 	if len(items) != 1 {
 		return nil, internal(errors.New("connector catalog returned ambiguous rows"))
+	}
+	if connectorkey.ValidateName(items[0].Name) != nil {
+		return nil, mapReadError(sql.ErrNoRows, "connector", name)
 	}
 	return &connectorValue{*items[0]}, nil
 }

@@ -18,8 +18,9 @@ const (
 )
 
 type Connector struct {
-	Name   string `json:"name"`
-	Driver string `json:"driver"`
+	ScopeID string `json:"scopeId,omitempty"`
+	Name    string `json:"name"`
+	Driver  string `json:"driver"`
 	// DSNTemplate is server-only connection material. It is intentionally
 	// omitted from JSON DTOs returned to Forge or other SDK HTTP consumers.
 	DSNTemplate       string          `json:"-"`
@@ -41,11 +42,12 @@ type Connector struct {
 }
 
 type CreateConnectorInput struct {
-	Name        string `json:"name"`
-	Driver      string `json:"driver"`
-	DSNTemplate string `json:"dsnTemplate,omitempty"`
-	SecretRef   string `json:"secretRef,omitempty"`
-	Description string `json:"description,omitempty"`
+	ScopeID     *string `json:"scopeId,omitempty"`
+	Name        string  `json:"name"`
+	Driver      string  `json:"driver"`
+	DSNTemplate string  `json:"dsnTemplate,omitempty"`
+	SecretRef   string  `json:"secretRef,omitempty"`
+	Description string  `json:"description,omitempty"`
 	// OwnerID is accepted only for trusted in-process callers. The SDK HTTP
 	// host derives ownership from the verified principal when it is omitted.
 	OwnerID string          `json:"ownerId,omitempty"`

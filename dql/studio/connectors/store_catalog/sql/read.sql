@@ -2,7 +2,7 @@ SELECT c.name, c.driver, c.dsn_template, c.secret_ref, c.description,
        c.owner_id, c.status, c.options_json, c.last_test_status,
        c.last_test_error_code, c.last_tested_at, c.etag, c.created_at, c.updated_at
 FROM connectors c
-WHERE c.deleted_at IS NULL
+WHERE c.deleted_at IS NULL AND HEX(SUBSTR(c.name, 1, 7)) <> HEX('scoped:')
   AND ($Name = '' OR c.name = $Name)
   AND ($Query = '' OR LOWER(c.name) LIKE $Query OR LOWER(c.description) LIKE $Query
        OR LOWER(c.driver) LIKE $Query OR LOWER(c.owner_id) LIKE $Query)

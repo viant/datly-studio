@@ -99,6 +99,7 @@ export type Input2E06143707781A8502Ab8Fc97824Dec99C9E9B2998F2436174C1D8B57C8D9Cd
     name?: string;
     options?: unknown;
     ownerId?: string;
+    scopeId?: string | null;
     secretRef?: string | null;
 };
 
@@ -1086,6 +1087,7 @@ export type Output73A8618E3Debe1667F7Aafcc74Ab58Dec2Fbd11494Bb2E579Aae6D2B58F205
     name?: string;
     options?: unknown;
     ownerId?: string;
+    scopeId?: string | null;
     secretConfigured?: boolean;
     status?: string;
     updatedAt?: string;

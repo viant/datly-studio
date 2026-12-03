@@ -1,17 +1,17 @@
 package create
 
 import (
-	"context"
 	"errors"
+	"github.com/viant/datly-studio/internal/connectorkey"
 	"strings"
 	"time"
 
 	xresponse "github.com/viant/xdatly/response"
 )
 
-// Init turns the flat SDK body into a server-owned insert row. Secrets remain
+// prepare turns the flat SDK body into a server-owned insert row. Secrets remain
 // input-only and owner/status/revision/timestamps never come from the caller.
-func (input *ConnectorCreateInput) Init(context.Context) error {
+func (input *ConnectorCreateInput) prepare() error {
 	if input == nil || input.Jwt == nil || input.Auth == nil || input.Auth.Auth == nil ||
 		input.Jwt.Subject == "" || input.Auth.Auth.Subject != input.Jwt.Subject {
 		return &xresponse.Error{Code: 403, Cause: errors.New("verified Studio owner is required")}
@@ -20,9 +20,15 @@ func (input *ConnectorCreateInput) Init(context.Context) error {
 		return &xresponse.Error{Code: 400, Cause: errors.New("connector body is required")}
 	}
 	row := input.Connector
+	if row.ScopeId != nil && *row.ScopeId == "" {
+		return &xresponse.Error{Code: 400, Cause: errors.New("local connector scopeId is required")}
+	}
 	row.Name, row.Driver = strings.TrimSpace(row.Name), strings.TrimSpace(row.Driver)
 	if row.Name == "" || row.Driver == "" {
 		return &xresponse.Error{Code: 400, Cause: errors.New("name and driver are required")}
+	}
+	if err := connectorkey.ValidateName(row.Name); err != nil {
+		return &xresponse.Error{Code: 400, Cause: err}
 	}
 	if row.OwnerId != "" && row.OwnerId != input.Jwt.Subject {
 		return &xresponse.Error{Code: 403, Cause: errors.New("cannot create another principal's connector")}
@@ -42,7 +48,7 @@ func (input *ConnectorCreateInput) Init(context.Context) error {
 	now := time.Now().UTC()
 	row.OwnerId, row.Status, row.Etag = input.Jwt.Subject, "draft", 1
 	row.CreatedAt, row.UpdatedAt = now, now
-	row.Has = &ConnectorRecordHas{Name: true, Driver: true, DsnTemplate: true,
+	row.Has = &ConnectorRecordHas{ScopeId: row.ScopeId != nil, Name: true, Driver: true, DsnTemplate: true,
 		SecretRef: true, Description: true, OwnerId: true, Status: true,
 		OptionsJson: true, Etag: true, CreatedAt: true, UpdatedAt: true}
 	input.SetConnector(row)
