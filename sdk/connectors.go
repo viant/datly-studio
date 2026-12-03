@@ -111,6 +111,7 @@ type ConnectorService interface {
 	TestScoped(ctx context.Context, scopeID, name string) (*ConnectorTestResult, error)
 	ActivateScoped(ctx context.Context, scopeID, name string, etag int64) (*Connector, error)
 	Activate(context.Context, string, int64) (*Connector, error)
+	DisableScoped(ctx context.Context, scopeID, name string, etag int64) (*Connector, error)
 	Disable(context.Context, string, int64) (*Connector, error)
 	Delete(context.Context, string, int64) error
 }
@@ -163,6 +164,9 @@ func (c connectorClient) TestScoped(ctx context.Context, scopeID, name string) (
 }
 func (c connectorClient) ActivateScoped(ctx context.Context, scopeID, name string, etag int64) (*Connector, error) {
 	return invoke[Connector](ctx, c.transport, OperationConnectorActivate, connectorIdentity{ScopeID: &scopeID, Name: name, ETag: etag})
+}
+func (c connectorClient) DisableScoped(ctx context.Context, scopeID, name string, etag int64) (*Connector, error) {
+	return invoke[Connector](ctx, c.transport, OperationConnectorDisable, connectorIdentity{ScopeID: &scopeID, Name: name, ETag: etag})
 }
 func (c connectorClient) Disable(ctx context.Context, name string, etag int64) (*Connector, error) {
 	return invoke[Connector](ctx, c.transport, OperationConnectorDisable, connectorIdentity{Name: name, ETag: etag})

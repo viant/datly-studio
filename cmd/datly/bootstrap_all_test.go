@@ -2121,8 +2121,10 @@ FROM (SELECT status,COUNT(*) AS product_count FROM components GROUP BY status) s
 			{"create", map[string]any{"scopeId": scope, "name": name, "driver": "sqlite", "dsnTemplate": dsn}, "draft"},
 			{"test", map[string]any{"scopeId": scope, "name": name}, "passed"},
 			{"activate", map[string]any{"scopeId": scope, "name": name, "etag": 1}, "active"},
+			{"disable", map[string]any{"scopeId": scope, "name": name, "etag": 2}, "disabled"},
+			{"activate", map[string]any{"scopeId": scope, "name": name, "etag": 3}, "active"},
 			{"get", map[string]any{"scopeId": scope, "name": name}, "active"},
-			{"update", map[string]any{"scopeId": scope, "name": name, "input": map[string]any{"etag": 2, "dsnTemplate": "file:replacement.db"}}, "draft"},
+			{"update", map[string]any{"scopeId": scope, "name": name, "input": map[string]any{"etag": 4, "dsnTemplate": "file:replacement.db"}}, "draft"},
 			{"get", map[string]any{"name": name}, "draft"},
 		} {
 			status, body := mcpCall(staticMCP, "Bearer "+token, nil, "tools/call", "studio.sdk.connectors."+step.op, step.args)

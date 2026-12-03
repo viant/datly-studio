@@ -5705,8 +5705,9 @@ type POSTv1studiosdkconnectorsDeleteJSONBody struct {
 
 // POSTv1studiosdkconnectorsDisableJSONBody defines parameters for POSTv1studiosdkconnectorsDisable.
 type POSTv1studiosdkconnectorsDisableJSONBody struct {
-	Etag int64  `json:"etag"`
-	Name string `json:"name"`
+	Etag    int64   `json:"etag"`
+	Name    string  `json:"name"`
+	ScopeId *string `json:"scopeId,omitempty"`
 }
 
 // POSTv1studiosdkconnectorsDiscoverJSONBody defines parameters for POSTv1studiosdkconnectorsDiscover.

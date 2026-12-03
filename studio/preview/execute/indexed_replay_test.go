@@ -158,7 +158,9 @@ func checkIndexedReplay(t *testing.T, db *sql.DB, handler http.Handler, bearer, 
 	move(east, "east")
 	exec("UPDATE connectors SET dsn_template=? WHERE name=?", dest("east-batch-replaced"), physical(east, "batch"))
 	t.Run("warmup source redirected", func(t *testing.T) { request(t, east, "east-warmed", 1, true) })
-	exec("UPDATE connectors SET status='disabled' WHERE name=?", physical(east, "batch"))
+	batch := map[string]any{"name": "batch", "scopeId": east}
+	batch["etag"] = call("get", batch, 200)["etag"]
+	call("disable", batch, 200)
 	t.Run("east batch disabled", func(t *testing.T) {
 		request(t, east, "east-warmed", 1, true)
 	})
@@ -189,12 +191,29 @@ func checkIndexedReplay(t *testing.T, db *sql.DB, handler http.Handler, bearer, 
 	require.Equal(t, "active", call("activate", activate, 200)["status"])
 	require.Equal(t, before, call("get", global, 200))
 	t.Run("redirected east primary", func(t *testing.T) { request(t, east, "east-new-primary-cold", 2, false) })
-	exec("UPDATE connectors SET status='disabled' WHERE name=?", physical(east, "analytics"))
-	t.Run("disabled east primary", func(t *testing.T) {
+	t.Run("disabled override blocks only east", func(t *testing.T) {
+		current := call("get", local, 200)
+		args := map[string]any{"scopeId": east, "name": "analytics", "etag": current["etag"]}
+		disabled := call("disable", args, 200)
+		require.Equal(t, "disabled", disabled["status"])
+		require.Equal(t, current["etag"].(float64)+1, disabled["etag"])
+		require.Equal(t, "passed", disabled["lastTestStatus"])
+		require.NotEmpty(t, current["lastTestedAt"])
+		require.Equal(t, current["lastTestedAt"], disabled["lastTestedAt"])
+		call("disable", args, 409)
 		blocked := previewRequest(t, east, 2)
 		require.Equal(t, http.StatusConflict, blocked.Code, blocked.Body.String())
 		require.Contains(t, blocked.Body.String(), "connector is unavailable")
+		var response map[string]any
+		require.NoError(t, json.Unmarshal(blocked.Body.Bytes(), &response))
+		require.NotContains(t, response, "data")
+		move(west, "west")
+		request(t, west, "global-primary", 1, false)
+		require.Equal(t, before, call("get", global, 200))
+		move(east, "east")
+		args["etag"] = disabled["etag"]
+		require.Equal(t, "active", call("activate", args, 200)["status"])
+		request(t, east, "east-new-primary", 1, false)
 	})
-	move(west, "west")
-	request(t, west, "global-primary", 1, false)
+
 }

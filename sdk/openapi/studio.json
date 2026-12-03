@@ -14399,6 +14399,10 @@
                   },
                   "name": {
                     "type": "string"
+                  },
+                  "scopeId": {
+                    "type": "string",
+                    "nullable": true
                   }
                 },
                 "required": [

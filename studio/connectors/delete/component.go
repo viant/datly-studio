@@ -8,7 +8,7 @@ import (
 	"reflect"
 	"time"
 
-	status "github.com/viant/datly-studio/studio/connectors/disable"
+	studioauth "github.com/viant/datly-studio/studio/auth/reader"
 	access "github.com/viant/datly-studio/studio/connectors/store_access"
 	stored "github.com/viant/datly-studio/studio/connectors/store_status"
 	usage "github.com/viant/datly-studio/studio/connectors/store_usage"
@@ -16,12 +16,18 @@ import (
 	rhandler "github.com/viant/datly/runtime/handler"
 	"github.com/viant/datly/runtime/handler/custom"
 	"github.com/viant/datly/spec"
+	"github.com/viant/scy/auth/jwt"
 	"github.com/viant/xdatly"
 	xhandler "github.com/viant/xdatly/handler"
 	xresponse "github.com/viant/xdatly/response"
 )
 
-type Input = status.Input
+type Input struct {
+	Jwt  *jwt.Claims        `parameter:"Jwt,kind=header,in=Authorization,dataType=string,errorCode=401,required=true" codec:"JwtClaim"`
+	Auth *studioauth.Output `parameter:"Auth,kind=component,in=GET:/v1/studio/auth/context,dataType=*studioauth.Output,required=true"`
+	Name string             `parameter:"Name,kind=body,in=name,dataType=string,required=true" json:"name"`
+	ETag int64              `parameter:"ETag,kind=body,in=etag,dataType=int64,required=true" json:"etag"`
+}
 type Output struct{}
 
 type Component struct {
