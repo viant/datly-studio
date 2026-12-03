@@ -915,6 +915,20 @@ type InputF6abd760eaa656c6d1e877b74b78fff88645ce1566dbb6449894bd0462ac22cc struc
 	VersionNo              *int64  `json:"versionNo,omitempty"`
 }
 
+// InputF872de79731bc1d102b5adc2b4c7d56070e350ad89954031d5753585b448295c defines model for Input_f872de79731bc1d102b5adc2b4c7d56070e350ad89954031d5753585b448295c.
+type InputF872de79731bc1d102b5adc2b4c7d56070e350ad89954031d5753585b448295c struct {
+	Catalog          *string   `json:"catalog,omitempty"`
+	ColumnTerms      *[]string `json:"columnTerms,omitempty"`
+	Cursor           *string   `json:"cursor,omitempty"`
+	DescriptionTerms *[]string `json:"descriptionTerms,omitempty"`
+	Limit            *int64    `json:"limit,omitempty"`
+	MetadataCursor   *string   `json:"metadataCursor,omitempty"`
+	Refresh          *bool     `json:"refresh,omitempty"`
+	Schema           *string   `json:"schema,omitempty"`
+	Search           *string   `json:"search,omitempty"`
+	Table            *string   `json:"table,omitempty"`
+}
+
 // InputFbe063b0dffe21f52c69687522edb79a427791ea48e91e51705a9b76a1b8b60b defines model for Input_fbe063b0dffe21f52c69687522edb79a427791ea48e91e51705a9b76a1b8b60b.
 type InputFbe063b0dffe21f52c69687522edb79a427791ea48e91e51705a9b76a1b8b60b struct {
 	BeforeId    *int64  `json:"beforeId,omitempty"`
@@ -959,6 +973,18 @@ type Output056a233e996244d253928b99e6335fa0dfcab4b0aa7e8ffd7a088546a10a6442 stru
 	Revision *int64                                                                             `json:"revision,omitempty"`
 }
 
+// Output05e2e06090792e708a801d0bf6f6f07e07aeccbc425cbaac03b005d0435bce9f defines model for Output_05e2e06090792e708a801d0bf6f6f07e07aeccbc425cbaac03b005d0435bce9f.
+type Output05e2e06090792e708a801d0bf6f6f07e07aeccbc425cbaac03b005d0435bce9f struct {
+	Code     *string `json:"code,omitempty"`
+	Column   *int64  `json:"column,omitempty"`
+	Field    *string `json:"field,omitempty"`
+	Hint     *string `json:"hint,omitempty"`
+	Line     *int64  `json:"line,omitempty"`
+	Message  *string `json:"message,omitempty"`
+	Severity *string `json:"severity,omitempty"`
+	Stage    *string `json:"stage,omitempty"`
+}
+
 // Output06244387c0c9169e9e2dd8c303d1b08d7c46bddec31314baa7fdae523ab96371 defines model for Output_06244387c0c9169e9e2dd8c303d1b08d7c46bddec31314baa7fdae523ab96371.
 type Output06244387c0c9169e9e2dd8c303d1b08d7c46bddec31314baa7fdae523ab96371 struct {
 	CompletedAt    *time.Time                                                                `json:"completedAt,omitempty"`
@@ -988,12 +1014,13 @@ type Output06244387c0c9169e9e2dd8c303d1b08d7c46bddec31314baa7fdae523ab96371 stru
 
 // Output0c10f58f77a4f9aace3043619f64ad2d1ae24748776e0959650e6ae2f89669aa defines model for Output_0c10f58f77a4f9aace3043619f64ad2d1ae24748776e0959650e6ae2f89669aa.
 type Output0c10f58f77a4f9aace3043619f64ad2d1ae24748776e0959650e6ae2f89669aa struct {
-	AuthenticationMode *string    `json:"authenticationMode,omitempty"`
-	CheckedAt          *time.Time `json:"checkedAt,omitempty"`
-	McpUrl             *string    `json:"mcpUrl,omitempty"`
-	NamespaceId        *string    `json:"namespaceId,omitempty"`
-	Revision           *int64     `json:"revision,omitempty"`
-	Status             *string    `json:"status,omitempty"`
+	AuthenticationMode *string                                                                   `json:"authenticationMode,omitempty"`
+	CheckedAt          *time.Time                                                                `json:"checkedAt,omitempty"`
+	Diagnostics        *[]Output05e2e06090792e708a801d0bf6f6f07e07aeccbc425cbaac03b005d0435bce9f `json:"diagnostics,omitempty"`
+	McpUrl             *string                                                                   `json:"mcpUrl,omitempty"`
+	NamespaceId        *string                                                                   `json:"namespaceId,omitempty"`
+	Revision           *int64                                                                    `json:"revision,omitempty"`
+	Status             *string                                                                   `json:"status,omitempty"`
 }
 
 // Output0d489bb6e8d34088f812c6b2a93a0c83b9a5f8fd2ac13b17094145376c09065b defines model for Output_0d489bb6e8d34088f812c6b2a93a0c83b9a5f8fd2ac13b17094145376c09065b.
@@ -2039,6 +2066,24 @@ type Wire08938620e84156f14c3eb03478de7df19afa5374952a4abae29cf28f9d58f8f5 struct
 	Version *string `json:"version,omitempty"`
 }
 
+// Wire08c593184c4048f2bddba07e35c6a5f0997025db31f42890c3ea9913a9905327 defines model for Wire_08c593184c4048f2bddba07e35c6a5f0997025db31f42890c3ea9913a9905327.
+type Wire08c593184c4048f2bddba07e35c6a5f0997025db31f42890c3ea9913a9905327 struct {
+	Column      *string                                                               `json:"column,omitempty"`
+	Description *string                                                               `json:"description,omitempty"`
+	Table       *Wire12ce0db881ffcda07d01cce88d519bb49ade97ff374e07e7576c936ddd0794b6 `json:"table,omitempty"`
+}
+
+// Wire091194e49085cc2a27986a3bd316bf3e4363141dfbb99ab4b2fa18370c6cdb88 defines model for Wire_091194e49085cc2a27986a3bd316bf3e4363141dfbb99ab4b2fa18370c6cdb88.
+type Wire091194e49085cc2a27986a3bd316bf3e4363141dfbb99ab4b2fa18370c6cdb88 struct {
+	ExpiresAt          *time.Time                                                              `json:"expiresAt,omitempty"`
+	Items              *[]Wire08c593184c4048f2bddba07e35c6a5f0997025db31f42890c3ea9913a9905327 `json:"items,omitempty"`
+	MetadataComplete   *bool                                                                   `json:"metadataComplete,omitempty"`
+	NextCursor         *string                                                                 `json:"nextCursor,omitempty"`
+	NextMetadataCursor *string                                                                 `json:"nextMetadataCursor,omitempty"`
+	SnapshotId         *string                                                                 `json:"snapshotId,omitempty"`
+	Total              *int64                                                                  `json:"total,omitempty"`
+}
+
 // Wire09df33dcbf2664a7a55ef590811d92c59af059f56498ed2e491a1182fd8d8b07 defines model for Wire_09df33dcbf2664a7a55ef590811d92c59af059f56498ed2e491a1182fd8d8b07.
 type Wire09df33dcbf2664a7a55ef590811d92c59af059f56498ed2e491a1182fd8d8b07 struct {
 	ExcludeDefault *bool   `json:"excludeDefault,omitempty"`
@@ -2131,6 +2176,15 @@ type Wire0f93686c6382f8ae45e9a8242477ce457b683d146b3dd9716ec8115d7beef8d2Entity1
 // Wire0f93686c6382f8ae45e9a8242477ce457b683d146b3dd9716ec8115d7beef8d2_Entity defines model for Wire0f93686c6382f8ae45e9a8242477ce457b683d146b3dd9716ec8115d7beef8d2.Entity.
 type Wire0f93686c6382f8ae45e9a8242477ce457b683d146b3dd9716ec8115d7beef8d2_Entity struct {
 	union json.RawMessage
+}
+
+// Wire12ce0db881ffcda07d01cce88d519bb49ade97ff374e07e7576c936ddd0794b6 defines model for Wire_12ce0db881ffcda07d01cce88d519bb49ade97ff374e07e7576c936ddd0794b6.
+type Wire12ce0db881ffcda07d01cce88d519bb49ade97ff374e07e7576c936ddd0794b6 struct {
+	Catalog *string `json:"catalog,omitempty"`
+	Comment *string `json:"comment,omitempty"`
+	Name    *string `json:"name,omitempty"`
+	Schema  *string `json:"schema,omitempty"`
+	Type    *string `json:"type,omitempty"`
 }
 
 // Wire136fdd6e98366655d5a5095e8c68f1bcac5a96b892272257e0a31875c4ad186c defines model for Wire_136fdd6e98366655d5a5095e8c68f1bcac5a96b892272257e0a31875c4ad186c.
@@ -5681,6 +5735,12 @@ type POSTv1studiosdkconnectorsSchemasJSONBody struct {
 	Name  string                                                                 `json:"name"`
 }
 
+// POSTv1studiosdkconnectorsSearchJSONBody defines parameters for POSTv1studiosdkconnectorsSearch.
+type POSTv1studiosdkconnectorsSearchJSONBody struct {
+	Input *InputF872de79731bc1d102b5adc2b4c7d56070e350ad89954031d5753585b448295c `json:"input,omitempty"`
+	Name  string                                                                 `json:"name"`
+}
+
 // POSTv1studiosdkconnectorsTableJSONBody defines parameters for POSTv1studiosdkconnectorsTable.
 type POSTv1studiosdkconnectorsTableJSONBody struct {
 	Input Input8a771218c929de9ad6df8d7f26a11916c0d2c478600a618560aef8cdaa883cf6 `json:"input"`
@@ -6359,6 +6419,9 @@ type POSTv1studiosdkconnectorsListJSONRequestBody POSTv1studiosdkconnectorsListJ
 
 // POSTv1studiosdkconnectorsSchemasJSONRequestBody defines body for POSTv1studiosdkconnectorsSchemas for application/json ContentType.
 type POSTv1studiosdkconnectorsSchemasJSONRequestBody POSTv1studiosdkconnectorsSchemasJSONBody
+
+// POSTv1studiosdkconnectorsSearchJSONRequestBody defines body for POSTv1studiosdkconnectorsSearch for application/json ContentType.
+type POSTv1studiosdkconnectorsSearchJSONRequestBody POSTv1studiosdkconnectorsSearchJSONBody
 
 // POSTv1studiosdkconnectorsTableJSONRequestBody defines body for POSTv1studiosdkconnectorsTable for application/json ContentType.
 type POSTv1studiosdkconnectorsTableJSONRequestBody POSTv1studiosdkconnectorsTableJSONBody
@@ -15488,6 +15551,14 @@ type ClientInterface interface {
 	// Takes a body of the `application/json` content type.
 	POSTv1studiosdkconnectorsSchemas(ctx context.Context, body POSTv1studiosdkconnectorsSchemasJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// POSTv1studiosdkconnectorsSearchWithBody performs a POST /v1/studio/sdk/connectors.search (the `POSTv1studiosdkconnectorsSearch` operationId) request,
+	// with any type of body and a specified content type.
+	POSTv1studiosdkconnectorsSearchWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// POSTv1studiosdkconnectorsSearch performs a POST /v1/studio/sdk/connectors.search (the `POSTv1studiosdkconnectorsSearch` operationId) request.
+	// Takes a body of the `application/json` content type.
+	POSTv1studiosdkconnectorsSearch(ctx context.Context, body POSTv1studiosdkconnectorsSearchJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// POSTv1studiosdkconnectorsTableWithBody performs a POST /v1/studio/sdk/connectors.table (the `POSTv1studiosdkconnectorsTable` operationId) request,
 	// with any type of body and a specified content type.
 	POSTv1studiosdkconnectorsTableWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -17061,6 +17132,34 @@ func (c *Client) POSTv1studiosdkconnectorsSchemasWithBody(ctx context.Context, c
 // Takes a body of the `application/json` content type.
 func (c *Client) POSTv1studiosdkconnectorsSchemas(ctx context.Context, body POSTv1studiosdkconnectorsSchemasJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewPOSTv1studiosdkconnectorsSchemasRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// POSTv1studiosdkconnectorsSearchWithBody performs a POST /v1/studio/sdk/connectors.search (the `POSTv1studiosdkconnectorsSearch` operationId) request,
+// with any type of body and a specified content type.
+func (c *Client) POSTv1studiosdkconnectorsSearchWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPOSTv1studiosdkconnectorsSearchRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// POSTv1studiosdkconnectorsSearch performs a POST /v1/studio/sdk/connectors.search (the `POSTv1studiosdkconnectorsSearch` operationId) request.
+// Takes a body of the `application/json` content type.
+func (c *Client) POSTv1studiosdkconnectorsSearch(ctx context.Context, body POSTv1studiosdkconnectorsSearchJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPOSTv1studiosdkconnectorsSearchRequest(c.Server, body)
 	if err != nil {
 		return nil, err
 	}
@@ -20580,6 +20679,46 @@ func NewPOSTv1studiosdkconnectorsSchemasRequestWithBody(server string, contentTy
 	return req, nil
 }
 
+// NewPOSTv1studiosdkconnectorsSearchRequest calls the generic POSTv1studiosdkconnectorsSearch builder with application/json body
+func NewPOSTv1studiosdkconnectorsSearchRequest(server string, body POSTv1studiosdkconnectorsSearchJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewPOSTv1studiosdkconnectorsSearchRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewPOSTv1studiosdkconnectorsSearchRequestWithBody constructs an http.Request for the POSTv1studiosdkconnectorsSearch method, with any body, and a specified content type
+func NewPOSTv1studiosdkconnectorsSearchRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v1/studio/sdk/connectors.search")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewPOSTv1studiosdkconnectorsTableRequest calls the generic POSTv1studiosdkconnectorsTable builder with application/json body
 func NewPOSTv1studiosdkconnectorsTableRequest(server string, body POSTv1studiosdkconnectorsTableJSONRequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
@@ -23988,6 +24127,16 @@ type ClientWithResponsesInterface interface {
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	POSTv1studiosdkconnectorsSchemasWithResponse(ctx context.Context, body POSTv1studiosdkconnectorsSchemasJSONRequestBody, reqEditors ...RequestEditorFn) (*POSTv1studiosdkconnectorsSchemasResponse, error)
 
+	// POSTv1studiosdkconnectorsSearchWithBodyWithResponse performs a POST /v1/studio/sdk/connectors.search (the `POSTv1studiosdkconnectorsSearch` operationId) request,
+	// with any type of body and a specified content type.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	POSTv1studiosdkconnectorsSearchWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*POSTv1studiosdkconnectorsSearchResponse, error)
+
+	// POSTv1studiosdkconnectorsSearchWithResponse performs a POST /v1/studio/sdk/connectors.search (the `POSTv1studiosdkconnectorsSearch` operationId) request.
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	POSTv1studiosdkconnectorsSearchWithResponse(ctx context.Context, body POSTv1studiosdkconnectorsSearchJSONRequestBody, reqEditors ...RequestEditorFn) (*POSTv1studiosdkconnectorsSearchResponse, error)
+
 	// POSTv1studiosdkconnectorsTableWithBodyWithResponse performs a POST /v1/studio/sdk/connectors.table (the `POSTv1studiosdkconnectorsTable` operationId) request,
 	// with any type of body and a specified content type.
 	//
@@ -26098,6 +26247,47 @@ func (r POSTv1studiosdkconnectorsSchemasResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r POSTv1studiosdkconnectorsSchemasResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type POSTv1studiosdkconnectorsSearchResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Wire091194e49085cc2a27986a3bd316bf3e4363141dfbb99ab4b2fa18370c6cdb88
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r POSTv1studiosdkconnectorsSearchResponse) GetJSON200() *Wire091194e49085cc2a27986a3bd316bf3e4363141dfbb99ab4b2fa18370c6cdb88 {
+	return r.JSON200
+}
+
+// GetBody returns the raw response body bytes
+func (r POSTv1studiosdkconnectorsSearchResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r POSTv1studiosdkconnectorsSearchResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r POSTv1studiosdkconnectorsSearchResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r POSTv1studiosdkconnectorsSearchResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -29312,6 +29502,28 @@ func (c *ClientWithResponses) POSTv1studiosdkconnectorsSchemasWithResponse(ctx c
 	return ParsePOSTv1studiosdkconnectorsSchemasResponse(rsp)
 }
 
+// POSTv1studiosdkconnectorsSearchWithBodyWithResponse performs a POST /v1/studio/sdk/connectors.search (the `POSTv1studiosdkconnectorsSearch` operationId) request,
+// with any type of body and a specified content type.
+//
+// Returns a wrapper object for the known response body format(s).
+func (c *ClientWithResponses) POSTv1studiosdkconnectorsSearchWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*POSTv1studiosdkconnectorsSearchResponse, error) {
+	rsp, err := c.POSTv1studiosdkconnectorsSearchWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePOSTv1studiosdkconnectorsSearchResponse(rsp)
+}
+
+// POSTv1studiosdkconnectorsSearchWithResponse performs a POST /v1/studio/sdk/connectors.search (the `POSTv1studiosdkconnectorsSearch` operationId) request.
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+func (c *ClientWithResponses) POSTv1studiosdkconnectorsSearchWithResponse(ctx context.Context, body POSTv1studiosdkconnectorsSearchJSONRequestBody, reqEditors ...RequestEditorFn) (*POSTv1studiosdkconnectorsSearchResponse, error) {
+	rsp, err := c.POSTv1studiosdkconnectorsSearch(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePOSTv1studiosdkconnectorsSearchResponse(rsp)
+}
+
 // POSTv1studiosdkconnectorsTableWithBodyWithResponse performs a POST /v1/studio/sdk/connectors.table (the `POSTv1studiosdkconnectorsTable` operationId) request,
 // with any type of body and a specified content type.
 //
@@ -31543,6 +31755,32 @@ func ParsePOSTv1studiosdkconnectorsSchemasResponse(rsp *http.Response) (*POSTv1s
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
 		var dest Wire8a9cf29086a80cb7cabcdebcdf40aa1d03da579d5b4d6608dcb4a7446bcf710d
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParsePOSTv1studiosdkconnectorsSearchResponse parses an HTTP response from a POSTv1studiosdkconnectorsSearchWithResponse call
+func ParsePOSTv1studiosdkconnectorsSearchResponse(rsp *http.Response) (*POSTv1studiosdkconnectorsSearchResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &POSTv1studiosdkconnectorsSearchResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Wire091194e49085cc2a27986a3bd316bf3e4363141dfbb99ab4b2fa18370c6cdb88
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}

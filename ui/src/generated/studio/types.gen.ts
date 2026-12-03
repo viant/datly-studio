@@ -676,6 +676,19 @@ export type InputF6Abd760Eaa656C6D1E877B74B78Fff88645Ce1566Dbb6449894Bd0462Ac22C
     versionNo?: number;
 };
 
+export type InputF872De79731Bc1D102B5Adc2B4C7D56070E350Ad89954031D5753585B448295c = {
+    catalog?: string;
+    columnTerms?: Array<string> | null;
+    cursor?: string;
+    descriptionTerms?: Array<string> | null;
+    limit?: number;
+    metadataCursor?: string;
+    refresh?: boolean;
+    schema?: string;
+    search?: string;
+    table?: string;
+};
+
 export type InputFbe063B0Dffe21F52C69687522Edb79A427791Ea48E91E51705A9B76A1B8B60b = {
     beforeId?: number;
     from?: string;
@@ -710,6 +723,17 @@ export type Output056A233E996244D253928B99E6335Fa0Dfcab4B0Aa7E8Ffd7A088546A10A64
     revision?: number;
 };
 
+export type Output05E2E06090792E708A801D0Bf6F6F07E07Aeccbc425Cbaac03B005D0435Bce9f = {
+    code?: string;
+    column?: number;
+    field?: string;
+    hint?: string;
+    line?: number;
+    message?: string;
+    severity?: string;
+    stage?: string;
+};
+
 export type Output06244387C0C9169E9E2Dd8C303D1B08D7C46Bddec31314Baa7Fdae523Ab96371 = {
     completedAt?: string | null;
     completedCases?: number;
@@ -739,6 +763,7 @@ export type Output06244387C0C9169E9E2Dd8C303D1B08D7C46Bddec31314Baa7Fdae523Ab963
 export type Output0C10F58F77A4F9Aace3043619F64Ad2D1Ae24748776E0959650E6Ae2F89669Aa = {
     authenticationMode?: string;
     checkedAt?: string;
+    diagnostics?: Array<Output05E2E06090792E708A801D0Bf6F6F07E07Aeccbc425Cbaac03B005D0435Bce9f> | null;
     mcpUrl?: string;
     namespaceId?: string;
     revision?: number;
@@ -1565,6 +1590,22 @@ export type Wire08938620E84156F14C3Eb03478De7Df19Afa5374952A4Abae29Cf28F9D58F8F5
     version?: string;
 };
 
+export type Wire08C593184C4048F2Bddba07E35C6A5F0997025Db31F42890C3Ea9913A9905327 = {
+    column?: string;
+    description?: string;
+    table?: Wire12Ce0Db881Ffcda07D01Cce88D519Bb49Ade97Ff374E07E7576C936Ddd0794B6;
+};
+
+export type Wire091194E49085Cc2A27986A3Bd316Bf3E4363141Dfbb99Ab4B2Fa18370C6Cdb88 = {
+    expiresAt?: string;
+    items?: Array<Wire08C593184C4048F2Bddba07E35C6A5F0997025Db31F42890C3Ea9913A9905327> | null;
+    metadataComplete?: boolean;
+    nextCursor?: string;
+    nextMetadataCursor?: string;
+    snapshotId?: string;
+    total?: number;
+};
+
 export type Wire09Df33Dcbf2664A7A55Ef590811D92C59Af059F56498Ed2E491A1182Fd8D8B07 = {
     excludeDefault?: boolean;
     name?: string;
@@ -1618,6 +1659,14 @@ export type Wire0F93686C6382F8Ae45E9A8242477Ce457B683D146B3Dd9716Ec8115D7Beef8D2
     entity?: Wire517B25Ae3A6A1221520076308B5E6474437Dc4Fcead897Aa4Ecfa71Bf21374De | null;
     id?: string;
     label?: string;
+};
+
+export type Wire12Ce0Db881Ffcda07D01Cce88D519Bb49Ade97Ff374E07E7576C936Ddd0794B6 = {
+    catalog?: string;
+    comment?: string;
+    name?: string;
+    schema?: string;
+    type?: string;
 };
 
 export type Wire136Fdd6E98366655D5A5095E8C68F1Bcac5A96B892272257E0A31875C4Ad186c = {
@@ -4694,6 +4743,25 @@ export type PostV1StudioSdkConnectorsSchemasResponses = {
 };
 
 export type PostV1StudioSdkConnectorsSchemasResponse = PostV1StudioSdkConnectorsSchemasResponses[keyof PostV1StudioSdkConnectorsSchemasResponses];
+
+export type PostV1StudioSdkConnectorsSearchData = {
+    body: {
+        input?: InputF872De79731Bc1D102B5Adc2B4C7D56070E350Ad89954031D5753585B448295c;
+        name: string;
+    };
+    path?: never;
+    query?: never;
+    url: '/v1/studio/sdk/connectors.search';
+};
+
+export type PostV1StudioSdkConnectorsSearchResponses = {
+    /**
+     * Success response
+     */
+    200: Wire091194E49085Cc2A27986A3Bd316Bf3E4363141Dfbb99Ab4B2Fa18370C6Cdb88;
+};
+
+export type PostV1StudioSdkConnectorsSearchResponse = PostV1StudioSdkConnectorsSearchResponses[keyof PostV1StudioSdkConnectorsSearchResponses];
 
 export type PostV1StudioSdkConnectorsTableData = {
     body: {

@@ -43,6 +43,7 @@ import (
 	connectorget "github.com/viant/datly-studio/studio/connectors/get"
 	connectors "github.com/viant/datly-studio/studio/connectors/reader"
 	connectorschemas "github.com/viant/datly-studio/studio/connectors/schemas"
+	connectorsearch "github.com/viant/datly-studio/studio/connectors/search"
 	connectortable "github.com/viant/datly-studio/studio/connectors/table"
 	connectortables "github.com/viant/datly-studio/studio/connectors/tables"
 	connectortest "github.com/viant/datly-studio/studio/connectors/test"
@@ -242,6 +243,15 @@ func run(ctx context.Context, output string) error {
 	}
 	connectorCreate, err := compile(reflect.TypeFor[connectorcreate.ConnectorComponent](), reflect.TypeFor[connectorcreate.ConnectorCreateInput](),
 		reflect.TypeFor[connectorcreate.ConnectorCreateOutput](), resources, types, codec)
+	if err != nil {
+		return err
+	}
+	connectorSearchHandler, err := (connectorsearch.Component{}).DatlyHandler("NewSearch")()
+	if err != nil {
+		return err
+	}
+	connectorSearch, err := compile(reflect.TypeFor[connectorsearch.Component](), reflect.TypeFor[connectorsearch.Input](),
+		reflect.TypeFor[connectorsearch.Output](), resources, types, codec, connectorSearchHandler)
 	if err != nil {
 		return err
 	}
@@ -934,7 +944,7 @@ func run(ctx context.Context, output string) error {
 
 	document, err := (openapi.Generator{}).Generate(ctx, openapi.Request{
 		Info:       openapi3.Info{Title: "Datly Studio SDK", Version: "1.0.0"},
-		Components: []*registry.RegisteredComponent{componentDelete, versionDelete, auditexportComponent, auditstatusComponent, auditconfigureComponent, auditlistComponent, auth, namedPolicy, policyGet, policyContext, policyCreate, policyReplace, authorizationCheck, accessList, accessGet, accessContext, accessReplace, aclList, aclDelete, aclUpsert, codecTypes, predicateTypes, predicateGet, predicateCreate, predicateUpdate, predicateDelete, predicateList, connectorList, connectorOne, connectorCreate, connectorDiscover, connectorSchemas, connectorTables, connectorTable, connectorTest, connectorTestSQL, previewExecution, connectorActivate, connectorDelete, connectorDisable, connectorUpdate, namespaceList, namespaceOne, namespaceCreate, namespaceDelete, namespaceUpdate, namespaceSettingsGet, namespaceSettingsUpdate, namespaceSkillList, namespaceSkillGet, namespaceSkillCreate, namespaceSkillUpdate, namespaceSkillDelete, namespaceSkillRevisions, namespaceSkillPublish, namespaceSkillUnpublish, reportList, reportOne, reportCreate, reportUpdate, publicationOne, publicationHistory, publicationPublish, publicationRollback, publicationUnpublish, versionOne, versionCreate, versionClone, versionLoad, versionArchive, versionInspect, versionApply, versionBuilder, versionValidate, versionTestView, versionTestRelation, versionTestCompose, versionWarmup, scheduleget, schedulesave, scheduledelete, versionPage, versionExport, versionDescriptor, versionDownload, resourceSnapshot, resourceUpsertFile, resourceDeleteFile, resourceUpsertFolder, resourceDeleteFolder, resourceUpsertSkill, resourceDeleteSkill, warmupOne, warmupPage, runtimeStatus},
+		Components: []*registry.RegisteredComponent{componentDelete, versionDelete, auditexportComponent, auditstatusComponent, auditconfigureComponent, auditlistComponent, auth, namedPolicy, policyGet, policyContext, policyCreate, policyReplace, authorizationCheck, accessList, accessGet, accessContext, accessReplace, aclList, aclDelete, aclUpsert, codecTypes, predicateTypes, predicateGet, predicateCreate, predicateUpdate, predicateDelete, predicateList, connectorList, connectorOne, connectorCreate, connectorDiscover, connectorSearch, connectorSchemas, connectorTables, connectorTable, connectorTest, connectorTestSQL, previewExecution, connectorActivate, connectorDelete, connectorDisable, connectorUpdate, namespaceList, namespaceOne, namespaceCreate, namespaceDelete, namespaceUpdate, namespaceSettingsGet, namespaceSettingsUpdate, namespaceSkillList, namespaceSkillGet, namespaceSkillCreate, namespaceSkillUpdate, namespaceSkillDelete, namespaceSkillRevisions, namespaceSkillPublish, namespaceSkillUnpublish, reportList, reportOne, reportCreate, reportUpdate, publicationOne, publicationHistory, publicationPublish, publicationRollback, publicationUnpublish, versionOne, versionCreate, versionClone, versionLoad, versionArchive, versionInspect, versionApply, versionBuilder, versionValidate, versionTestView, versionTestRelation, versionTestCompose, versionWarmup, scheduleget, schedulesave, scheduledelete, versionPage, versionExport, versionDescriptor, versionDownload, resourceSnapshot, resourceUpsertFile, resourceDeleteFile, resourceUpsertFolder, resourceDeleteFolder, resourceUpsertSkill, resourceDeleteSkill, warmupOne, warmupPage, runtimeStatus},
 		Routes: []spec.RouteRef{
 			{Method: "POST", Path: "/v1/studio/sdk/components.delete"},
 			{Method: "POST", Path: "/v1/studio/sdk/versions.delete"},
@@ -970,6 +980,7 @@ func run(ctx context.Context, output string) error {
 			{Method: "POST", Path: "/v1/studio/sdk/connectors.get"},
 			{Method: "POST", Path: "/v1/studio/sdk/connectors.create"},
 			{Method: "POST", Path: "/v1/studio/sdk/connectors.schemas"},
+			{Method: "POST", Path: "/v1/studio/sdk/connectors.search"},
 			{Method: "POST", Path: "/v1/studio/sdk/connectors.discover"},
 			{Method: "POST", Path: "/v1/studio/sdk/audit.status"},
 			{Method: "POST", Path: "/v1/studio/sdk/audit.configure"},

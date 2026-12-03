@@ -1116,6 +1116,15 @@ var postV1StudioSdkConnectorsSchemas = (options) => (options.client ?? client).p
     ...options.headers
   }
 });
+var postV1StudioSdkConnectorsSearch = (options) => (options.client ?? client).post({
+  security: [{ scheme: "bearer", type: "http" }],
+  url: "/v1/studio/sdk/connectors.search",
+  ...options,
+  headers: {
+    "Content-Type": "application/json",
+    ...options.headers
+  }
+});
 var postV1StudioSdkConnectorsTable = (options) => (options.client ?? client).post({
   security: [{ scheme: "bearer", type: "http" }],
   url: "/v1/studio/sdk/connectors.table",
@@ -1672,6 +1681,7 @@ export {
   postV1StudioSdkConnectorsGet,
   postV1StudioSdkConnectorsList,
   postV1StudioSdkConnectorsSchemas,
+  postV1StudioSdkConnectorsSearch,
   postV1StudioSdkConnectorsTable,
   postV1StudioSdkConnectorsTables,
   postV1StudioSdkConnectorsTest,
