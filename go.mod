@@ -12,15 +12,15 @@ require (
 	github.com/oapi-codegen/runtime v1.7.0
 	github.com/stretchr/testify v1.12.1
 	github.com/viant/bigquery v0.5.5-0.20261112202235-311cfdbb627f
-	github.com/viant/bindly v0.5.1-0.20261118030149-d9141ec9af96
-	github.com/viant/datly v1.1.1-0.20261119180304-bbbaacaa2e78
+	github.com/viant/bindly v0.5.1-0.20261203100205-86f9d1e94dfc
+	github.com/viant/datly v1.1.1-0.20261203202604-f042d4dc9941
 	github.com/viant/jsonrpc v0.25.2-0.20261113180529-6b4100cf455d
 	github.com/viant/mcp v0.24.2-0.20261116165220-428f5da35f09
-	github.com/viant/mcp-protocol v0.19.2-0.20261114220942-9489f5fccb2b
+	github.com/viant/mcp-protocol v0.19.2-0.20261120030440-3a539e7c1818
 	github.com/viant/scy v0.35.1-0.20260914041206-699e6c909726
-	github.com/viant/sqlx v0.26.2-0.20261113035407-72a9f0c3efba
+	github.com/viant/sqlx v0.26.2-0.20261203202408-0fdd91cf9553
 	github.com/viant/x v0.6.1-0.20261106041415-0487ec66884b
-	github.com/viant/xdatly v1.0.1-0.20261119180022-ca086e831377
+	github.com/viant/xdatly v1.0.1-0.20261120212912-e82b9d2b3724
 	github.com/viant/xunsafe v0.11.1
 	go.yaml.in/yaml/v3 v3.0.5
 	golang.org/x/mod v0.38.0
@@ -93,7 +93,7 @@ require (
 	github.com/golang/protobuf v1.5.4 // indirect
 	github.com/google/s2a-go v0.1.9 // indirect
 	github.com/google/uuid v1.6.0
-	github.com/googleapis/enterprise-certificate-proxy v0.3.16 // indirect
+	github.com/googleapis/enterprise-certificate-proxy v0.3.17 // indirect
 	github.com/googleapis/gax-go/v2 v2.22.0 // indirect
 	github.com/grpc-ecosystem/grpc-gateway/v2 v2.29.0 // indirect
 	github.com/jmespath/go-jmespath v0.4.0 // indirect
@@ -125,7 +125,7 @@ require (
 	github.com/viant/sqlparser v0.13.2-0.20261116181906-966687e8c8a7
 	github.com/viant/structology v0.10.2-0.20261116121336-d1368d5fc29c // indirect
 	github.com/viant/structql v0.5.5-0.20261012183420-6a47e96ff5b5 // indirect
-	github.com/viant/tagly v0.4.2-0.20261118043522-59b70f8850c5
+	github.com/viant/tagly v0.4.2-0.20261130182428-31f894572d63
 	github.com/viant/toolbox v0.39.0 // indirect
 	github.com/viant/velty v0.4.1-0.20260915052314-fca47c0595f8 // indirect
 	github.com/viant/xlsy v0.3.2-0.20261116092351-baa9ff16d7d4 // indirect
@@ -156,12 +156,12 @@ require (
 	golang.org/x/sys v0.47.0 // indirect
 	golang.org/x/text v0.41.0 // indirect
 	golang.org/x/time v0.15.0 // indirect
-	google.golang.org/api v0.283.0
+	google.golang.org/api v0.288.0
 	google.golang.org/appengine/v2 v2.0.2 // indirect
 	google.golang.org/genproto v0.0.0-20260526163538-3dc84a4a5aaa // indirect
 	google.golang.org/genproto/googleapis/api v0.0.0-20260526163538-3dc84a4a5aaa // indirect
-	google.golang.org/genproto/googleapis/rpc v0.0.0-20260526163538-3dc84a4a5aaa // indirect
-	google.golang.org/grpc v1.81.1 // indirect
+	google.golang.org/genproto/googleapis/rpc v0.0.0-20260630182238-925bb5da69e7 // indirect
+	google.golang.org/grpc v1.82.0 // indirect
 	google.golang.org/protobuf v1.36.11 // indirect
 	gopkg.in/yaml.v2 v2.4.0 // indirect
 	gopkg.in/yaml.v3 v3.0.1 // indirect
