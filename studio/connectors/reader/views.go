@@ -9,7 +9,9 @@ import (
 
 // Connector is generated canonical view metadata for connector.
 type Connector struct {
-	Name              string          `json:"name" sqlx:"name,required=true,primaryKey=true"`
+	ScopeId           string          `json:"scopeId,omitempty" sqlx:"scope_id"`
+	NamespaceName     *string         `json:"namespaceName,omitempty" sqlx:"namespace_name"`
+	Name              string          `json:"name" sqlx:"name"`
 	Driver            string          `json:"driver" sqlx:"driver,required=true"`
 	DsnConfigured     bool            `json:"dsnConfigured" sqlx:"dsn_configured"`
 	SecretConfigured  bool            `json:"secretConfigured" sqlx:"secret_configured"`

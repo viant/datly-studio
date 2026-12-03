@@ -646,6 +646,7 @@ func (t *Transport) getConnector(ctx context.Context, input, output any) error {
 }
 
 type connectorList struct {
+	IncludeScoped                  bool
 	Query, Status, OwnerID, Driver string
 	Limit, Offset                  int
 }
@@ -665,7 +666,7 @@ func (t *Transport) listConnectors(ctx context.Context, input, output any) error
 	if in.Offset < 0 {
 		in.Offset = 0
 	}
-	items, err := t.readConnectorCatalog(ctx, connectorCatalogRequest{Permission: "view", Query: in.Query, Status: in.Status,
+	items, err := t.readConnectorCatalog(ctx, connectorCatalogRequest{Permission: "view", IncludeScoped: in.IncludeScoped, Query: in.Query, Status: in.Status,
 		OwnerID: in.OwnerID, Driver: in.Driver, Limit: limit, Offset: in.Offset})
 	if err != nil {
 		return internal(err)

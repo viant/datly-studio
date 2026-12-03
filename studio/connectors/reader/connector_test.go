@@ -13,7 +13,9 @@ import (
 
 	requestprovider "github.com/viant/bindly/provider/request"
 	"github.com/viant/bindly/resource"
+	"github.com/viant/datly-studio/internal/connectorkey"
 	"github.com/viant/datly-studio/internal/datatest"
+	"github.com/viant/datly-studio/internal/namespaceaccess"
 	"github.com/viant/datly/bootstrap"
 	gateway "github.com/viant/datly/gateway/http"
 	"github.com/viant/datly/gateway/openapi"
@@ -180,6 +182,47 @@ func TestConnectorListSDKDatlyContract(t *testing.T) {
 	if err != nil || !reflect.DeepEqual(names(other), []string{"beta"}) {
 		t.Fatalf("owner-b connectors=%v err=%v", names(other), err)
 	}
+	t.Run("scoped catalog uses the exact namespace grant before paging", func(t *testing.T) {
+		eastID := namespaceaccess.ID("owner-a", "east")
+		for _, scope := range []string{"east", "west"} {
+			scopeID := namespaceaccess.ID("owner-a", scope)
+			key, keyErr := connectorkey.Local(scopeID, "alpha")
+			if keyErr != nil {
+				t.Fatal(keyErr)
+			}
+
+			_, err := db.ExecContext(ctx, "INSERT INTO namespaces(namespace_id,name,title,owner_id,status,created_at,updated_at) VALUES(?,?,?,'owner-a','active',CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)", scopeID, scope, scope)
+			if err != nil {
+				t.Fatal(err)
+			}
+			_, err = db.ExecContext(ctx, "INSERT INTO connectors(name,driver,owner_id,status,created_at,updated_at) VALUES(?,'sqlite','owner-a','draft','2026-09-18 10:00:00','2026-09-18 10:00:00')", key)
+			if err != nil {
+				t.Fatal(err)
+			}
+		}
+		if _, err := db.ExecContext(ctx, "UPDATE components SET namespace_id=? WHERE id='r-alpha'", eastID); err != nil {
+			t.Fatal(err)
+		}
+		for _, check := range []struct {
+			include bool
+			want    []string
+		}{{false, []string{""}}, {true, []string{eastID, ""}}} {
+			out, err := invokeAs("viewer", map[string]any{"query": "alpha", "includeScoped": check.include})
+			if err != nil {
+				t.Fatal(err)
+			}
+			var scopes []string
+			for _, row := range out.Items {
+				if row.Name != "alpha" {
+					t.Fatalf("unexpected public connector name %q", row.Name)
+				}
+				scopes = append(scopes, row.ScopeId)
+			}
+			if !reflect.DeepEqual(check.want, scopes) {
+				t.Fatalf("includeScoped=%t: scopes=%v", check.include, scopes)
+			}
+		}
+	})
 	if _, err = invokeAs("", map[string]any{}); err == nil {
 		t.Fatal("missing JWT was accepted")
 	}

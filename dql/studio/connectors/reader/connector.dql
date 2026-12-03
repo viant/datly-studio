@@ -15,6 +15,7 @@
 
 #define($_ = $Jwt<string,*jwt.Claims>(header/Authorization).Required().WithCodec(JwtClaim).WithStatusCode(401))
 #define($_ = $Auth<*studioauth.Output>(component/GET:/v1/studio/auth/context).Required().WithPredicate(3, 'handler', 'studioauthorization.ConnectorRead'))
+#define($_ = $IncludeScoped<bool>(body/includeScoped).WithTag('json:"includeScoped,omitempty"').Optional())
 #define($_ = $Query<string>(body/query).WithTag('json:"query"').Optional().WithPredicate(0, 'contains', 'c', 'name').WithPredicate(0, 'contains', 'c', 'description').WithPredicate(0, 'contains', 'c', 'driver').WithPredicate(0, 'contains', 'c', 'owner_id'))
 #define($_ = $Status<string>(body/status).WithTag('json:"status"').Optional().WithPredicate(1, 'equal', 'c', 'status'))
 #define($_ = $OwnerID<string>(body/ownerId).WithTag('json:"ownerId"').Optional().WithPredicate(1, 'equal', 'c', 'owner_id'))
@@ -28,7 +29,7 @@
 #define($_ = $PageOffset<int>(output/body).WithTag('json:"offset"'))
 
 SELECT connectors.*, type(connectors, 'Connector'),
-	   CAST(connectors.name AS string), CAST(connectors.driver AS string),
+	   CAST(connectors.namespace_name AS *string), CAST(connectors.scope_id AS string), CAST(connectors.name AS string), CAST(connectors.driver AS string),
 	   CAST(connectors.dsn_configured AS bool),
 	   CAST(connectors.secret_configured AS bool),
 	   CAST(connectors.description AS *string), CAST(connectors.owner_id AS string),
@@ -37,7 +38,8 @@ SELECT connectors.*, type(connectors, 'Connector'),
 	   CAST(connectors.last_test_status AS *string), CAST(connectors.last_test_error_code AS *string),
 	   CAST(connectors.last_tested_at AS *time.Time), CAST(connectors.etag AS int64),
 	   CAST(connectors.created_at AS time.Time), CAST(connectors.updated_at AS time.Time),
-	   tag(connectors.description, 'json:"description,omitempty"'),
+	   tag(connectors.scope_id, 'json:"scopeId,omitempty"'), tag(connectors.namespace_name, 'json:"namespaceName,omitempty"'),
+       tag(connectors.description, 'json:"description,omitempty"'),
 	   tag(connectors.options_json, 'json:"options,omitempty" sqlx:"options_json,enc=JSON"'),
 	   tag(connectors.last_test_status, 'json:"lastTestStatus,omitempty"'),
 	   tag(connectors.last_test_error_code, 'json:"lastTestErrorCode,omitempty"'),
@@ -49,4 +51,4 @@ FROM (
 ) connectors
 WHERE 1=1
 ${predicate.Builder().CombineAnd($predicate.FilterGroup(3, "AND")).Build("AND")}
-ORDER BY connectors.updated_at DESC, connectors.name ASC
+ORDER BY connectors.updated_at DESC, connectors.scope_id ASC, connectors.name ASC

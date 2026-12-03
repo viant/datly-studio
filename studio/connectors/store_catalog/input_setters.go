@@ -13,6 +13,28 @@ func (input *Input) SetLogicalName(value string) {
 	input.Has.LogicalName = true
 }
 
+func (input *Input) SetIncludeScoped(value bool) {
+	if input == nil {
+		return
+	}
+	input.IncludeScoped = value
+	if input.Has == nil {
+		input.Has = &InputHas{}
+	}
+	input.Has.IncludeScoped = true
+}
+
+func (input *Input) SetForView(value bool) {
+	if input == nil {
+		return
+	}
+	input.ForView = value
+	if input.Has == nil {
+		input.Has = &InputHas{}
+	}
+	input.Has.ForView = true
+}
+
 func (input *Input) SetScopeId(value string) {
 	if input == nil {
 		return
@@ -88,17 +110,6 @@ func (input *Input) SetSubject(value string) {
 		input.Has = &InputHas{}
 	}
 	input.Has.Subject = true
-}
-
-func (input *Input) SetForView(value bool) {
-	if input == nil {
-		return
-	}
-	input.ForView = value
-	if input.Has == nil {
-		input.Has = &InputHas{}
-	}
-	input.Has.ForView = true
 }
 
 func (input *Input) SetScoped(value bool) {

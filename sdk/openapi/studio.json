@@ -9049,8 +9049,15 @@
           "name": {
             "type": "string"
           },
+          "namespaceName": {
+            "type": "string",
+            "nullable": true
+          },
           "options": {},
           "ownerId": {
+            "type": "string"
+          },
+          "scopeId": {
             "type": "string"
           },
           "secretConfigured": {
@@ -11659,6 +11666,9 @@
               "type": "string"
             },
             "nullable": true
+          },
+          "canCreateConnector": {
+            "type": "boolean"
           },
           "canManage": {
             "type": "boolean"
@@ -14543,6 +14553,9 @@
                       "type": "string"
                     },
                     "nullable": true
+                  },
+                  "includeScoped": {
+                    "type": "boolean"
                   },
                   "limit": {
                     "type": "integer",

@@ -10,6 +10,7 @@ import (
 // StoredConnector is generated canonical view metadata for connector.
 type StoredConnector struct {
 	ScopeId           string          `json:"scopeId" sqlx:"scope_id"`
+	NamespaceName     *string         `json:"namespaceName" sqlx:"namespace_name"`
 	NamespaceOwner    *string         `json:"namespaceOwner" sqlx:"namespace_owner"`
 	NamespaceGrants   *string         `json:"namespaceGrants" sqlx:"namespace_grants"`
 	Name              string          `json:"name" sqlx:"name"`

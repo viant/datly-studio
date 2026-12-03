@@ -170,6 +170,11 @@ func TestNamespaceReaderUsesVerifiedTypedScope(t *testing.T) {
 		if readErr != nil || !reflect.DeepEqual(names(output), check.want) {
 			t.Fatalf("%s input=%v namespaces=%v err=%v", check.subject, check.input, names(output), readErr)
 		}
+		for _, row := range output.Items {
+			if want := row.OwnerId == check.subject; row.CanCreateConnector != want {
+				t.Fatalf("connector creation in %s for %s: got %t want %t", row.Name, check.subject, row.CanCreateConnector, want)
+			}
+		}
 	}
 	for _, check := range []struct {
 		subject string

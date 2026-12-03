@@ -29,6 +29,9 @@ export default function connectorBehavior() {
     const {discovery={},...other}=options||{};
     return {catalogRows:(discovery.catalogs||[]).map(name=>({name})),schemaRows:(discovery.schemas||[]).map(item=>({catalog:item.catalog||'',name:item.name})),options:JSON.stringify(other,null,2)};
   }
+  function identity({scopeId, name}) {
+    return scopeId ? {scopeId, name} : {name};
+  }
   function saveRequest(form) {
     const name = (form.name || '').trim();
     if (!/^[a-z][a-z0-9_-]{0,127}$/i.test(name)) throw new Error('Use a connector name beginning with a letter; letters, numbers, underscores, and dashes are allowed.');
@@ -48,7 +51,8 @@ export default function connectorBehavior() {
     if (!form.editing || url || form.clearSecret || referenceChanged) {
       input.secretRef = form.clearSecret ? '' : url ? url + (key ? '|' + key : '') : reference;
     }
-    return form.editing ? {operation: 'update', parameters: {name, input: {...input, etag: form.etag}}} : {operation: 'create', parameters: {name, ...input}};
+    const target = identity({scopeId:form.scopeId, name});
+    return form.editing ? {operation: 'update', parameters: {...target, input: {...input, etag: form.etag}}} : {operation: 'create', parameters: {...target, ...input}};
   }
-  return {yamlPatch, saveRequest, discoveryDraft};
+  return {identity, yamlPatch, saveRequest, discoveryDraft};
 }

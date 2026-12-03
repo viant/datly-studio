@@ -3816,8 +3816,10 @@ type Wire7f614c3079e0f6cdc356ae6e7e44a326c9b77ae75d9bed109251680a65f23b71 struct
 	LastTestStatus    *string     `json:"lastTestStatus,omitempty"`
 	LastTestedAt      *time.Time  `json:"lastTestedAt,omitempty"`
 	Name              *string     `json:"name,omitempty"`
+	NamespaceName     *string     `json:"namespaceName,omitempty"`
 	Options           interface{} `json:"options,omitempty"`
 	OwnerId           *string     `json:"ownerId,omitempty"`
+	ScopeId           *string     `json:"scopeId,omitempty"`
 	SecretConfigured  *bool       `json:"secretConfigured,omitempty"`
 	Status            *string     `json:"status,omitempty"`
 	UpdatedAt         *time.Time  `json:"updatedAt,omitempty"`
@@ -4971,21 +4973,22 @@ type WireDda9a7e06f8980ccc3d0d82eca41c2ab29259e1288943f9b5f95b433a84a7179_Items_
 
 // WireDdb0758361d7645100d4271bb6abcc08e955d5bf64bce42081793c40d1a24231 defines model for Wire_ddb0758361d7645100d4271bb6abcc08e955d5bf64bce42081793c40d1a24231.
 type WireDdb0758361d7645100d4271bb6abcc08e955d5bf64bce42081793c40d1a24231 struct {
-	AllowedRoles *[]string  `json:"allowedRoles,omitempty"`
-	CanManage    *bool      `json:"canManage,omitempty"`
-	CreatedAt    *time.Time `json:"createdAt,omitempty"`
-	Description  *string    `json:"description,omitempty"`
-	Etag         *int64     `json:"etag,omitempty"`
-	ManagerRoles *[]string  `json:"managerRoles,omitempty"`
-	McpEnabled   *bool      `json:"mcpEnabled,omitempty"`
-	McpPort      *int64     `json:"mcpPort,omitempty"`
-	Name         *string    `json:"name,omitempty"`
-	NamespaceId  *string    `json:"namespaceId,omitempty"`
-	OwnerId      *string    `json:"ownerId,omitempty"`
-	Status       *string    `json:"status,omitempty"`
-	Title        *string    `json:"title,omitempty"`
-	UpdatedAt    *time.Time `json:"updatedAt,omitempty"`
-	Visibility   *string    `json:"visibility,omitempty"`
+	AllowedRoles       *[]string  `json:"allowedRoles,omitempty"`
+	CanCreateConnector *bool      `json:"canCreateConnector,omitempty"`
+	CanManage          *bool      `json:"canManage,omitempty"`
+	CreatedAt          *time.Time `json:"createdAt,omitempty"`
+	Description        *string    `json:"description,omitempty"`
+	Etag               *int64     `json:"etag,omitempty"`
+	ManagerRoles       *[]string  `json:"managerRoles,omitempty"`
+	McpEnabled         *bool      `json:"mcpEnabled,omitempty"`
+	McpPort            *int64     `json:"mcpPort,omitempty"`
+	Name               *string    `json:"name,omitempty"`
+	NamespaceId        *string    `json:"namespaceId,omitempty"`
+	OwnerId            *string    `json:"ownerId,omitempty"`
+	Status             *string    `json:"status,omitempty"`
+	Title              *string    `json:"title,omitempty"`
+	UpdatedAt          *time.Time `json:"updatedAt,omitempty"`
+	Visibility         *string    `json:"visibility,omitempty"`
 }
 
 // WireDdc8f3519e98b687e03e321d69e1dab9d279d6f41fcef8b1c25d52a95b4f51bd defines model for Wire_ddc8f3519e98b687e03e321d69e1dab9d279d6f41fcef8b1c25d52a95b4f51bd.
@@ -5725,14 +5728,15 @@ type POSTv1studiosdkconnectorsGetJSONBody struct {
 
 // POSTv1studiosdkconnectorsListJSONBody defines parameters for POSTv1studiosdkconnectorsList.
 type POSTv1studiosdkconnectorsListJSONBody struct {
-	Driver  *string   `json:"driver,omitempty"`
-	Fields  *[]string `json:"fields,omitempty"`
-	Limit   *int64    `json:"limit,omitempty"`
-	Offset  *int64    `json:"offset,omitempty"`
-	OrderBy *string   `json:"orderBy,omitempty"`
-	OwnerId *string   `json:"ownerId,omitempty"`
-	Query   *string   `json:"query,omitempty"`
-	Status  *string   `json:"status,omitempty"`
+	Driver        *string   `json:"driver,omitempty"`
+	Fields        *[]string `json:"fields,omitempty"`
+	IncludeScoped *bool     `json:"includeScoped,omitempty"`
+	Limit         *int64    `json:"limit,omitempty"`
+	Offset        *int64    `json:"offset,omitempty"`
+	OrderBy       *string   `json:"orderBy,omitempty"`
+	OwnerId       *string   `json:"ownerId,omitempty"`
+	Query         *string   `json:"query,omitempty"`
+	Status        *string   `json:"status,omitempty"`
 }
 
 // POSTv1studiosdkconnectorsSchemasJSONBody defines parameters for POSTv1studiosdkconnectorsSchemas.

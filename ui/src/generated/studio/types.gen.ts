@@ -2840,8 +2840,10 @@ export type Wire7F614C3079E0F6Cdc356Ae6E7E44A326C9B77Ae75D9Bed109251680A65F23B71
     lastTestStatus?: string | null;
     lastTestedAt?: string | null;
     name?: string;
+    namespaceName?: string | null;
     options?: unknown;
     ownerId?: string;
+    scopeId?: string;
     secretConfigured?: boolean;
     status?: string;
     updatedAt?: string;
@@ -3604,6 +3606,7 @@ export type WireDda9A7E06F8980Ccc3D0D82Eca41C2Ab29259E1288943F9B5F95B433A84A7179
 
 export type WireDdb0758361D7645100D4271Bb6Abcc08E955D5Bf64Bce42081793C40D1A24231 = {
     allowedRoles?: Array<string> | null;
+    canCreateConnector?: boolean;
     canManage?: boolean;
     createdAt?: string;
     description?: string | null;
@@ -4710,6 +4713,7 @@ export type PostV1StudioSdkConnectorsListData = {
     body?: {
         driver?: string;
         fields?: Array<string> | null;
+        includeScoped?: boolean;
         limit?: number;
         offset?: number;
         orderBy?: string;

@@ -1,11 +1,13 @@
 window:
   windowKey: connectors
+  on: [{event: onInit, handler: management.initialize}]
   schemas:
     connectorIdentity:
       type: object
       required: [name, etag]
       additionalProperties: false
       properties:
+        scopeId: {type: string}
         name: {type: string}
         etag: {type: integer}
   resourceModels:
@@ -13,6 +15,7 @@ window:
       schemaRef: connectorIdentity
       write: {mode: full}
       fields:
+        scopeId: {read: scopeId, write: scopeId}
         name: {read: name, write: name}
         etag: {read: etag, write: etag}
   view:
@@ -58,6 +61,7 @@ window:
               - id: lastTestStatus
                 name: Connectivity
                 badge: {field: lastTestStatus, replaceValue: true, valueMap: {passed: passed, failed: failed}, toneMap: {passed: positive, failed: danger}}
+              - {id: scopeId, name: Scope, on: [{event: onValue, handler: management.connectorScope}]}
               - {id: test, name: '', type: button, icon: refresh, tooltip: Test, width: 36, cellProperties: {aria-label: Test}, disabledWhen: {dataSourceRef: connector_state, selector: pending, equals: true}, on: [{event: onClick, handler: management.testConnector}]}
               - {id: edit, name: '', type: button, icon: edit, tooltip: Edit, width: 36, cellProperties: {aria-label: Edit}, disabledWhen: {dataSourceRef: connector_state, selector: pending, equals: true}, on: [{event: onClick, handler: management.editConnector}]}
               - {id: toggle, name: Connection, type: button, icon: power, pressedWhenValue: active, tooltip: Activate or disable, width: 100, cellProperties: {aria-label: Activate or disable}, disabledWhen: {dataSourceRef: connector_state, selector: pending, equals: true}, on: [{event: onValue, handler: management.connectorStatus}, {event: onProperties, handler: management.connectorState}, {event: onClick, handler: management.toggleConnector}]}
@@ -70,6 +74,7 @@ window:
       content:
         id: connector-delete-confirmation
         items:
+          - {id: scopeLabel, label: Scope, dataField: scopeLabel, type: text, readOnly: true}
           - {id: name, label: Connector to delete, dataField: name, type: text, readOnly: true}
           - {id: outcome, label: Outcome, dataField: outcome, type: textarea, readOnly: true}
       actions:
@@ -84,6 +89,16 @@ window:
         id: connector-form
         items:
           - {id: outcome, label: Outcome, dataField: outcome, type: textarea, readOnly: true}
+          - {id: scopeLabel, label: Scope, dataField: scopeLabel, type: text, readOnly: true, visibleWhen: {selector: editing, equals: true}}
+          - id: scopeId
+            label: Scope
+            dataField: scopeId
+            type: select
+            visibleWhen: {selector: editing, equals: false}
+            optionsDataSourceRef: connector_scopes
+            optionValueField: scopeId
+            optionLabelField: display
+            optionsFetchMode: never
           - {id: name, label: Name, dataField: name, type: text, readOnlyWhen: {selector: editing, when: true}}
           - id: driver
             label: Driver
@@ -138,7 +153,7 @@ dataSources:
     cardinality: collection
     selectionMode: single
     selectors: {data: items}
-    uniqueKey: [{field: name}]
+    uniqueKey: [{field: scopeId}, {field: name}]
     paging: {enabled: true, openEnded: true, size: 25, parameters: {page: offset, size: limit}}
     backend: {kind: mcp_tool, method: studio.sdk.connectors.list}
     cache: {enabled: false}
@@ -150,5 +165,16 @@ dataSources:
   connector_state:
     id: connector_state
     cardinality: object
+    backend: {kind: inline, rows: []}
+    cache: {enabled: false}
+  connector_namespaces:
+    id: connector_namespaces
+    cardinality: object
+    backend: {kind: mcp_tool, method: studio.sdk.namespaces.list}
+    cache: {enabled: false}
+  connector_scopes:
+    id: connector_scopes
+    cardinality: collection
+    uniqueKey: [{field: id}]
     backend: {kind: inline, rows: []}
     cache: {enabled: false}
