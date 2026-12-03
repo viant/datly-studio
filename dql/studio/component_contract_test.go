@@ -27,7 +27,7 @@ func TestGeneratedPackagesMatchCanonicalInventory(t *testing.T) {
 		"component_parameters": true, "component_cube_configs": true, "component_mcp_exposures": true,
 		"component_resource_files": true, "component_resource_folders": true, "component_skill_roots": true,
 		"runtime_generations": true, "component_warmup_runs": true, "component_publications": true, "component_acl": true,
-		"component_publication_events": true,
+		"component_publication_events": true, "component_warmup_schedules": true,
 		// Cohesive graphs own these tables without one package per table.
 		"component_deletions":              true,
 		"artifact_release":                 true,
