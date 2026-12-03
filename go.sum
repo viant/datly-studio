@@ -1421,6 +1421,8 @@ github.com/viant/bindly v0.5.1-0.20261118030149-d9141ec9af96 h1:OgPZCWkryXbTvFBH
 github.com/viant/bindly v0.5.1-0.20261118030149-d9141ec9af96/go.mod h1:EW0VJdpEj5HT7KIfP5ACy3CzUK801emt3ZMI8K6LqJI=
 github.com/viant/bindly v0.5.1-0.20261124233754-ed0b94afa48f h1:SmpvATvyGQm4TanBegnO6KDeBXnp04H6DdpCd7xydhU=
 github.com/viant/bindly v0.5.1-0.20261124233754-ed0b94afa48f/go.mod h1:EW0VJdpEj5HT7KIfP5ACy3CzUK801emt3ZMI8K6LqJI=
+github.com/viant/bindly v0.5.1-0.20261203100205-86f9d1e94dfc h1:LpFWck6OtkjnVwd6WXIlhKFPq9j8s40KfYWuRnqBy/g=
+github.com/viant/bindly v0.5.1-0.20261203100205-86f9d1e94dfc/go.mod h1:xkaosOXPjVZxYDMLty0EPBwgJB3DP0pDQPN8Tzog1ms=
 github.com/viant/bintly v0.2.0 h1:vmsDUh/+V2a1zDc2YL4SpwoUG9m/7zYKxB8Yw10D2Sk=
 github.com/viant/bintly v0.2.0/go.mod h1:IpiWi1GsRJebOKID8b65euhXMg4FPvfGUvLntaSt7I8=
 github.com/viant/datly v1.1.1-0.20261015003331-f8fe295597c2 h1:CPd0Ie6sC5zF0J1KOfLcybKljyAv0WfxheXzsiIIo+Y=
@@ -1505,6 +1507,8 @@ github.com/viant/datly v1.1.1-0.20261119180304-bbbaacaa2e78 h1:zYXFAKiigpFgkQPhK
 github.com/viant/datly v1.1.1-0.20261119180304-bbbaacaa2e78/go.mod h1:W5cK6ctGeIna1TioFKPF13vTqAW8EDhgoCovsR7QfNw=
 github.com/viant/datly v1.1.1-0.20261203011828-1901af4d9ec5 h1:ynMIh88r/m7A/7btgBWWQqCfiNsXpryk+yC3NABZuPg=
 github.com/viant/datly v1.1.1-0.20261203011828-1901af4d9ec5/go.mod h1:QtDxUX/wQ96qQ+QFlpdmbJz8NuJVsC6TUS8stIa2ZmQ=
+github.com/viant/datly v1.1.1-0.20261203202604-f042d4dc9941 h1:EMC4f5/S1hJ3A4/A33G62/fjRBcMRfcTR40wnf+3OVI=
+github.com/viant/datly v1.1.1-0.20261203202604-f042d4dc9941/go.mod h1:8+WcFlbxTs8jrU8qWcD/hQUbW4EDcSH4GDBbDwfhcAA=
 github.com/viant/embedius v0.5.8-0.20261108015858-2dbb2e0a515a h1:eXzl4VD68u7buXfxTortru6xKjVtC6XPEcJHmDER92I=
 github.com/viant/embedius v0.5.8-0.20261108015858-2dbb2e0a515a/go.mod h1:BkCf4YWLtLF079Px+UKzDzigdKQX5uEfCpsFOxUpkMs=
 github.com/viant/forge v0.3.45-0.20261015011117-38bb1cf13641 h1:yA6VXuZfTdnbkxDY3MN6NKiKavfsg/fjxQmlKqS5KDw=
@@ -1691,6 +1695,8 @@ github.com/viant/sqlx v0.26.2-0.20261113032921-3a1b8706fee7 h1:jRlPGWpxMK5hLi6KO
 github.com/viant/sqlx v0.26.2-0.20261113032921-3a1b8706fee7/go.mod h1:WMpHEeUsJW26BVr/3pVshoWIdgJb4XNkGH7GN4u0OsM=
 github.com/viant/sqlx v0.26.2-0.20261113035407-72a9f0c3efba h1:ea330HhOcfxXijQOE9lOLlpZxYs30PUoGPYeOMQsDUw=
 github.com/viant/sqlx v0.26.2-0.20261113035407-72a9f0c3efba/go.mod h1:WMpHEeUsJW26BVr/3pVshoWIdgJb4XNkGH7GN4u0OsM=
+github.com/viant/sqlx v0.26.2-0.20261203202408-0fdd91cf9553 h1:5Hq19o3kxKyNWi78qJr1m5Wtftf6k45i3SCCIWsvgfg=
+github.com/viant/sqlx v0.26.2-0.20261203202408-0fdd91cf9553/go.mod h1:WMpHEeUsJW26BVr/3pVshoWIdgJb4XNkGH7GN4u0OsM=
 github.com/viant/structology v0.10.1-0.20261014122805-e37281ec0f50 h1:BlcLBwxvvGnlyWIJhQ9guw7owpEoJXKGzPXG9xe2HlA=
 github.com/viant/structology v0.10.1-0.20261014122805-e37281ec0f50/go.mod h1:sNNuCH9Zt+QUNeV1slf/QKBdOdUIj0AVdhDFR09+8Ig=
 github.com/viant/structology v0.10.1-0.20261015025741-5750986d416b h1:zhC5trcDODkp2n7qr8OnP1/VFvH1XGnNEel6J0QXluM=
@@ -1727,6 +1733,8 @@ github.com/viant/tagly v0.4.2-0.20261118043522-59b70f8850c5 h1:HqMX0b+7raf/SdcIr
 github.com/viant/tagly v0.4.2-0.20261118043522-59b70f8850c5/go.mod h1:PauQQkHmAvL5lFGr4gIgi+PE0aUPggBIBYN34sX2Oes=
 github.com/viant/tagly v0.4.2-0.20261120031257-b562b1198c35 h1:mghl3UY2cgTMapMDilXOmZvU/YlHdbI8Uht8+hIxwx0=
 github.com/viant/tagly v0.4.2-0.20261120031257-b562b1198c35/go.mod h1:6Ouh7p/TNXAaxh/WImC6/HLHhnhTcQ3lVlsg7RUUpW4=
+github.com/viant/tagly v0.4.2-0.20261130182428-31f894572d63 h1:eEJG/A3x4kJ+1cKgjA57lj9bikpwed0cqL+0+a0chqo=
+github.com/viant/tagly v0.4.2-0.20261130182428-31f894572d63/go.mod h1:6Ouh7p/TNXAaxh/WImC6/HLHhnhTcQ3lVlsg7RUUpW4=
 github.com/viant/toolbox v0.24.0/go.mod h1:OxMCG57V0PXuIP2HNQrtJf2CjqdmbrOx5EkMILuUhzM=
 github.com/viant/toolbox v0.34.5/go.mod h1:OxMCG57V0PXuIP2HNQrtJf2CjqdmbrOx5EkMILuUhzM=
 github.com/viant/toolbox v0.39.0 h1:za80N68bwfMNbdt9MbzegGY/4j6GWaMR2Pk/edl7jmI=

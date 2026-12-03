@@ -12,13 +12,13 @@ require (
 	github.com/oapi-codegen/runtime v1.7.0
 	github.com/stretchr/testify v1.12.1
 	github.com/viant/bigquery v0.5.5-0.20261112202235-311cfdbb627f
-	github.com/viant/bindly v0.5.1-0.20261124233754-ed0b94afa48f
-	github.com/viant/datly v1.1.1-0.20261203011828-1901af4d9ec5
+	github.com/viant/bindly v0.5.1-0.20261203100205-86f9d1e94dfc
+	github.com/viant/datly v1.1.1-0.20261203202604-f042d4dc9941
 	github.com/viant/jsonrpc v0.25.2-0.20261113180529-6b4100cf455d
 	github.com/viant/mcp v0.24.2-0.20261116165220-428f5da35f09
 	github.com/viant/mcp-protocol v0.19.2-0.20261120030440-3a539e7c1818
 	github.com/viant/scy v0.35.1-0.20260914041206-699e6c909726
-	github.com/viant/sqlx v0.26.2-0.20261113035407-72a9f0c3efba
+	github.com/viant/sqlx v0.26.2-0.20261203202408-0fdd91cf9553
 	github.com/viant/x v0.6.1-0.20261106041415-0487ec66884b
 	github.com/viant/xdatly v1.0.1-0.20261120212912-e82b9d2b3724
 	github.com/viant/xunsafe v0.11.1
@@ -125,7 +125,7 @@ require (
 	github.com/viant/sqlparser v0.13.2-0.20261116181906-966687e8c8a7
 	github.com/viant/structology v0.10.2-0.20261116121336-d1368d5fc29c // indirect
 	github.com/viant/structql v0.5.5-0.20261012183420-6a47e96ff5b5 // indirect
-	github.com/viant/tagly v0.4.2-0.20261120031257-b562b1198c35
+	github.com/viant/tagly v0.4.2-0.20261130182428-31f894572d63
 	github.com/viant/toolbox v0.39.0 // indirect
 	github.com/viant/velty v0.4.1-0.20260915052314-fca47c0595f8 // indirect
 	github.com/viant/xlsy v0.3.2-0.20261116092351-baa9ff16d7d4 // indirect
