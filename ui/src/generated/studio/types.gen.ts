@@ -2840,8 +2840,10 @@ export type Wire7F614C3079E0F6Cdc356Ae6E7E44A326C9B77Ae75D9Bed109251680A65F23B71
     lastTestStatus?: string | null;
     lastTestedAt?: string | null;
     name?: string;
+    namespaceName?: string | null;
     options?: unknown;
     ownerId?: string;
+    scopeId?: string;
     secretConfigured?: boolean;
     status?: string;
     updatedAt?: string;
@@ -4710,6 +4712,7 @@ export type PostV1StudioSdkConnectorsListData = {
     body?: {
         driver?: string;
         fields?: Array<string> | null;
+        includeScoped?: boolean;
         limit?: number;
         offset?: number;
         orderBy?: string;

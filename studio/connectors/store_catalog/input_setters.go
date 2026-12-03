@@ -2,6 +2,17 @@
 
 package store_catalog
 
+func (input *Input) SetIncludeScoped(value bool) {
+	if input == nil {
+		return
+	}
+	input.IncludeScoped = value
+	if input.Has == nil {
+		input.Has = &InputHas{}
+	}
+	input.Has.IncludeScoped = true
+}
+
 func (input *Input) SetForView(value bool) {
 	if input == nil {
 		return

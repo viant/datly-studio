@@ -180,6 +180,37 @@ func TestConnectorListSDKDatlyContract(t *testing.T) {
 	if err != nil || !reflect.DeepEqual(names(other), []string{"beta"}) {
 		t.Fatalf("owner-b connectors=%v err=%v", names(other), err)
 	}
+	t.Run("scoped catalog uses the exact namespace grant before paging", func(t *testing.T) {
+		for _, scope := range []string{"east", "west"} {
+			_, err := db.ExecContext(ctx, "INSERT INTO namespaces(namespace_id,name,title,owner_id,status,created_at,updated_at) VALUES(?,?,?,'owner-a','active',CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)", scope, scope, scope)
+			if err != nil {
+				t.Fatal(err)
+			}
+			_, err = db.ExecContext(ctx, "INSERT INTO connectors(scope_id,name,driver,owner_id,status,created_at,updated_at) VALUES(?,'alpha','sqlite','owner-a','draft','2026-09-18 10:00:00','2026-09-18 10:00:00')", scope)
+			if err != nil {
+				t.Fatal(err)
+			}
+		}
+		if _, err := db.ExecContext(ctx, "UPDATE components SET namespace_id='east' WHERE id='r-alpha'"); err != nil {
+			t.Fatal(err)
+		}
+		for _, check := range []struct {
+			include bool
+			want    []string
+		}{{false, []string{""}}, {true, []string{"east", ""}}} {
+			out, err := invokeAs("viewer", map[string]any{"query": "alpha", "includeScoped": check.include})
+			if err != nil {
+				t.Fatal(err)
+			}
+			var scopes []string
+			for _, row := range out.Items {
+				scopes = append(scopes, row.ScopeId)
+			}
+			if !reflect.DeepEqual(check.want, scopes) {
+				t.Fatalf("includeScoped=%t: scopes=%v", check.include, scopes)
+			}
+		}
+	})
 	if _, err = invokeAs("", map[string]any{}); err == nil {
 		t.Fatal("missing JWT was accepted")
 	}

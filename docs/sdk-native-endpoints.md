@@ -348,6 +348,12 @@ and JSON options retain the SDK wire shape. SQLite tests cover 137-row paging,
 owner/delegated scope, revocation, deleted-report grants, HTTP, OpenAPI and
 MCP redaction.
 
+An unqualified `connectors.list` returns global bindings. With
+`includeScoped: true`, the catalog also returns readable local bindings in active
+namespaces, applying visibility before pagination. Local rows carry `scopeId`
+and `namespaceName`. The Connectors window displays the namespace name and sends
+the selected row’s scope ID on reads and mutations. Global actions omit `scopeId`.
+
 `connectors.get` has its own native reader at the SDK POST path. It returns
 one direct connector DTO or 404, derives only `dsnConfigured` and
 `secretConfigured` from server-held material, and uses the same typed ACL

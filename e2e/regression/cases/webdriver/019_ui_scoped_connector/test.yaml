@@ -1,0 +1,86 @@
+init:
+  caseName: ui_scoped_connector
+pipeline:
+  namespace:
+    action: mcp/runner:call
+    url: $nativeMCP
+    bearerTokenSecret: $ownerToken
+    '@name': studio.sdk.namespaces.create
+    allowToolError: false
+    arguments:
+      name: east
+      title: East
+  globalCreate:
+    action: mcp/runner:call
+    url: $nativeMCP
+    bearerTokenSecret: $ownerToken
+    '@name': studio.sdk.connectors.create
+    allowToolError: false
+    arguments:
+      name: ui_scoped_analytics
+      driver: sqlite
+      description: global
+      dsnTemplate: ${runDir}/consumer.db
+  eastCreate:
+    action: mcp/runner:call
+    url: $nativeMCP
+    bearerTokenSecret: $ownerToken
+    '@name': studio.sdk.connectors.create
+    allowToolError: false
+    arguments:
+      name: ui_scoped_analytics
+      driver: sqlite
+      description: east
+      dsnTemplate: ${runDir}/consumer.db
+      scopeId: $namespace.StructuredContent.namespaceId
+  editEast:
+    action: webdriver:run
+    sessionID: $webdriverSessionID
+    autoStart: false
+    browser: chrome
+    failureArtifacts:
+      directory: ${runDir}/artifacts/${caseName}
+    commands:
+      - page.goto("${browserURL}")
+      - page.locator(".studio-nav-connectors").click()
+      - page.getByLabel("Find connector, driver, or owner").fill("ui_scoped_analytics")
+      - page.getByRole("button", "Search").click()
+      - expect(page.locator("xpath://div[@data-forge-container-id='connector-list']//tbody/tr")).toHaveCount(2,15000)
+      - page.locator("xpath://tr[td[normalize-space(.)='east'] and td[normalize-space(.)='ui_scoped_analytics']]//button[@aria-label='Edit']").click()
+      - expect(page.getByLabel("Scope")).toHaveValue("east",15000)
+      - expect(page.getByLabel("Description")).toHaveValue("east",15000)
+      - page.getByLabel("Description").fill("edited east")
+      - page.getByRole("button", "Save & test").click()
+      - expect(page.locator("xpath://tr[td[normalize-space(.)='east']]/td[normalize-space(.)='passed']")).toHaveCount(1,30000)
+      - expect(page.getByLabel("Scope")).toHaveValue("east",15000)
+  eastResult:
+    action: mcp/runner:call
+    url: $nativeMCP
+    bearerTokenSecret: $ownerToken
+    '@name': studio.sdk.connectors.get
+    allowToolError: false
+    arguments:
+      name: ui_scoped_analytics
+      scopeId: $namespace.StructuredContent.namespaceId
+  verifyEast:
+    action: validator:assert
+    actual: $eastResult.StructuredContent
+    expect:
+      description: edited east
+      etag: 2
+      lastTestStatus: passed
+  globalResult:
+    action: mcp/runner:call
+    url: $nativeMCP
+    bearerTokenSecret: $ownerToken
+    '@name': studio.sdk.connectors.get
+    allowToolError: false
+    arguments:
+      name: ui_scoped_analytics
+  verifyGlobal:
+    action: validator:assert
+    actual: $globalResult.StructuredContent
+    expect:
+      description: global
+      etag: 1
+      "@exists@lastTestStatus": false

@@ -18,9 +18,10 @@ const (
 )
 
 type Connector struct {
-	ScopeID string `json:"scopeId,omitempty"`
-	Name    string `json:"name"`
-	Driver  string `json:"driver"`
+	NamespaceName string `json:"namespaceName,omitempty"`
+	ScopeID       string `json:"scopeId,omitempty"`
+	Name          string `json:"name"`
+	Driver        string `json:"driver"`
 	// DSNTemplate is server-only connection material. It is intentionally
 	// omitted from JSON DTOs returned to Forge or other SDK HTTP consumers.
 	DSNTemplate       string          `json:"-"`
@@ -64,14 +65,15 @@ type UpdateConnectorInput struct {
 }
 
 type ListConnectorsInput struct {
-	Query   string   `json:"query,omitempty"`
-	Status  string   `json:"status,omitempty"`
-	OwnerID string   `json:"ownerId,omitempty"`
-	Driver  string   `json:"driver,omitempty"`
-	Fields  []string `json:"fields,omitempty"`
-	OrderBy string   `json:"orderBy,omitempty"`
-	Limit   int      `json:"limit,omitempty"`
-	Offset  int      `json:"offset,omitempty"`
+	IncludeScoped bool     `json:"includeScoped,omitempty"`
+	Query         string   `json:"query,omitempty"`
+	Status        string   `json:"status,omitempty"`
+	OwnerID       string   `json:"ownerId,omitempty"`
+	Driver        string   `json:"driver,omitempty"`
+	Fields        []string `json:"fields,omitempty"`
+	OrderBy       string   `json:"orderBy,omitempty"`
+	Limit         int      `json:"limit,omitempty"`
+	Offset        int      `json:"offset,omitempty"`
 }
 
 type ConnectorPage struct {

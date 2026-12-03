@@ -1,0 +1,1 @@
+Edit and probe one of two same-named connector bindings through the Connectors window.

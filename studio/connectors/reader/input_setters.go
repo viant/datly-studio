@@ -29,6 +29,17 @@ func (input *Input) SetAuth(value *studioauth.Output) {
 	input.Has.Auth = true
 }
 
+func (input *Input) SetIncludeScoped(value bool) {
+	if input == nil {
+		return
+	}
+	input.IncludeScoped = value
+	if input.Has == nil {
+		input.Has = &InputHas{}
+	}
+	input.Has.IncludeScoped = true
+}
+
 func (input *Input) SetQuery(value string) {
 	if input == nil {
 		return

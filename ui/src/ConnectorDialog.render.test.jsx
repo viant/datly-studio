@@ -1,6 +1,6 @@
 import React,{act} from 'react';
 import {test,expect,vi} from 'vitest';
-import {render,screen,waitFor} from '@testing-library/react';
+import {render,screen,waitFor,within} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import ManagementWindowRuntime from './ManagementWindowRuntime.jsx';
 import {managementResourceFixture} from './managementWindowFixture.js';
@@ -121,4 +121,45 @@ test.each(['success','rejection'])('connector pending test disables competing ac
  await user.click(screen.getByRole('button',{name:'Activate or disable',exact:true}));
  await waitFor(()=>expect(screen.getByRole('button',{name:'Activate or disable',exact:true}).textContent).toContain('On'));
  expect(api.fetchMCPDataSource.mock.calls.filter(([source])=>source.backend.method==='studio.sdk.connectors.activate')).toHaveLength(1);
+});
+
+test('scoped row actions retain the clicked binding through reload, status changes and deletion',async()=>{
+ const user=userEvent.setup();
+ const global={...saved,name:'analytics',status:'disabled'};
+ const east={...global,scopeId:'east-id',namespaceName:'east'};
+ const calls=[];
+ const api={readManagementResource:async()=>managementResourceFixture('connectors'),fetchMCPDataSource:async(source,input)=>{
+  const operation=source.backend.method.split('.').pop();
+  calls.push([operation,input]);
+  if(operation==='list')return {items:input.includeScoped?[global,east]:[global]};
+  if(input.scopeId!==east.scopeId)throw Error('Unexpected binding');
+  if(operation==='get')return {...saved,name:east.name,status:east.status};
+  if(operation==='activate')east.status='active';
+  if(operation==='disable')east.status='disabled';
+  if(operation==='test')return {status:'passed'};
+  return east;
+ }};
+ render(<ManagementWindowRuntime api={api} uri="window://datastudio/connectors" instanceKey="scoped-row-actions"/>);
+ const row=()=>screen.getByText('east',{exact:true}).closest('tr');
+ const click=async(label)=>user.click(within(row()).getByRole('button',{name:label,exact:true}));
+ await screen.findByText('east',{exact:true});
+ expect(screen.getByText('Global',{exact:true})).toBeTruthy();
+ await click('Edit');
+ expect((await screen.findByLabelText('Scope',{exact:true})).value).toBe('east');
+ await user.click(screen.getByRole('button',{name:'Reload saved revision'}));
+ await waitFor(()=>expect(screen.getByLabelText('Outcome').value).toContain('Reloaded'));
+ await user.click(screen.getByRole('button',{name:'Cancel'}));
+ await click('Test');
+ await click('Activate or disable');
+ await waitFor(()=>expect(east.status).toBe('active'));
+ await click('Activate or disable');
+ await waitFor(()=>expect(east.status).toBe('disabled'));
+ await click('Delete');
+ expect((await screen.findByLabelText('Scope',{exact:true})).value).toBe('east');
+ await user.click(screen.getByRole('button',{name:'Delete connector',exact:true}));
+ await waitFor(()=>expect(calls.filter(([op])=>op!=='list').map(([op])=>op)).toEqual(['get','get','test','activate','disable','delete']));
+ for(const [op,input] of calls){
+  if(op==='list')expect(input.includeScoped).toBe(true);
+  else expect(input).toMatchObject({scopeId:'east-id',name:'analytics'});
+ }
 });

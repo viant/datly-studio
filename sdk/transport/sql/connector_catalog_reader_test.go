@@ -4,12 +4,13 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
-	"github.com/viant/authz"
-	"github.com/viant/datly-studio/runtime/accessprovider"
 	"path/filepath"
 	"testing"
 	"time"
 
+	"github.com/stretchr/testify/require"
+	"github.com/viant/authz"
+	"github.com/viant/datly-studio/runtime/accessprovider"
 	"github.com/viant/datly-studio/schema"
 	"github.com/viant/datly-studio/sdk"
 	_ "modernc.org/sqlite"
@@ -146,6 +147,56 @@ func TestAdministratorCatalogDoesNotExtendConnectorMutation(t *testing.T) {
 	if err != nil || len(page.Items) != 0 {
 		t.Fatalf("removed administrator catalog: %+v %v", page, err)
 	}
+}
+
+func TestScopedConnectorListVisibilityAndEditAuthority(t *testing.T) {
+	f := newImportFixture(t)
+	connectors := f.client.Connectors()
+	for _, scope := range []string{"east", "central"} {
+		_, err := f.db.ExecContext(f.ctx, "INSERT INTO namespaces(namespace_id,owner_id,name,title,status,created_at,updated_at) VALUES(?,'owner',?,?,'active',?,?)", scope, scope, scope, f.now, f.now)
+		require.NoError(t, err)
+		_, err = f.db.ExecContext(f.ctx, "INSERT INTO connectors(scope_id,name,driver,owner_id,status,etag,created_at,updated_at) VALUES(?,'source','sqlite','owner','active',1,?,?)", scope, f.now, f.now)
+		require.NoError(t, err)
+	}
+	_, err := f.db.ExecContext(f.ctx, "UPDATE components SET namespace_id='east' WHERE id=?", f.report.ID)
+	require.NoError(t, err)
+	_, err = f.db.ExecContext(f.ctx, "INSERT INTO component_acl(report_id,subject_type,subject_id,can_view) VALUES(?,'user','viewer',TRUE)", f.report.ID)
+	require.NoError(t, err)
+	viewer := sdk.WithPrincipal(f.ctx, sdk.Principal{Subject: "viewer"})
+	page, err := connectors.List(viewer, sdk.ListConnectorsInput{})
+	require.NoError(t, err)
+	require.Len(t, page.Items, 1)
+	require.Empty(t, page.Items[0].ScopeID)
+	page, err = connectors.List(viewer, sdk.ListConnectorsInput{IncludeScoped: true})
+	require.NoError(t, err)
+	require.Len(t, page.Items, 2)
+	east, err := connectors.GetScoped(viewer, "east", "source")
+	require.NoError(t, err)
+	global, err := connectors.Get(viewer, "source")
+	require.NoError(t, err)
+	for i, row := range page.Items {
+		require.Equal(t, []string{"", "east"}[i], row.ScopeID)
+		one, err := connectors.List(viewer, sdk.ListConnectorsInput{IncludeScoped: true, Limit: 1, Offset: i})
+		require.NoError(t, err)
+		require.Len(t, one.Items, 1)
+		require.Equal(t, row.ScopeID, one.Items[0].ScopeID)
+	}
+	end, err := connectors.List(viewer, sdk.ListConnectorsInput{IncludeScoped: true, Limit: 1, Offset: 2})
+	require.NoError(t, err)
+	require.Empty(t, end.Items)
+	_, err = connectors.GetScoped(viewer, "central", "source")
+	require.Error(t, err)
+	change := "unauthorized edit"
+	_, err = connectors.UpdateScoped(viewer, "east", "source", sdk.UpdateConnectorInput{ETag: east.ETag, Description: &change})
+	var denied *sdk.Error
+	require.ErrorAs(t, err, &denied)
+	require.Equal(t, sdk.ErrorForbidden, denied.Code)
+	afterEast, err := connectors.GetScoped(viewer, "east", "source")
+	require.NoError(t, err)
+	require.Equal(t, east, afterEast)
+	afterGlobal, err := connectors.Get(viewer, "source")
+	require.NoError(t, err)
+	require.Equal(t, global, afterGlobal)
 }
 
 type catalogAdministratorFacts struct{ facts authz.Facts }

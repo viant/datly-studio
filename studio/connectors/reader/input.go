@@ -9,28 +9,30 @@ import (
 
 // Input is the generated input scaffold for connector.
 type Input struct {
-	Jwt     *jwt.Claims        `codec:"JwtClaim" parameter:"Jwt,kind=header,in=Authorization,dataType=string,errorCode=401,required=true"`
-	Auth    *studioauth.Output `parameter:"Auth,kind=component,in=GET:/v1/studio/auth/context,dataType=*github.com/viant/datly-studio/studio/auth/reader.Output,required=true" predicate:"handler,group=3,github.com/viant/datly-studio/studio/authorization.ConnectorRead"`
-	Query   string             `json:"query" parameter:"Query,kind=body,in=query,dataType=string,required=false" predicate:"contains,c,name" predicate:"contains,c,description" predicate:"contains,c,driver" predicate:"contains,c,owner_id"`
-	Status  string             `json:"status" parameter:"Status,kind=body,in=status,dataType=string,required=false" predicate:"equal,group=1,c,status"`
-	OwnerID string             `json:"ownerId" parameter:"OwnerID,kind=body,in=ownerId,dataType=string,required=false" predicate:"equal,group=1,c,owner_id"`
-	Driver  string             `json:"driver" parameter:"Driver,kind=body,in=driver,dataType=string,required=false" predicate:"equal,group=1,c,driver"`
-	Fields  []string           `json:"fields" parameter:"Fields,kind=body,in=fields,dataType=[]string,required=false,cacheable=false" querySelector:"view=connector,property=fields"`
-	OrderBy string             `json:"orderBy" parameter:"OrderBy,kind=body,in=orderBy,dataType=string,required=false"`
-	Limit   int                `json:"limit" parameter:"Limit,kind=body,in=limit,dataType=int,required=false,cacheable=false" querySelector:"view=connector,property=limit"`
-	Offset  int                `json:"offset" parameter:"Offset,kind=body,in=offset,dataType=int,required=false,cacheable=false" querySelector:"view=connector,property=offset"`
-	Has     *InputHas          `json:"-" setMarker:"true" sqlx:"-" typeName:"InputHas"`
+	Jwt           *jwt.Claims        `codec:"JwtClaim" parameter:"Jwt,kind=header,in=Authorization,dataType=string,errorCode=401,required=true"`
+	Auth          *studioauth.Output `parameter:"Auth,kind=component,in=GET:/v1/studio/auth/context,dataType=*github.com/viant/datly-studio/studio/auth/reader.Output,required=true" predicate:"handler,group=3,github.com/viant/datly-studio/studio/authorization.ConnectorRead"`
+	IncludeScoped bool               `json:"includeScoped,omitempty" parameter:"IncludeScoped,kind=body,in=includeScoped,dataType=bool,required=false"`
+	Query         string             `json:"query" parameter:"Query,kind=body,in=query,dataType=string,required=false" predicate:"contains,c,name" predicate:"contains,c,description" predicate:"contains,c,driver" predicate:"contains,c,owner_id"`
+	Status        string             `json:"status" parameter:"Status,kind=body,in=status,dataType=string,required=false" predicate:"equal,group=1,c,status"`
+	OwnerID       string             `json:"ownerId" parameter:"OwnerID,kind=body,in=ownerId,dataType=string,required=false" predicate:"equal,group=1,c,owner_id"`
+	Driver        string             `json:"driver" parameter:"Driver,kind=body,in=driver,dataType=string,required=false" predicate:"equal,group=1,c,driver"`
+	Fields        []string           `json:"fields" parameter:"Fields,kind=body,in=fields,dataType=[]string,required=false,cacheable=false" querySelector:"view=connector,property=fields"`
+	OrderBy       string             `json:"orderBy" parameter:"OrderBy,kind=body,in=orderBy,dataType=string,required=false"`
+	Limit         int                `json:"limit" parameter:"Limit,kind=body,in=limit,dataType=int,required=false,cacheable=false" querySelector:"view=connector,property=limit"`
+	Offset        int                `json:"offset" parameter:"Offset,kind=body,in=offset,dataType=int,required=false,cacheable=false" querySelector:"view=connector,property=offset"`
+	Has           *InputHas          `json:"-" setMarker:"true" sqlx:"-" typeName:"InputHas"`
 }
 
 type InputHas struct {
-	Jwt     bool
-	Auth    bool
-	Query   bool
-	Status  bool
-	OwnerID bool
-	Driver  bool
-	Fields  bool
-	OrderBy bool
-	Limit   bool
-	Offset  bool
+	Jwt           bool
+	Auth          bool
+	IncludeScoped bool
+	Query         bool
+	Status        bool
+	OwnerID       bool
+	Driver        bool
+	Fields        bool
+	OrderBy       bool
+	Limit         bool
+	Offset        bool
 }

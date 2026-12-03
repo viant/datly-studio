@@ -3816,8 +3816,10 @@ type Wire7f614c3079e0f6cdc356ae6e7e44a326c9b77ae75d9bed109251680a65f23b71 struct
 	LastTestStatus    *string     `json:"lastTestStatus,omitempty"`
 	LastTestedAt      *time.Time  `json:"lastTestedAt,omitempty"`
 	Name              *string     `json:"name,omitempty"`
+	NamespaceName     *string     `json:"namespaceName,omitempty"`
 	Options           interface{} `json:"options,omitempty"`
 	OwnerId           *string     `json:"ownerId,omitempty"`
+	ScopeId           *string     `json:"scopeId,omitempty"`
 	SecretConfigured  *bool       `json:"secretConfigured,omitempty"`
 	Status            *string     `json:"status,omitempty"`
 	UpdatedAt         *time.Time  `json:"updatedAt,omitempty"`
@@ -5725,14 +5727,15 @@ type POSTv1studiosdkconnectorsGetJSONBody struct {
 
 // POSTv1studiosdkconnectorsListJSONBody defines parameters for POSTv1studiosdkconnectorsList.
 type POSTv1studiosdkconnectorsListJSONBody struct {
-	Driver  *string   `json:"driver,omitempty"`
-	Fields  *[]string `json:"fields,omitempty"`
-	Limit   *int64    `json:"limit,omitempty"`
-	Offset  *int64    `json:"offset,omitempty"`
-	OrderBy *string   `json:"orderBy,omitempty"`
-	OwnerId *string   `json:"ownerId,omitempty"`
-	Query   *string   `json:"query,omitempty"`
-	Status  *string   `json:"status,omitempty"`
+	Driver        *string   `json:"driver,omitempty"`
+	Fields        *[]string `json:"fields,omitempty"`
+	IncludeScoped *bool     `json:"includeScoped,omitempty"`
+	Limit         *int64    `json:"limit,omitempty"`
+	Offset        *int64    `json:"offset,omitempty"`
+	OrderBy       *string   `json:"orderBy,omitempty"`
+	OwnerId       *string   `json:"ownerId,omitempty"`
+	Query         *string   `json:"query,omitempty"`
+	Status        *string   `json:"status,omitempty"`
 }
 
 // POSTv1studiosdkconnectorsSchemasJSONBody defines parameters for POSTv1studiosdkconnectorsSchemas.

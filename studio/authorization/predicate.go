@@ -363,16 +363,16 @@ func connectorCriteria(ctx context.Context, input any, nameColumn, ownerColumn, 
 	if err != nil {
 		return nil, err
 	}
-	namespaceFilter := ""
-	if exact, ok := input.(interface{ ConnectorReadScope() *string }); ok && exact.ConnectorReadScope() != nil {
-		if *exact.ConnectorReadScope() == "" {
+	if exact, ok := input.(interface{ ConnectorReadScope() *string }); ok {
+		if scope := exact.ConnectorReadScope(); scope != nil && *scope == "" {
 			return nil, &xresponse.Error{Code: 400, Cause: errors.New("local connector scopeId is required")}
 		}
-		namespaceFilter = " AND studio_auth_report.namespace_id=connectors.scope_id"
 	}
 	if (permission == permissionView || permission == "can_run") && namespacevisibility.IsAdministrator(ctx, subject) {
 		return &xpredicate.Criteria{Expression: "1 = 1"}, nil
 	}
+	// List and exact get evaluate each stored binding under the same ACL.
+	const namespaceFilter = " AND (connectors.scope_id='' OR studio_auth_report.namespace_id=connectors.scope_id)"
 	return connectorCriteriaForSubject(subject, nameColumn, ownerColumn, permission, namespaceFilter), nil
 }
 
