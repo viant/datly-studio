@@ -13,6 +13,7 @@ import (
 	"testing"
 
 	"github.com/viant/authz"
+	"github.com/viant/datly-studio/internal/datatest"
 	"github.com/viant/forge/backend/artifactcohort"
 	contract "github.com/viant/forge/backend/artifactrelease"
 )
@@ -20,7 +21,7 @@ import (
 func TestImmutableBindingsStageWithChannelCAS(t *testing.T) {
 	ctx := context.Background()
 	db, store, current, bundle := releaseFixture(t)
-	seedBindingReader(ctx, t, db)
+	datatest.SeedReleaseBindingReader(ctx, t, db, 7)
 	binding := releasevalue.ComponentBinding{Root: bundle.Roots[0], DataSourceID: "rows", ComponentKind: "dynamic", ComponentID: "reader", ComponentRevision: "7", Method: http.MethodGet, Route: "/rows", SchemaFingerprint: strings.Repeat("b", 64), ContentFingerprint: strings.Repeat("c", 64)}
 	next, err := contract.PreparePromotion(current, 0, bundle)
 	if err != nil {
@@ -83,7 +84,7 @@ func TestImmutableBindingsStageWithChannelCAS(t *testing.T) {
 func TestReleaseJSONColumnsValidateValuesAcrossMySQLFormatting(t *testing.T) {
 	ctx := context.Background()
 	db, store, current, bundle := releaseFixture(t)
-	seedBindingReader(ctx, t, db)
+	datatest.SeedReleaseBindingReader(ctx, t, db, 7)
 	binding := releasevalue.ComponentBinding{Root: bundle.Roots[0], DataSourceID: "rows", ComponentKind: "dynamic", ComponentID: "reader", ComponentRevision: "7", Method: http.MethodGet, Route: "/rows", SchemaFingerprint: strings.Repeat("b", 64), ContentFingerprint: strings.Repeat("c", 64)}
 	deps := []authz.NamedDependency{
 		{Resource: authz.Resource{Tenant: "tenant", Kind: "policy", ID: "operators", Version: "logical"}, Revision: 1},
@@ -183,28 +184,10 @@ func TestReleaseJSONColumnsValidateValuesAcrossMySQLFormatting(t *testing.T) {
 	}
 }
 
-// Real managed source rows are required by native binding persistence. The
-// fingerprints remain producer proof; this fixture supplies the referenced
-// catalog identity so the persistence contract can enforce deletion integrity.
-func seedBindingReader(ctx context.Context, t *testing.T, db *sql.DB) {
-	t.Helper()
-	ns := strings.Repeat("d", 64)
-	statements := []string{
-		`INSERT INTO connectors(name,driver,owner_id,status,etag,created_at,updated_at) VALUES('binding','sqlite','actor','active',1,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)`,
-		`INSERT INTO namespaces(namespace_id,owner_id,name,title,status,etag,created_at,updated_at) VALUES('` + ns + `','actor','general','General','active',1,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)`,
-		`INSERT INTO components(id,namespace_id,namespace,slug,title,owner_id,status,default_connector_name,component_scope,component_name,last_version_no,etag,created_at,updated_at) VALUES('reader','` + ns + `','general','reader','Reader','actor','active','binding','fixture','reader',7,1,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)`,
-		`INSERT INTO component_versions(report_id,namespace_id,version_no,state,authoring_mode,component_spec_json,spec_format_version,spec_hash,type_manifest_json,compile_status,datly_version,compiler_version,source_revision,created_by,created_at) VALUES('reader','` + ns + `',7,'draft','dql','{}','studio.v1','fixture','{}','pending','v1','studio.v1',1,'actor',CURRENT_TIMESTAMP)`,
-	}
-	for _, statement := range statements {
-		if _, err := db.ExecContext(ctx, statement); err != nil {
-			t.Fatal(err)
-		}
-	}
-}
 func TestStageRejectsDeletedDynamicVersion(t *testing.T) {
 	ctx := context.Background()
 	db, store, current, bundle := releaseFixture(t)
-	seedBindingReader(ctx, t, db)
+	datatest.SeedReleaseBindingReader(ctx, t, db, 7)
 	if _, err := db.ExecContext(ctx, "DELETE FROM component_versions WHERE report_id='reader' AND version_no=7"); err != nil {
 		t.Fatal(err)
 	}

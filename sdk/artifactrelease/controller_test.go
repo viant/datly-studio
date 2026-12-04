@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/stretchr/testify/require"
 	"github.com/viant/authz"
 	"github.com/viant/datly-studio/internal/datatest"
 	"github.com/viant/datly-studio/schema"
@@ -478,4 +479,64 @@ func TestControllerPublishesExactBundleAndRollsBackWithoutRecompiling(t *testing
 	if err != nil || len(withdrawn.Selections) != 0 {
 		t.Fatalf("fresh Publisher resurrected archived recipient: %+v %v", withdrawn, err)
 	}
+	t.Run("same channel name in workspace and namespace scopes", func(t *testing.T) {
+		allowPublish, revokeDuringPrepare = true, false
+		legacyInput := contract.PublishInput{Namespace: "demo", Name: "bounded", Public: true, Roots: []artifactcohort.RootRef{root(1)}}
+		legacy, err := controller.Publish(ctx, legacyInput)
+		require.NoError(t, err)
+		localInput := legacyInput
+		localInput.Scope = contract.ScopeNamespace
+		localInput.Roots = []artifactcohort.RootRef{root(2)}
+		local, err := controller.Publish(ctx, localInput)
+		require.NoError(t, err)
+		require.Empty(t, legacy.Channel.Key.Scope)
+		require.Equal(t, contract.ScopeNamespace, local.Channel.Key.Scope)
+		require.NotEqual(t, contract.ReleasePublicCohortName(legacy.Channel.Key), contract.ReleasePublicCohortName(local.Channel.Key))
+		var physicalScopes int
+		require.NoError(t, db.QueryRowContext(ctx, "SELECT COUNT(DISTINCT scope_id) FROM artifact_release_channels WHERE name = ?", legacyInput.Name).Scan(&physicalScopes))
+		require.Equal(t, 2, physicalScopes)
+		for _, tc := range []struct{ scope, hash string }{{"", legacy.Bundle.Hash}, {contract.ScopeGlobal, legacy.Bundle.Hash}, {contract.ScopeNamespace, local.Bundle.Hash}} {
+			list, err := controller.List(ctx, contract.ListInput{Namespace: "demo", Scope: tc.scope})
+			require.NoError(t, err)
+			var matches []string
+			for _, row := range list.Channels {
+				if row.Channel.Key.Name == legacyInput.Name {
+					matches = append(matches, row.Channel.ActiveBundleHash)
+				}
+			}
+			require.Equal(t, []string{tc.hash}, matches)
+			history, err := controller.History(ctx, contract.HistoryInput{Namespace: "demo", Name: legacyInput.Name, Scope: tc.scope})
+			require.NoError(t, err)
+			require.Len(t, history.Entries, 1)
+			require.Equal(t, tc.hash, history.Entries[0].BundleHash)
+		}
+		_, err = controller.Promote(ctx, contract.PromoteInput{Namespace: "demo", Name: legacyInput.Name, BundleHash: legacy.Bundle.Hash, ExpectedRevision: 1, Scope: contract.ScopeNamespace})
+		require.Error(t, err, "the local channel cannot promote a bundle stored only in the workspace family")
+		require.NoError(t, restarted.Recover(ctx))
+		snapshot, err := restarted.ActiveSnapshot(ctx)
+		require.NoError(t, err)
+		var keys []contract.Key
+		for _, selection := range snapshot.Selections {
+			if selection.Channel.Key.Name == legacyInput.Name {
+				keys = append(keys, selection.Channel.Key)
+			}
+		}
+		require.ElementsMatch(t, []contract.Key{legacy.Channel.Key, local.Channel.Key}, keys)
+		// Crash after staging a namespace-local update to the same bundle. A
+		// delayed worker from the global family cannot acknowledge this intent.
+		localStore := store.NamespaceReleaseStore()
+		next, err := contract.PreparePromotion(local.Channel, local.Channel.Revision, *local.Bundle)
+		require.NoError(t, err)
+		id, err := localStore.StageRevisionWithBindingsAndDependencies(ctx, local.Channel, next, *local.Bundle, nil, nil)
+		require.NoError(t, err)
+		require.Error(t, store.CompleteRevision(ctx, legacy.Channel.Key, legacy.Channel.Revision, id))
+		require.NoError(t, restarted.Recover(ctx))
+		recovered, err := localStore.Channel(ctx, local.Channel.Key)
+		require.NoError(t, err)
+		require.Equal(t, next, recovered)
+		unchanged, err := store.Channel(ctx, legacy.Channel.Key)
+		require.NoError(t, err)
+		require.Equal(t, legacy.Channel, unchanged)
+	})
+
 }

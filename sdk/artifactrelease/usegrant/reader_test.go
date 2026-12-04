@@ -13,6 +13,7 @@ import (
 	"github.com/viant/authz"
 	"github.com/viant/datly-studio/internal/datatest"
 	"github.com/viant/datly-studio/schema"
+	sdkrelease "github.com/viant/datly-studio/sdk/artifactrelease"
 	"github.com/viant/datly-studio/sdk/artifactrelease/usegrant"
 	releasevalue "github.com/viant/datly-studio/sdk/artifactrelease/value"
 	"github.com/viant/forge/backend/artifactcohort"
@@ -27,6 +28,12 @@ func (p factsProvider) Resolve(context.Context) (authz.Facts, error) {
 }
 
 func TestIndependentSDKReaderGrantsOnlyActiveExactComponent(t *testing.T) {
+	for _, scope := range []string{contract.ScopeGlobal, contract.ScopeNamespace} {
+		t.Run(scope, func(t *testing.T) { testIndependentSDKReader(t, scope) })
+	}
+}
+
+func testIndependentSDKReader(t *testing.T, scopeKind string) {
 	ctx := context.Background()
 	db, err := sql.Open("sqlite", "file:"+t.Name()+"?mode=memory&cache=shared")
 	if err != nil {
@@ -38,9 +45,14 @@ func TestIndependentSDKReaderGrantsOnlyActiveExactComponent(t *testing.T) {
 		t.Fatal(err)
 	}
 	scope := releasevalue.Scope{Tenant: "tenant", Account: "account", Workspace: "workspace", Namespace: "demo"}
-	producer, err := datatest.NativeReleaseStore(t, db, scope, "verified-publisher")
+	base, err := datatest.NativeReleaseStore(t, db, scope, "verified-publisher")
 	if err != nil {
 		t.Fatal(err)
+	}
+	datatest.SeedReleaseBindingReader(ctx, t, db, 7, 8)
+	var producer sdkrelease.ReleaseStore = base
+	if scopeKind == contract.ScopeNamespace {
+		producer = base.NamespaceReleaseStore()
 	}
 	api, err := datatest.NativeReleaseStore(t, db, scope, "sdk-service")
 	if err != nil {
@@ -56,6 +68,9 @@ func TestIndependentSDKReaderGrantsOnlyActiveExactComponent(t *testing.T) {
 		"execute":  {Mode: "protected", Rule: &authz.Rule{Kind: "role", Value: "operator"}},
 	}}}}}
 	key := contract.Key{Tenant: "tenant", Account: "account", Workspace: "workspace", Namespace: "demo", Name: "main"}
+	if scopeKind == contract.ScopeNamespace {
+		key.Scope = scopeKind
+	}
 	channel, err := contract.NewChannel(key, "", []authz.NamedReference{ref})
 	if err != nil {
 		t.Fatal(err)
@@ -116,6 +131,18 @@ func TestIndependentSDKReaderGrantsOnlyActiveExactComponent(t *testing.T) {
 		if err != nil || allowed {
 			t.Fatalf("unrelated pin admitted: %+v allowed=%t err=%v", query, allowed, err)
 		}
+	}
+	otherScope := scope
+	otherScope.Namespace = "other"
+	otherStore, err := datatest.NativeReleaseStore(t, db, otherScope, "sdk-service")
+	if err != nil {
+		t.Fatal(err)
+	}
+	other := *reader
+	other.Scope, other.Store = otherScope, otherStore
+	other.VerifyScope = func(context.Context) (releasevalue.Scope, error) { return otherScope, nil }
+	if accessible, err := other.Allowed(ctx, "reader", "7", "run"); err != nil || accessible {
+		t.Fatalf("another namespace acquired the release: %v %v", accessible, err)
 	}
 	reader.Provider = factsProvider{role: "viewer"}
 	allowed, err = reader.Allowed(ctx, "reader", "7", "run")

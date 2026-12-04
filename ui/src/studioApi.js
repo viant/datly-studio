@@ -275,6 +275,12 @@ export class StudioAPI {
     return payload.result.tools;
   }
   async supportsReleases(namespaceName) {
+    return (await this.releaseCapabilities(namespaceName))?.namespace === true;
+  }
+  async supportsWorkspaceGlobalReleases(namespaceName) {
+    return (await this.releaseCapabilities(namespaceName))?.global === true;
+  }
+  async releaseCapabilities(namespaceName) {
     const snapshot = this.namespaceSnapshot('release.management');
     if (!snapshot?.id || !namespaceName) return false;
     const key = `${snapshot.id}:${snapshot.revision}:${namespaceName}`;
@@ -282,7 +288,14 @@ export class StudioAPI {
       const promise = this.getRuntimeStatus().then(async status => {
         this.assertNamespace(snapshot);
         if (status?.releasesAvailable !== true || (status.releaseNamespace && status.releaseNamespace !== namespaceName)) return false;
-        return supportsReleaseTools(await this.listReleaseTools());
+        const tools = await this.listReleaseTools();
+        const namespace = supportsReleaseTools(tools);
+        const global = namespace && status.workspaceGlobalReleases === true && releaseMethods.every(name => {
+          const fields = tools.find(tool => tool.name === name)?.inputSchema?.properties;
+          const supportsSource = !['releases/history','releases/promote'].includes(name) || fields?.sourceNamespace?.type === 'string';
+          return supportsSource && fields?.scope?.type === 'string' && (!fields.scope.enum || fields.scope.enum.includes('global'));
+        });
+        return {namespace, global};
       }).catch(() => false);
       this.releaseToolAvailability = {key,promise};
     }
@@ -294,6 +307,10 @@ export class StudioAPI {
     if (!releaseMethods.includes(method)) throw new Error('Unsupported release operation.');
     const snapshot = this.namespaceSnapshot('release.management');
     if (!snapshot?.id) throw new Error('Choose an available namespace before managing releases.');
+    if (input?.scope) {
+      if (!await this.supportsWorkspaceGlobalReleases(input.namespace)) throw new Error('Explicit release scopes are unavailable in this workspace.');
+      this.assertNamespace(snapshot);
+    }
     const headers = {'Content-Type':'application/json',Accept:'application/json','Mcp-Method':'tools/call','Mcp-Name':method,'Mcp-Protocol-Version':'2026-07-28','X-Studio-Namespace':snapshot.id};
     if (this.config.mode === 'development') headers['X-Studio-Development-Subject'] = this.config.development.subject;
     if (this.nativeCallTool) {

@@ -73,6 +73,10 @@ func (releaseStatusManager) History(context.Context, contract.HistoryInput) (con
 	return contract.HistoryOutput{}, nil
 }
 
+type globalReleaseStatusManager struct{ releaseStatusManager }
+
+func (globalReleaseStatusManager) SupportsWorkspaceGlobalReleases() bool { return true }
+
 var _ sdkrelease.Manager = releaseStatusManager{}
 
 func TestNativeRuntimeStatusAdvertisesSelectedReleaseManagerWithoutRunningMCP(t *testing.T) {
@@ -109,7 +113,7 @@ func TestNativeRuntimeStatusAdvertisesSelectedReleaseManagerWithoutRunningMCP(t 
 		if err := NewStatus().Exec(ctx, session, &Input{NamespaceId: &item.id, Jwt: claims, Auth: verified}, out); err != nil {
 			t.Fatal(err)
 		}
-		if out.Response == nil || out.Response.ReleasesAvailable != item.want {
+		if out.Response == nil || out.Response.ReleasesAvailable != item.want || out.Response.WorkspaceGlobalReleases {
 			t.Fatalf("namespace %s release status: %+v", item.id, out.Response)
 		}
 	}
@@ -123,6 +127,17 @@ func TestNativeRuntimeStatusAdvertisesSelectedReleaseManagerWithoutRunningMCP(t 
 	}
 	if resolved != 2 {
 		t.Fatal("denied principal reached release resolver")
+	}
+	catalog.ConfigureReleaseManagementResolver(func(_ context.Context, id string) (sdkrelease.Manager, error) {
+		if id != first {
+			t.Fatalf("unexpected namespace %s", id)
+		}
+		return globalReleaseStatusManager{}, nil
+	})
+	global := &Output{}
+	if err := NewStatus().Exec(ctx, session, &Input{NamespaceId: &first, Jwt: claims, Auth: verified}, global); err != nil ||
+		!global.Response.ReleasesAvailable || !global.Response.WorkspaceGlobalReleases {
+		t.Fatalf("workspace-global capability missing: %+v %v", global.Response, err)
 	}
 	catalog.ConfigureReleaseManagementResolver(nil)
 	out := &Output{}

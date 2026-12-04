@@ -1314,6 +1314,7 @@ export type OutputAd75631E8D2823498E11Cfcb0D44Fbcce2C8Be956B896Ed2Be7B2D56Acb366
     releasesAvailable?: boolean;
     reportCount?: number;
     status?: string;
+    workspaceGlobalReleases?: boolean;
 };
 
 export type OutputB54579A1Cbe27Afaa9912714Bdb85378479C70D6Bd7A9C3058C8582378Ddcd59 = {

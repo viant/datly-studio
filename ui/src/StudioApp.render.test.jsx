@@ -5,7 +5,7 @@ import userEvent from '@testing-library/user-event';
 import {managementResourceFixture} from './managementWindowFixture.js';
 import { StudioApp } from './StudioApp.jsx';
 import {readerWorkbenchDefaults} from './readerWorkbenchDefaults.js';
-vi.mock('./ReleaseWorkspace.jsx',()=>({default:({namespace})=><section aria-label="Release manager fixture">Release namespace {namespace}</section>}));
+vi.mock('./ReleaseWorkspace.jsx',()=>({default:({namespace,scope='namespace'})=><section aria-label="Release manager fixture">Release {scope} {namespace}</section>}));
 
 // Transform the lazy runtime as test setup, outside interaction deadlines.
 import './ManagementWindowRuntime.jsx';
@@ -112,7 +112,7 @@ describe('Studio connector catalog', () => {
     render(<StudioApp api={api} mode="development" subject="owner"/>);
     await waitFor(()=>expect(api.supportsReleases).toHaveBeenCalledTimes(1));
     expect(api.supportsReleases).toHaveBeenCalledWith('sales');
-    expect(screen.queryByRole('button',{name:'Releases'})).toBeNull();
+    expect(screen.queryByRole('button',{name:'Namespace releases'})).toBeNull();
   });
   test('opens the namespace-bound release manager when release methods are advertised',async()=>{
     localStorage.clear();
@@ -123,9 +123,29 @@ describe('Studio connector catalog', () => {
     api.supportsReleases=vi.fn(async()=>true);
     const user=userEvent.setup();
     render(<StudioApp api={api} mode="development" subject="owner"/>);
-    await user.click(await screen.findByRole('button',{name:'Releases'}));
+    await user.click(await screen.findByRole('button',{name:'Namespace releases'}));
     expect(api.supportsReleases).toHaveBeenCalledWith('sales');
     expect(await screen.findByText('Release namespace sales')).toBeTruthy();
+  });
+  test('separates global releases from resources in the current namespace',async()=>{
+    localStorage.clear();
+    const api=catalogAPI();
+    api.config={apiBaseURL:'http://global-release-ui.test'};
+    api.setNamespace=vi.fn();api.setNamespaceBlocked=vi.fn();
+    const sales={name:'sales',title:'Sales',ownerId:'owner',status:'active',namespaceId:'a'.repeat(64)};
+    api.listNamespaces.mockResolvedValue({items:[sales]});
+    api.supportsReleases=vi.fn(async()=>true);
+    api.supportsWorkspaceGlobalReleases=vi.fn(async()=>true);
+    const user=userEvent.setup();
+    render(<StudioApp api={api} mode="development" subject="owner"/>);
+    const studio=await screen.findByRole('region',{name:'Studio'});
+    await user.click(await within(studio).findByRole('button',{name:'Global releases'}));
+    expect(await screen.findByText('Release global sales')).toBeTruthy();
+    expect(screen.getByLabelText('Current namespace').value).toBe(sales.namespaceId);
+    const selected=screen.getByRole('region',{name:'Sales'});
+    await user.click(within(selected).getByRole('button',{name:'Namespace releases'}));
+    expect(await screen.findByText('Release namespace sales')).toBeTruthy();
+    expect(api.setNamespace).not.toHaveBeenCalledWith('global');
   });
   test('opens the management section selected by a deep link', async () => {
     window.history.replaceState({}, '', '/?section=connectors');

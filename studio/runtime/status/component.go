@@ -123,8 +123,10 @@ func (*handler) Exec(ctx context.Context, session xhandler.Session, input *Input
 		}
 		return err
 	}
-	if input.NamespaceId != nil && catalog.ReleaseManagementForNamespace(principal, *input.NamespaceId) {
-		response.ReleasesAvailable = true
+	if input.NamespaceId != nil {
+		available, global := catalog.ReleaseCapabilitiesForNamespace(principal, *input.NamespaceId)
+		response.ReleasesAvailable = response.ReleasesAvailable || available
+		response.WorkspaceGlobalReleases = global
 	}
 	output.Response = &response
 	return nil

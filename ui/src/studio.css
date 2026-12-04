@@ -3,6 +3,7 @@
 body { margin: 0; min-width: 320px; background: #f4f7fb; }
 .studio-app { display: flex; flex-direction: column; min-height: 100vh; }
 .studio-app-body { display: flex; flex: 1; min-width: 0; }
+.studio-release-workspace { padding: clamp(16px, 2.5vw, 32px); }
 .studio-management-host { flex: 1; min-width: 0; min-height: 0; }
 .studio-reader-host { flex: 1; min-width: 0; min-height: 0; }
 .studio-sidebar-scrim { display: none; }
@@ -13,13 +14,20 @@ body { margin: 0; min-width: 320px; background: #f4f7fb; }
 .studio-auth-mark { display: grid; width: 54px; height: 54px; border-radius: 14px; place-items: center; background: #2d72d2; color: #fff; font-size: 25px; font-weight: 750; box-shadow: 0 8px 20px rgb(45 114 210 / 25%); }
 .studio-navbar { min-height: 58px; padding: 0 18px; border-bottom: 1px solid #d8e1ec; background: #ffffff; box-shadow: 0 1px 2px rgb(16 24 40 / 5%); }
 .studio-tree .studio-navigation-label { width: 100%; min-height: 28px; padding: 0; justify-content: flex-start; color: inherit; font: inherit; }
+.studio-navbar .bp6-navbar-group, .studio-navbar .bp5-navbar-group { height: 57px; }
+.studio-namespace-field { display: grid; gap: 2px; }
+.studio-namespace-field > span { font-size: 12px; line-height: 14px; color: #475467; }
 .studio-namespace-selector select { max-width: 220px; }
+.studio-navigation-group { margin-block-start: 20px; }
+.studio-navigation-group h2 { margin: 0 0 6px 8px; font-size: 14px; font-weight: 650; line-height: 1.35; overflow-wrap: anywhere; }
+.studio-navigation-group .studio-tree { margin: 0; }
+.studio-release-scope { color: #475467; font-weight: 600; overflow-wrap: anywhere; }
 @media (max-width: 720px) {
   .studio-namespace-selector select { max-width: 140px; }
   .studio-navbar .studio-identity-tag { display: none; }
   .studio-navbar .studio-signout .bp6-button-text { display: none; }
 }
-.studio-sidebar { width: 256px; padding: 16px 12px; border-right: 1px solid #d8e1ec; background: #ffffff; }
+.studio-sidebar { overflow-y: auto; width: 256px; padding: 16px 12px; border-right: 1px solid #d8e1ec; background: #ffffff; }
 .studio-workspace { flex: 1; min-width: 0; max-width: 1320px; padding: 32px; width: auto; }
 .studio-schema-browser, .studio-runtime-overview { --studio-admin-stack-gap: 16px; min-width: 0; }
 .studio-schema-browser__controls, .studio-schema-browser__connectors, .studio-schema-browser__schemas, .studio-schema-browser__tables, .studio-runtime-overview__controls { margin-block-end: var(--studio-admin-stack-gap); min-width: 0; }

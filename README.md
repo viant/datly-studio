@@ -250,6 +250,11 @@ Namespaces are private by default; owners can assign viewer roles or public
 visibility. Resource ACL remains independent of namespace visibility. Connectors
 may be shared globally.
 
+When both release scopes are available, open **Global releases** to manage
+channels shared across namespaces in the current workspace. Open **Namespace
+releases** to manage channels in the namespace selected in the header. Release
+requests that omit the scope continue to use the existing global channels.
+
 The single-process host uses a shared namespace MCP listener configured through
 `NamespaceMCP`. Namespace enablement and per-namespace dedicated-port overrides
 come from database metadata and are reconciled without restarting the process.

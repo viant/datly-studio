@@ -57,20 +57,38 @@ func ReleaseManagementAvailable() bool {
 // ordinary SDK runtime-status operation has verified the selected namespace.
 // It returns no manager or grant and never authorizes a release mutation.
 func ReleaseManagementForNamespace(ctx context.Context, namespaceID string) bool {
+	available, _ := ReleaseCapabilitiesForNamespace(ctx, namespaceID)
+	return available
+}
+
+// ReleaseCapabilitiesForNamespace checks the manager bound to the selected namespace.
+// Older managers only support releases inside that namespace.
+func ReleaseCapabilitiesForNamespace(ctx context.Context, namespaceID string) (available, workspaceGlobal bool) {
 	if ctx == nil || ctx.Err() != nil || namespaceID == "" {
-		return false
+		return false, false
 	}
 	releaseSource.RLock()
 	manager, resolve := releaseSource.manager, releaseSource.resolve
 	releaseSource.RUnlock()
-	if resolve == nil {
-		return manager != nil
+	if resolve != nil {
+		var err error
+		manager, err = resolve(ctx, namespaceID)
+		if err != nil {
+			return false, false
+		}
 	}
-	selected, err := resolve(ctx, namespaceID)
-	return err == nil && selected != nil
+	if manager == nil {
+		return false, false
+	}
+	return true, supportsWorkspaceGlobalReleases(manager)
 }
 
-func releaseManager(ctx context.Context, session xhandler.Session, claims *jwt.Claims, auth *studioauth.Output, namespaceID, name string) (context.Context, sdkrelease.Manager, error) {
+func supportsWorkspaceGlobalReleases(manager sdkrelease.Manager) bool {
+	scoped, ok := manager.(interface{ SupportsWorkspaceGlobalReleases() bool })
+	return ok && scoped.SupportsWorkspaceGlobalReleases()
+}
+
+func releaseManager(ctx context.Context, session xhandler.Session, claims *jwt.Claims, auth *studioauth.Output, namespaceID, name, scope string) (context.Context, sdkrelease.Manager, error) {
 	if claims == nil || claims.Subject == "" || auth == nil || auth.Auth == nil || auth.Auth.Subject != claims.Subject {
 		return ctx, nil, fail(403, "verified Studio identity is required")
 	}
@@ -99,6 +117,9 @@ func releaseManager(ctx context.Context, session xhandler.Session, claims *jwt.C
 	}
 	if manager == nil {
 		return ctx, nil, fail(503, "release management is unavailable")
+	}
+	if scope != "" && !supportsWorkspaceGlobalReleases(manager) {
+		return ctx, nil, fail(400, "explicit release scopes are unavailable")
 	}
 	return ctx, manager, nil
 }
@@ -229,7 +250,7 @@ func runReleaseList(ctx context.Context, session xhandler.Session, in *ReleaseLi
 	if in == nil || out == nil || in.Request.Validate() != nil {
 		return fail(400, "invalid release request")
 	}
-	ctx, manager, err := releaseManager(ctx, session, in.Jwt, in.Auth, in.NamespaceID, in.Request.Namespace)
+	ctx, manager, err := releaseManager(ctx, session, in.Jwt, in.Auth, in.NamespaceID, in.Request.Namespace, in.Request.Scope)
 	if err != nil {
 		return err
 	}
@@ -241,7 +262,7 @@ func runReleaseCandidates(ctx context.Context, session xhandler.Session, in *Rel
 	if in == nil || out == nil || in.Request.Validate() != nil {
 		return fail(400, "invalid release request")
 	}
-	ctx, manager, err := releaseManager(ctx, session, in.Jwt, in.Auth, in.NamespaceID, in.Request.Namespace)
+	ctx, manager, err := releaseManager(ctx, session, in.Jwt, in.Auth, in.NamespaceID, in.Request.Namespace, in.Request.Scope)
 	if err != nil {
 		return err
 	}
@@ -253,7 +274,7 @@ func runReleasePublish(ctx context.Context, session xhandler.Session, in *Releas
 	if in == nil || out == nil || in.Request.Validate() != nil {
 		return fail(400, "invalid release request")
 	}
-	ctx, manager, err := releaseManager(ctx, session, in.Jwt, in.Auth, in.NamespaceID, in.Request.Namespace)
+	ctx, manager, err := releaseManager(ctx, session, in.Jwt, in.Auth, in.NamespaceID, in.Request.Namespace, in.Request.Scope)
 	if err != nil {
 		return err
 	}
@@ -265,7 +286,7 @@ func runReleasePromote(ctx context.Context, session xhandler.Session, in *Releas
 	if in == nil || out == nil || in.Request.Validate() != nil {
 		return fail(400, "invalid release request")
 	}
-	ctx, manager, err := releaseManager(ctx, session, in.Jwt, in.Auth, in.NamespaceID, in.Request.Namespace)
+	ctx, manager, err := releaseManager(ctx, session, in.Jwt, in.Auth, in.NamespaceID, in.Request.Namespace, in.Request.Scope)
 	if err != nil {
 		return err
 	}
@@ -277,7 +298,7 @@ func runReleaseHistory(ctx context.Context, session xhandler.Session, in *Releas
 	if in == nil || out == nil || in.Request.Validate() != nil {
 		return fail(400, "invalid release request")
 	}
-	ctx, manager, err := releaseManager(ctx, session, in.Jwt, in.Auth, in.NamespaceID, in.Request.Namespace)
+	ctx, manager, err := releaseManager(ctx, session, in.Jwt, in.Auth, in.NamespaceID, in.Request.Namespace, in.Request.Scope)
 	if err != nil {
 		return err
 	}

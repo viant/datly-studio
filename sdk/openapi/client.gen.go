@@ -1677,15 +1677,16 @@ type OutputA91600a660b2dab58eb22cb43e342d31080469f0a247ad4d303ccaa3d831ca9b stru
 
 // OutputAd75631e8d2823498e11cfcb0d44fbcce2c8be956b896ed2be7b2d56acb36688 defines model for Output_ad75631e8d2823498e11cfcb0d44fbcce2c8be956b896ed2be7b2d56acb36688.
 type OutputAd75631e8d2823498e11cfcb0d44fbcce2c8be956b896ed2be7b2d56acb36688 struct {
-	ActivatedAt       *time.Time                                                                   `json:"activatedAt,omitempty"`
-	ActiveGeneration  *int64                                                                       `json:"activeGeneration,omitempty"`
-	Diagnostics       *[]Output4fd42d5ac7e58fb29e7ad717b49ad43d1aa3d0a32c5e034148c82bc6baebd5a8    `json:"diagnostics,omitempty"`
-	Host              *OutputAd75631e8d2823498e11cfcb0d44fbcce2c8be956b896ed2be7b2d56acb36688_Host `json:"host,omitempty"`
-	Readers           *[]Output4cf988a4800a68fa7db9d130c60eed0b35369d4c3fc9465e70d61b648bd34b6d    `json:"readers,omitempty"`
-	ReleaseNamespace  *string                                                                      `json:"releaseNamespace,omitempty"`
-	ReleasesAvailable *bool                                                                        `json:"releasesAvailable,omitempty"`
-	ReportCount       *int64                                                                       `json:"reportCount,omitempty"`
-	Status            *string                                                                      `json:"status,omitempty"`
+	ActivatedAt             *time.Time                                                                   `json:"activatedAt,omitempty"`
+	ActiveGeneration        *int64                                                                       `json:"activeGeneration,omitempty"`
+	Diagnostics             *[]Output4fd42d5ac7e58fb29e7ad717b49ad43d1aa3d0a32c5e034148c82bc6baebd5a8    `json:"diagnostics,omitempty"`
+	Host                    *OutputAd75631e8d2823498e11cfcb0d44fbcce2c8be956b896ed2be7b2d56acb36688_Host `json:"host,omitempty"`
+	Readers                 *[]Output4cf988a4800a68fa7db9d130c60eed0b35369d4c3fc9465e70d61b648bd34b6d    `json:"readers,omitempty"`
+	ReleaseNamespace        *string                                                                      `json:"releaseNamespace,omitempty"`
+	ReleasesAvailable       *bool                                                                        `json:"releasesAvailable,omitempty"`
+	ReportCount             *int64                                                                       `json:"reportCount,omitempty"`
+	Status                  *string                                                                      `json:"status,omitempty"`
+	WorkspaceGlobalReleases *bool                                                                        `json:"workspaceGlobalReleases,omitempty"`
 }
 
 // OutputAd75631e8d2823498e11cfcb0d44fbcce2c8be956b896ed2be7b2d56acb36688Host1 defines model for OutputAd75631e8d2823498e11cfcb0d44fbcce2c8be956b896ed2be7b2d56acb36688.Host.1.

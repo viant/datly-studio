@@ -24,7 +24,8 @@ func (rules *Rules) Init(ctx context.Context, row *NewBundle, state xhandler.Lif
 	}
 	i := rules.Input
 	scope := releasevalue.Scope{Tenant: str(row.TenantId), Account: str(row.AccountId), Workspace: str(row.WorkspaceId), Namespace: str(row.Namespace)}
-	if !scope.Valid() || scope.ID() != i.ScopeId || str(row.ScopeId) != i.ScopeId || i.Actor == "" || strings.TrimSpace(i.Actor) != i.Actor || strings.ContainsRune(i.Actor, 0) || str(row.CreatedBy) != i.Actor || str(row.UpdatedBy) != i.Actor || row.CreatedAt == nil || row.UpdatedAt == nil || !row.CreatedAt.Equal(*row.UpdatedAt) {
+	_, validScope := scope.ChannelFamily(i.ScopeId)
+	if !validScope || str(row.ScopeId) != i.ScopeId || i.Actor == "" || strings.TrimSpace(i.Actor) != i.Actor || strings.ContainsRune(i.Actor, 0) || str(row.CreatedBy) != i.Actor || str(row.UpdatedBy) != i.Actor || row.CreatedAt == nil || row.UpdatedAt == nil || !row.CreatedAt.Equal(*row.UpdatedAt) {
 		return contract.ErrInvalid
 	}
 	var b contract.Bundle
