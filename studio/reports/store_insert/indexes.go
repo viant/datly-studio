@@ -59,7 +59,151 @@ func (index ReportHandlerDeletionsGroupedByComponentId) Has(key string) bool {
 	return ok
 }
 
-type ReportHandlerReadIndexes struct{ Deletions ReportHandlerDeletionsSlice }
+type ReportHandlerDefaultBindingsSlice []*DefaultBinding
+
+func ReportHandlerDefaultBindingsIndexByNameKey(value *DefaultBinding) (string, bool) {
+	var zero string
+	if value == nil {
+		return zero, false
+	}
+	return value.Name, true
+}
+
+type ReportHandlerDefaultBindingsIndexedByName map[string]*DefaultBinding
+
+func (rows ReportHandlerDefaultBindingsSlice) IndexByName() (ReportHandlerDefaultBindingsIndexedByName, error) {
+	result := make(ReportHandlerDefaultBindingsIndexedByName)
+	for _, row := range rows {
+		key, ok := ReportHandlerDefaultBindingsIndexByNameKey(row)
+		if !ok {
+			continue
+		}
+		if _, exists := result[key]; exists {
+			return nil, fmt.Errorf("ambiguous application index ReportHandlerDefaultBindingsSlice.IndexByName")
+		}
+		result[key] = row
+	}
+	return result, nil
+}
+func (index ReportHandlerDefaultBindingsIndexedByName) Has(key string) bool {
+	_, ok := index[key]
+	return ok
+}
+
+type ReportHandlerDefaultBindingsGroupedByName map[string][]*DefaultBinding
+
+func (rows ReportHandlerDefaultBindingsSlice) GroupByName() ReportHandlerDefaultBindingsGroupedByName {
+	result := make(ReportHandlerDefaultBindingsGroupedByName)
+	for _, row := range rows {
+		key, ok := ReportHandlerDefaultBindingsIndexByNameKey(row)
+		if !ok {
+			continue
+		}
+		result[key] = append(result[key], row)
+	}
+	return result
+}
+func (index ReportHandlerDefaultBindingsGroupedByName) Has(key string) bool {
+	_, ok := index[key]
+	return ok
+}
+func ReportHandlerDefaultBindingsIndexByStatusKey(value *DefaultBinding) (string, bool) {
+	var zero string
+	if value == nil {
+		return zero, false
+	}
+	return value.Status, true
+}
+
+type ReportHandlerDefaultBindingsIndexedByStatus map[string]*DefaultBinding
+
+func (rows ReportHandlerDefaultBindingsSlice) IndexByStatus() (ReportHandlerDefaultBindingsIndexedByStatus, error) {
+	result := make(ReportHandlerDefaultBindingsIndexedByStatus)
+	for _, row := range rows {
+		key, ok := ReportHandlerDefaultBindingsIndexByStatusKey(row)
+		if !ok {
+			continue
+		}
+		if _, exists := result[key]; exists {
+			return nil, fmt.Errorf("ambiguous application index ReportHandlerDefaultBindingsSlice.IndexByStatus")
+		}
+		result[key] = row
+	}
+	return result, nil
+}
+func (index ReportHandlerDefaultBindingsIndexedByStatus) Has(key string) bool {
+	_, ok := index[key]
+	return ok
+}
+
+type ReportHandlerDefaultBindingsGroupedByStatus map[string][]*DefaultBinding
+
+func (rows ReportHandlerDefaultBindingsSlice) GroupByStatus() ReportHandlerDefaultBindingsGroupedByStatus {
+	result := make(ReportHandlerDefaultBindingsGroupedByStatus)
+	for _, row := range rows {
+		key, ok := ReportHandlerDefaultBindingsIndexByStatusKey(row)
+		if !ok {
+			continue
+		}
+		result[key] = append(result[key], row)
+	}
+	return result
+}
+func (index ReportHandlerDefaultBindingsGroupedByStatus) Has(key string) bool {
+	_, ok := index[key]
+	return ok
+}
+func ReportHandlerDefaultBindingsIndexByEtagKey(value *DefaultBinding) (int64, bool) {
+	var zero int64
+	if value == nil {
+		return zero, false
+	}
+	return value.Etag, true
+}
+
+type ReportHandlerDefaultBindingsIndexedByEtag map[int64]*DefaultBinding
+
+func (rows ReportHandlerDefaultBindingsSlice) IndexByEtag() (ReportHandlerDefaultBindingsIndexedByEtag, error) {
+	result := make(ReportHandlerDefaultBindingsIndexedByEtag)
+	for _, row := range rows {
+		key, ok := ReportHandlerDefaultBindingsIndexByEtagKey(row)
+		if !ok {
+			continue
+		}
+		if _, exists := result[key]; exists {
+			return nil, fmt.Errorf("ambiguous application index ReportHandlerDefaultBindingsSlice.IndexByEtag")
+		}
+		result[key] = row
+	}
+	return result, nil
+}
+func (index ReportHandlerDefaultBindingsIndexedByEtag) Has(key int64) bool {
+	_, ok := index[key]
+	return ok
+}
+
+type ReportHandlerDefaultBindingsGroupedByEtag map[int64][]*DefaultBinding
+
+func (rows ReportHandlerDefaultBindingsSlice) GroupByEtag() ReportHandlerDefaultBindingsGroupedByEtag {
+	result := make(ReportHandlerDefaultBindingsGroupedByEtag)
+	for _, row := range rows {
+		key, ok := ReportHandlerDefaultBindingsIndexByEtagKey(row)
+		if !ok {
+			continue
+		}
+		result[key] = append(result[key], row)
+	}
+	return result
+}
+func (index ReportHandlerDefaultBindingsGroupedByEtag) Has(key int64) bool {
+	_, ok := index[key]
+	return ok
+}
+
+type ReportHandlerReadIndexes struct {
+	Deletions       ReportHandlerDeletionsSlice
+	DefaultBindings ReportHandlerDefaultBindingsSlice
+}
 
 func BuildReportHandlerReadIndexes(ctx context.Context, input *Input) (*ReportHandlerReadIndexes, error) {
 	if input == nil {
@@ -133,6 +277,76 @@ func BuildReportHandlerReadIndexes(ctx context.Context, input *Input) (*ReportHa
 			return nil, err
 		}
 		result.Deletions = ReportHandlerDeletionsSlice(cloned.([]*DeletionReceipt))
+	}
+	{
+		projection, err := metadata.Projection("DefaultBindings")
+		if err != nil {
+			return nil, err
+		}
+		if (xshape.Runtime{}).IsNil(projection) {
+			return nil, fmt.Errorf("application read projection is unavailable: DefaultBindings")
+		}
+		inputAccess, err := xshape.Linked(reflect.TypeOf((*Input)(nil)).Elem()).Accessor("DefaultBindings")
+		if err != nil {
+			return nil, err
+		}
+		carrier, err := inputAccess.Get(input)
+		if err != nil {
+			return nil, err
+		}
+		value := carrier.Interface()
+		if projection.DirectOutput() && projection.RootHolder() != "" {
+			return nil, fmt.Errorf("direct application read cannot declare a root holder")
+		}
+		if !projection.DirectOutput() {
+			holder := projection.RootHolder()
+			if holder == "" {
+				return nil, fmt.Errorf("wrapped read projection requires a canonical root holder")
+			}
+			accessor, err := xshape.Linked(carrier.Type()).Accessor(holder)
+			if err != nil {
+				return nil, err
+			}
+			if _, err := (xshape.Collection[DefaultBinding]{}).Pointers(reflect.Zero(accessor.Type()).Interface()); err != nil {
+				return nil, err
+			}
+			root, present, err := accessor.GetOptional(value)
+			if err != nil {
+				return nil, err
+			}
+			if present {
+				value = root.Interface()
+			} else {
+				value = []*DefaultBinding(nil)
+			}
+		}
+		rows, err := (xshape.Collection[DefaultBinding]{}).Pointers(value)
+		if err != nil {
+			return nil, err
+		}
+		for ordinal, row := range rows {
+			if row == nil {
+				continue
+			}
+			loaded, err := projection.Fields(ordinal)
+			if err != nil {
+				return nil, err
+			}
+			if (xshape.Runtime{}).IsNil(loaded) || !loaded.Has("Name") {
+				return nil, fmt.Errorf("application index field was not loaded: DefaultBindings.Name")
+			}
+			if (xshape.Runtime{}).IsNil(loaded) || !loaded.Has("Status") {
+				return nil, fmt.Errorf("application index field was not loaded: DefaultBindings.Status")
+			}
+			if (xshape.Runtime{}).IsNil(loaded) || !loaded.Has("Etag") {
+				return nil, fmt.Errorf("application index field was not loaded: DefaultBindings.Etag")
+			}
+		}
+		cloned, err := (xshape.Runtime{}).CloneValue(rows, xshape.CloneOptions{})
+		if err != nil {
+			return nil, err
+		}
+		result.DefaultBindings = ReportHandlerDefaultBindingsSlice(cloned.([]*DefaultBinding))
 	}
 	return result, nil
 }

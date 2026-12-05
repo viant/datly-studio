@@ -9,14 +9,16 @@ import (
 	"strings"
 	"time"
 
+	"errors"
 	"github.com/viant/authz/oauth"
+	"github.com/viant/datly-studio/internal/connectorkey"
 	"github.com/viant/datly-studio/internal/namespaceaccess"
 	"github.com/viant/datly-studio/internal/namespacevalidation"
 	"github.com/viant/datly-studio/internal/namespacevisibility"
 	"github.com/viant/datly-studio/internal/publisherguard"
 	"github.com/viant/datly-studio/sdk"
 	studioauth "github.com/viant/datly-studio/studio/auth/reader"
-	connectors "github.com/viant/datly-studio/studio/connectors/get"
+	catalog "github.com/viant/datly-studio/studio/connectors/store_catalog"
 	"github.com/viant/datly-studio/studio/host"
 	namespacecreate "github.com/viant/datly-studio/studio/namespaces/create"
 	namespaces "github.com/viant/datly-studio/studio/namespaces/store_read"
@@ -145,26 +147,23 @@ func (*createHandler) Exec(ctx context.Context, session xhandler.Session, input 
 		namespace = page.Namespaces[0].Name
 		owner = page.Namespaces[0].OwnerId
 	}
-	connectorInput := &connectors.ConnectorGetInput{}
-	connectorInput.SetJwt(input.Jwt)
-	connectorInput.SetAuth(input.Auth)
-	connectorInput.SetName(input.DefaultConnectorName)
-	value, err = invoker.InvokeComponent(ctx, exec.ComponentRequest{Target: target(reflect.TypeFor[connectors.ConnectorComponent](), "connector", "POST", "/v1/studio/sdk/connectors.get"), Input: connectorInput})
+	scope := namespaceaccess.ID(owner, namespace)
+	connector, err := catalog.ReaderDefault(ctx, invoker, input.Jwt.Subject, !namespacevisibility.IsAdministrator(ctx, input.Jwt.Subject), scope, input.DefaultConnectorName)
 	if err != nil {
 		return err
 	}
-	connector, ok := value.(*connectors.ConnectorGetOutput)
-	if !ok || connector == nil {
-		return fmt.Errorf("connector reader returned %T", value)
-	}
-	if connector.Item == nil {
+	if connector == nil {
 		return publisherguard.PublicError(404, "connector not found")
 	}
-	if connector.Item.Name != input.DefaultConnectorName || connector.Item.OwnerId == "" {
-		return fmt.Errorf("connector reader returned mismatched identity")
-	}
-	if connector.Item.Status != "active" {
+	if connector.Status != "active" {
 		return publisherguard.PublicError(400, "default connector must be active")
+	}
+	selected := input.DefaultConnectorName
+	if connector.ScopeId != "" {
+		selected, err = connectorkey.Local(connector.ScopeId, connector.Name)
+		if err != nil {
+			return err
+		}
 	}
 	if input.NamespaceId == nil {
 		if err := requireNamespace(ctx, invoker, input, namespace); err != nil {
@@ -185,7 +184,7 @@ func (*createHandler) Exec(ctx context.Context, session xhandler.Session, input 
 	}
 	now := time.Now().UTC()
 	row := &stored.StoredReport{Id: id, Namespace: namespace, Slug: input.Slug, Title: input.Title,
-		OwnerId: owner, Status: "draft", DefaultConnectorName: input.DefaultConnectorName,
+		OwnerId: owner, Status: "draft", DefaultConnectorName: selected,
 		ComponentScope: authoring.ModulePath() + "/dynamic/" + sdk.OwnerPackageSegment(owner) + "/" + id,
 		ComponentName:  "reader", Etag: 1, CreatedAt: now, UpdatedAt: now,
 		Has: &stored.StoredReportHas{Id: true, Namespace: true, Slug: true, Title: true,
@@ -196,9 +195,15 @@ func (*createHandler) Exec(ctx context.Context, session xhandler.Session, input 
 	}
 	row.SetNamespaceId(namespaceaccess.ID(row.OwnerId, row.Namespace))
 	write := &stored.Input{}
+	write.SetLogicalDefault(input.DefaultConnectorName)
+	write.SetBindingNamespace(scope)
+	write.SetBindingEtag(connector.Etag)
 	write.SetComponentIds([]string{row.Id})
 	write.SetReports([]*stored.StoredReport{row})
-	written, err := invoker.InvokeComponent((exec.ReaderOptions{ForUpdate: []string{"Deletions"}}).Context(ctx), exec.ComponentRequest{Target: target(reflect.TypeFor[stored.ReportComponent](), "report", "POST", "/_studio/report-store/insert"), Input: write})
+	written, err := invoker.InvokeComponent(ctx, exec.ComponentRequest{Target: target(reflect.TypeFor[stored.ReportComponent](), "report", "POST", "/_studio/report-store/insert"), Input: write})
+	if errors.Is(err, stored.ErrDefaultUnavailable) {
+		return publisherguard.PublicError(409, "default connector changed; reload before creating")
+	}
 	if err != nil {
 		return err
 	}
@@ -213,7 +218,7 @@ func (*createHandler) Exec(ctx context.Context, session xhandler.Session, input 
 	*output = Output{Id: report.Id, Namespace: report.Namespace, Slug: report.Slug,
 		Title: report.Title, OwnerId: report.OwnerId,
 		OwnerPackage: sdk.OwnerPackageSegment(report.OwnerId), Status: report.Status,
-		DefaultConnectorName: report.DefaultConnectorName, ComponentScope: report.ComponentScope,
+		DefaultConnectorName: input.DefaultConnectorName, ComponentScope: report.ComponentScope,
 		ComponentName: report.ComponentName,
 		Etag:          report.Etag, CreatedAt: report.CreatedAt, UpdatedAt: report.UpdatedAt}
 	if report.Description != nil {

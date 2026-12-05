@@ -3396,6 +3396,8 @@ SELECT records.*,type(records,'Row') FROM (SELECT 1 AS ID) records`
 		call("/v1/studio/sdk/components.update", map[string]any{"id": component.ID, "input": map[string]any{"title": "Denied", "etag": component.ETag + 1}}, "OTHER_MANAGER", 403)
 	})
 
+	t.Run("namespace-local component default", func(t *testing.T) { checkLocalDefaultPreview(t, server, request) })
+
 }
 
 func sdkToolForPath(path string) string {

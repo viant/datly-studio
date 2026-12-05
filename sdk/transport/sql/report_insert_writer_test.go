@@ -8,6 +8,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/stretchr/testify/require"
+	"github.com/viant/datly-studio/internal/connectorkey"
+	"github.com/viant/datly-studio/internal/namespaceaccess"
 	"github.com/viant/datly-studio/schema"
 	"github.com/viant/datly-studio/sdk"
 	stored "github.com/viant/datly-studio/studio/reports/store_insert"
@@ -82,6 +85,46 @@ func TestReportInsertReservesDeletedIdentityMySQL(t *testing.T) {
 		t.Fatalf("concurrent ID reuse count=%d err=%v", count, err)
 	}
 
+	t.Run("archiving the selected local binding before insert", func(t *testing.T) {
+		scope := namespaceaccess.ID("owner", "east")
+		key, err := connectorkey.Local(scope, "my_db")
+		require.NoError(t, err)
+		_, err = db.ExecContext(ctx, "INSERT INTO namespaces(namespace_id,owner_id,name,title,status,created_at,updated_at) VALUES(?,'owner','east','East','active',CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)", scope)
+		require.NoError(t, err)
+		_, err = db.ExecContext(ctx, "INSERT INTO connectors(name,driver,owner_id,status,created_at,updated_at) VALUES(?,'sqlite','owner','active',CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)", key)
+		require.NoError(t, err)
+		tx, err := db.BeginTx(ctx, nil)
+		require.NoError(t, err)
+		defer tx.Rollback()
+		_, err = tx.ExecContext(ctx, "UPDATE connectors SET deleted_at=CURRENT_TIMESTAMP,status='deleted',etag=etag+1 WHERE name=?", key)
+		require.NoError(t, err)
+		client, err := sdk.NewClient(&Transport{DB: db, Authorizer: allowAuthorizer{}})
+		require.NoError(t, err)
+		waiting := make(chan error, 1)
+		go func() {
+			_, err := client.Components().Create(sdk.WithPrincipal(ctx, sdk.Principal{Subject: "owner"}), sdk.CreateComponentInput{ID: "local-race", Namespace: "east", Slug: "local-race", Title: "Local race", DefaultConnectorName: "my_db"})
+			waiting <- err
+		}()
+		select {
+		case err := <-waiting:
+			t.Fatalf("creator returned before removal committed: %v", err)
+		case <-time.After(200 * time.Millisecond):
+		}
+		require.NoError(t, tx.Commit())
+		select {
+		case err := <-waiting:
+			var failure *sdk.Error
+			require.ErrorAs(t, err, &failure)
+			require.Equal(t, sdk.ErrorConflict, failure.Code)
+			require.Equal(t, "defaultConnectorName", failure.Field)
+		case <-time.After(5 * time.Second):
+			t.Fatal("creator did not finish after commit")
+		}
+		var count int
+		require.NoError(t, db.QueryRowContext(ctx, "SELECT COUNT(*) FROM components WHERE id='local-race'").Scan(&count))
+		require.Zero(t, count)
+	})
+
 }
 func testReportInsertReceiptAdmission(ctx context.Context, t *testing.T, db *sql.DB) {
 	t.Helper()
@@ -99,10 +142,10 @@ func testReportInsertReceiptAdmission(ctx context.Context, t *testing.T, db *sql
 	row := func(id string) *stored.StoredReport {
 		return &stored.StoredReport{Id: id, Namespace: "general", Slug: id, Title: "Example", OwnerId: "owner", Status: "draft", DefaultConnectorName: "admission", ComponentScope: "example/components/" + id, ComponentName: "reader", Etag: 1, CreatedAt: now, UpdatedAt: now, Has: &stored.StoredReportHas{Id: true, Namespace: true, Slug: true, Title: true, OwnerId: true, Status: true, DefaultConnectorName: true, ComponentScope: true, ComponentName: true, Etag: true, CreatedAt: true, UpdatedAt: true}}
 	}
-	if err := transport.writeReportInsert(ctx, row("fresh")); err != nil {
+	if err := transport.writeReportInsert(ctx, row("fresh"), 1); err != nil {
 		t.Fatalf("native insert: %v", err)
 	}
-	err := transport.writeReportInsert(ctx, row("retired"))
+	err := transport.writeReportInsert(ctx, row("retired"), 1)
 	var conflict *xhandler.Conflict
 	if !errors.As(err, &conflict) {
 		t.Fatalf("native receipt admission=%v, want conflict", err)

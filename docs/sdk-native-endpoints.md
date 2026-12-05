@@ -356,7 +356,7 @@ the selected row’s scope ID on reads and mutations. Global actions omit `scope
 New connector defaults to Global. Its scope picker uses `canCreateConnector` from
 `namespaces.list`, which requires an active namespace and the same management
 authority checked by the connector writer. A namespace can define its own connector for explicit reader and warmup references.
-Component defaults still require a global connector with the chosen name. Namespace settings use the separate
+Component creation also accepts an active, authorized local-only connector as its default. Create and Get return its logical name. Ordinary preview keeps using that local binding if a global connector of the same name is added later. Namespace settings use the separate
 `canManage` field.
 
 `connectors.get` has its own native reader at the SDK POST path. It returns

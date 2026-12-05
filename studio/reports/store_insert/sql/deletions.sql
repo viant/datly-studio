@@ -1,1 +1,4 @@
-SELECT d.component_id FROM component_deletions d WHERE $criteria.In("d.component_id", $ComponentIds)  ORDER BY d.component_id
+SELECT d.component_id FROM component_deletions d
+WHERE $criteria.In("d.component_id", $ComponentIds)
+ORDER BY d.component_id
+#if($ComponentIds) ${View.ForUpdate()} #end

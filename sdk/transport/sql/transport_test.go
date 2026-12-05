@@ -843,8 +843,17 @@ func TestTransportReusesDatlyReaderBuilderForVersionedDQL(t *testing.T) {
 	if _, err = db.ExecContext(principal, "UPDATE connectors SET status='active' WHERE name=?", key); err != nil {
 		t.Fatal(err)
 	}
-	if _, err = client.Components().Create(principal, sdk.CreateComponentInput{Slug: "invalid-default", Title: "Invalid default", DefaultConnectorName: "my_db"}); err == nil {
-		t.Fatal("local-only connector accepted as component default")
+	localReport, err := client.Components().Create(principal, sdk.CreateComponentInput{Slug: "local-default", Title: "Local default", DefaultConnectorName: "my_db"})
+	if err != nil || localReport.DefaultConnectorName != "my_db" {
+		t.Fatalf("local default create: %+v %v", localReport, err)
+	}
+	localPage, err := client.Components().List(principal, sdk.ListComponentsInput{ConnectorName: "my_db"})
+	if err != nil || len(localPage.Items) != 1 || localPage.Items[0].ID != localReport.ID || localPage.Items[0].DefaultConnectorName != "my_db" {
+		t.Fatalf("local default list: %+v %v", localPage, err)
+	}
+	var storedDefault string
+	if err = db.QueryRowContext(principal, "SELECT default_connector_name FROM components WHERE id=?", localReport.ID).Scan(&storedDefault); err != nil || storedDefault != key {
+		t.Fatalf("stored default: %q %v", storedDefault, err)
 	}
 	version, err := client.Versions().Create(principal, report.ID, sdk.CreateVersionInput{AuthoringMode: "dql", CreatedBy: "owner-a", AuthoredDQL: `#package('example.com/legacy/reader')
 #setting($_ = $route('/records','GET'))

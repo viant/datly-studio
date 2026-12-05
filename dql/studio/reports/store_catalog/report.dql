@@ -15,7 +15,7 @@
 #define($_ = $Namespace<string>(query/namespace).Optional().WithPredicate(1, 'equal', 'r', 'namespace'))
 #define($_ = $Status<string>(query/status).Optional().WithPredicate(1, 'equal', 'r', 'status'))
 #define($_ = $OwnerId<string>(query/ownerId).Optional().WithPredicate(1, 'equal', 'r', 'owner_id'))
-#define($_ = $ConnectorName<string>(query/connector).Optional().WithPredicate(1, 'equal', 'r', 'default_connector_name'))
+#define($_ = $ConnectorName<string>(query/connector).Optional().WithPredicate(1, 'equal', 'r', 'logical_connector_name'))
 #define($_ = $Subject<string>(query/subject).Required())
 #define($_ = $Scoped<bool>(query/scoped).Required().WithPredicate(3, 'handler', 'catalogpredicate.ReportCatalogRead'))
 #define($_ = $Limit<int>(query/limit).Optional().QuerySelector('report'))

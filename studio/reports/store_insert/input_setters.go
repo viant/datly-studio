@@ -24,6 +24,50 @@ func (input *Input) SetDeletions(value []*DeletionReceipt) {
 	input.Has.Deletions = true
 }
 
+func (input *Input) SetLogicalDefault(value string) {
+	if input == nil {
+		return
+	}
+	input.LogicalDefault = value
+	if input.Has == nil {
+		input.Has = &InputHas{}
+	}
+	input.Has.LogicalDefault = true
+}
+
+func (input *Input) SetBindingEtag(value int64) {
+	if input == nil {
+		return
+	}
+	input.BindingEtag = value
+	if input.Has == nil {
+		input.Has = &InputHas{}
+	}
+	input.Has.BindingEtag = true
+}
+
+func (input *Input) SetBindingNamespace(value string) {
+	if input == nil {
+		return
+	}
+	input.BindingNamespace = value
+	if input.Has == nil {
+		input.Has = &InputHas{}
+	}
+	input.Has.BindingNamespace = true
+}
+
+func (input *Input) SetDefaultBindings(value []*DefaultBinding) {
+	if input == nil {
+		return
+	}
+	input.DefaultBindings = value
+	if input.Has == nil {
+		input.Has = &InputHas{}
+	}
+	input.Has.DefaultBindings = true
+}
+
 func (input *Input) SetReports(value []*StoredReport) {
 	if input == nil {
 		return

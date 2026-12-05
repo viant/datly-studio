@@ -19,7 +19,7 @@
 #define($_ = $Namespace<string>(body/namespace).WithTag('json:"namespace"').Optional().WithPredicate(1, 'equal', 'r', 'namespace'))
 #define($_ = $Status<string>(body/status).WithTag('json:"status"').Optional().WithPredicate(1, 'equal', 'r', 'status'))
 #define($_ = $OwnerId<string>(body/ownerId).WithTag('json:"ownerId"').Optional().WithPredicate(1, 'equal', 'r', 'owner_id'))
-#define($_ = $ConnectorName<string>(body/connectorName).WithTag('json:"connectorName"').Optional().WithPredicate(1, 'equal', 'r', 'default_connector_name'))
+#define($_ = $ConnectorName<string>(body/connectorName).WithTag('json:"connectorName"').Optional().WithPredicate(1, 'equal', 'r', 'logical_connector_name'))
 #define($_ = $Fields<[]string>(body/fields).WithTag('json:"fields"').Optional())
 #define($_ = $OrderBy<string>(body/orderBy).WithTag('json:"orderBy"').Optional())
 #define($_ = $Limit<int>(body/limit).WithTag('json:"limit"').Optional().QuerySelector('report'))

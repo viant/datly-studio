@@ -8,7 +8,7 @@ FROM (
          b.last_test_status, b.last_test_error_code, b.last_tested_at, b.etag, b.created_at, b.updated_at
   FROM connectors b
   WHERE b.deleted_at IS NULL
-    AND ($Name = '' OR b.name = $Name)
+    AND ($Name = '' OR b.name = $Name OR ($ReaderNamespace<>'' AND b.name=CONCAT('scoped:', $ReaderNamespace, ':', $Name)))
     AND ($ScopeId = '' OR HEX(b.name) = HEX($Name))
 ) c
 LEFT JOIN namespaces ns ON c.scope_id<>'' AND ns.namespace_id=c.scope_id AND ns.status='active' AND ns.deleted_at IS NULL
@@ -24,7 +24,7 @@ WHERE (c.scope_id = $ScopeId OR $IncludeScoped=TRUE OR ($ReaderNamespace<>'' AND
   AND ($Scoped = FALSE OR c.owner_id = $Subject OR EXISTS (
       SELECT 1 FROM components studio_sdk_report
       JOIN component_acl studio_sdk_acl ON studio_sdk_acl.report_id = studio_sdk_report.id
-      WHERE studio_sdk_report.default_connector_name = c.name
+      WHERE (studio_sdk_report.default_connector_name = c.name OR ($ForView=TRUE AND c.scope_id<>'' AND studio_sdk_report.default_connector_name=CONCAT('scoped:',c.scope_id,':',c.name)))
         AND studio_sdk_report.deleted_at IS NULL
         AND studio_sdk_acl.subject_type = 'user'
         AND studio_sdk_acl.subject_id = $Subject

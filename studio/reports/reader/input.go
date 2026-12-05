@@ -14,7 +14,7 @@ type Input struct {
 	Namespace     string             `parameter:"Namespace,kind=body,in=namespace,dataType=string,required=false" json:"namespace" predicate:"equal,group=1,r,namespace"`
 	Status        string             `parameter:"Status,kind=body,in=status,dataType=string,required=false" json:"status" predicate:"equal,group=1,r,status"`
 	OwnerId       string             `parameter:"OwnerId,kind=body,in=ownerId,dataType=string,required=false" json:"ownerId" predicate:"equal,group=1,r,owner_id"`
-	ConnectorName string             `parameter:"ConnectorName,kind=body,in=connectorName,dataType=string,required=false" json:"connectorName" predicate:"equal,group=1,r,default_connector_name"`
+	ConnectorName string             `parameter:"ConnectorName,kind=body,in=connectorName,dataType=string,required=false" json:"connectorName" predicate:"equal,group=1,r,logical_connector_name"`
 	Fields        []string           `parameter:"Fields,kind=body,in=fields,dataType=[]string,required=false" json:"fields"`
 	OrderBy       string             `parameter:"OrderBy,kind=body,in=orderBy,dataType=string,required=false" json:"orderBy"`
 	Limit         int                `parameter:"Limit,kind=body,in=limit,dataType=int,required=false,cacheable=false" json:"limit" querySelector:"view=report"`

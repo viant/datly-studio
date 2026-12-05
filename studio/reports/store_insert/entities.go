@@ -146,3 +146,28 @@ func (entity *StoredReport) SetUpdatedAt(value time.Time) {
 	}
 	entity.Has.UpdatedAt = true
 }
+func (s *StoredReport) SynchronizePresentMarker(prev *StoredReport) {
+	if s == nil || prev == nil || s.Has == nil {
+		return
+	}
+	present := *s.Has
+	has := &present
+	s.Has = nil
+	has.Id = present.Id
+	has.NamespaceId = present.NamespaceId && s.NamespaceId != prev.NamespaceId
+	has.Namespace = present.Namespace && s.Namespace != prev.Namespace
+	has.Slug = present.Slug && s.Slug != prev.Slug
+	has.Title = present.Title && s.Title != prev.Title
+	has.Description = present.Description && !(s.Description == prev.Description || (s.Description != nil && prev.Description != nil && *s.Description == *prev.Description))
+	has.OwnerId = present.OwnerId && s.OwnerId != prev.OwnerId
+	has.Status = present.Status && s.Status != prev.Status
+	has.DefaultConnectorName = present.DefaultConnectorName && s.DefaultConnectorName != prev.DefaultConnectorName
+	has.ComponentScope = present.ComponentScope && s.ComponentScope != prev.ComponentScope
+	has.ComponentName = present.ComponentName && s.ComponentName != prev.ComponentName
+	has.Etag = present.Etag && s.Etag != prev.Etag
+	has.CreatedAt = present.CreatedAt && !s.CreatedAt.Equal(prev.CreatedAt)
+	has.UpdatedAt = present.UpdatedAt && !s.UpdatedAt.Equal(prev.UpdatedAt)
+	if *has != (StoredReportHas{}) {
+		s.Has = has
+	}
+}

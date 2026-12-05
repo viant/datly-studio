@@ -13,6 +13,12 @@
 ${embed:sql/deletions.sql}
 */)
 
+#define($_ = $LogicalDefault<string>(query/logicalDefault))
+#define($_ = $BindingEtag<int64>(query/bindingEtag))
+#define($_ = $BindingNamespace<string>(query/bindingNamespace))
+#define($_ = $DefaultBindings<[]*DefaultBinding>(view/DefaultBindings).WithConnector('studio').WithColumnType('name','string').WithColumnType('status','string').WithColumnType('etag','int64').WithLimit(0) /*
+${embed:sql/default_bindings.sql}
+*/)
 #define($_ = $Reports<[]*StoredReport>(body/data))
 
 SELECT report.*, type(report, 'StoredReport'),

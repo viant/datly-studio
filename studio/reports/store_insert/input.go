@@ -5,14 +5,22 @@ package store_insert
 // Input is the generated input scaffold for report.
 type Input struct {
 	ComponentIds              []string                  `internal:"true" json:"-" parameter:"ComponentIds,kind=query,in=componentIds,dataType=[]string,required=true"`
-	Deletions                 []*DeletionReceipt        `parameter:"Deletions,kind=view,in=Deletions,dataType=[]*github.com/viant/datly-studio/studio/reports/store_insert.DeletionReceipt,cardinality=many" sql:"uri=studio_reports_store_insert_report:sql/deletions.sql" view:"Deletions,rowLock=component_deletions d,rowLockOrder=d.component_id,connector=studio,table=component_deletions,selectorNoLimit=true"`
+	Deletions                 []*DeletionReceipt        `parameter:"Deletions,kind=view,in=Deletions,dataType=[]*github.com/viant/datly-studio/studio/reports/store_insert.DeletionReceipt,cardinality=many" sql:"uri=studio_reports_store_insert_report:sql/deletions.sql" view:"Deletions,connector=studio,table=component_deletions,selectorNoLimit=true"`
+	LogicalDefault            string                    `parameter:"LogicalDefault,kind=query,in=logicalDefault,dataType=string,required=false"`
+	BindingEtag               int64                     `parameter:"BindingEtag,kind=query,in=bindingEtag,dataType=int64,required=false"`
+	BindingNamespace          string                    `parameter:"BindingNamespace,kind=query,in=bindingNamespace,dataType=string,required=false"`
+	DefaultBindings           []*DefaultBinding         `parameter:"DefaultBindings,kind=view,in=DefaultBindings,dataType=[]*github.com/viant/datly-studio/studio/reports/store_insert.DefaultBinding,cardinality=many" sql:"uri=studio_reports_store_insert_report:sql/default_bindings.sql" view:"DefaultBindings,connector=studio,table=connectors,auxiliary=true,selectorNoLimit=true"`
 	Reports                   []*StoredReport           `parameter:"Reports,kind=body,in=data,dataType=[]*github.com/viant/datly-studio/studio/reports/store_insert.StoredReport" sql:"uri=studio_reports_store_insert_report:sql/read.sql" view:"report,type=StoredReport,entityHooks=ReportInsertRules,table=components"`
 	_reportHandlerReadIndexes *ReportHandlerReadIndexes `json:"-" sqlx:"-"`
 	Has                       *InputHas                 `json:"-" setMarker:"true" sqlx:"-" typeName:"InputHas"`
 }
 
 type InputHas struct {
-	ComponentIds bool
-	Deletions    bool
-	Reports      bool
+	ComponentIds     bool
+	Deletions        bool
+	LogicalDefault   bool
+	BindingEtag      bool
+	BindingNamespace bool
+	DefaultBindings  bool
+	Reports          bool
 }

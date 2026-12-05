@@ -3,6 +3,8 @@ package reader
 import (
 	"context"
 	"fmt"
+	"github.com/viant/datly-studio/internal/connectorkey"
+	"github.com/viant/datly-studio/internal/namespaceaccess"
 	"reflect"
 
 	"github.com/viant/datly-studio/sdk"
@@ -50,6 +52,7 @@ func (output *Output) Finalize(ctx context.Context) error {
 		if report == nil || report.OwnerId == "" {
 			return fmt.Errorf("report list returned a row without owner")
 		}
+		report.DefaultConnectorName = connectorkey.Logical(namespaceaccess.ID(report.OwnerId, report.Namespace), report.DefaultConnectorName)
 		report.OwnerPackage = sdk.OwnerPackageSegment(report.OwnerId)
 	}
 	return nil

@@ -224,7 +224,7 @@ The browser does not supply credentials, deadlines, or background execution inpu
 
 ### Namespace connector overrides on layout 30
 
-A component keeps its global logical connector name as its default. A namespace override
+Existing components keep their default connector names. A namespace connector
 uses a reserved physical name in the existing connectors table. Existing databases keep layout 30.
 
 Before deployment, run the read-only [MySQL check](../schema/checks/scoped-connector-prefix.mysql.sql)
@@ -235,5 +235,4 @@ require zero rows before allowing the first scoped creation. The check is a roll
 once overrides exist, their names also appear in its output. Older instances treat those names as ordinary connectors.
 
 To create a namespace connector, pass the namespace ID as `scopeId` and its logical name as `name` to `connectors.create`. The caller must manage that active namespace. Local names may use
-up to 56 characters. An explicit DQL reference can use a local-only name; a component default requires
-a global connector of that name. Omit `scopeId` to create a global connector.
+up to 56 characters. Component creation can store a local-only binding as the default using its existing layout-30 key. Clients supply its logical name. Omit `scopeId` to create a global connector.

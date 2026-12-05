@@ -46,3 +46,10 @@ type StoredReportHas struct {
 type DeletionReceipt struct {
 	ComponentId string `json:"componentId,omitempty" sqlx:"component_id"`
 }
+
+// DefaultBinding is generated canonical view metadata for report.
+type DefaultBinding struct {
+	Name   string `json:"name,omitempty" sqlx:"name"`
+	Status string `json:"status,omitempty" sqlx:"status"`
+	Etag   int64  `json:"etag,omitempty" sqlx:"etag"`
+}

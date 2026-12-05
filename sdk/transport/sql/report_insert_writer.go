@@ -3,6 +3,7 @@ package sqltransport
 import (
 	"context"
 	"fmt"
+	"github.com/viant/datly-studio/internal/connectorkey"
 	"github.com/viant/datly-studio/internal/namespaceaccess"
 	"reflect"
 
@@ -21,7 +22,7 @@ import (
 	dtag "github.com/viant/datly/tag"
 )
 
-func (t *Transport) writeReportInsert(ctx context.Context, row *stored.StoredReport) error {
+func (t *Transport) writeReportInsert(ctx context.Context, row *stored.StoredReport, bindingETag int64) error {
 	row.SetNamespaceId(namespaceaccess.ID(row.OwnerId, row.Namespace))
 	resources := resource.New()
 	if err := resources.Register(stored.ReportDatlyResourceNamespace, stored.ReportDatlyResources); err != nil {
@@ -80,9 +81,12 @@ func (t *Transport) writeReportInsert(ctx context.Context, row *stored.StoredRep
 		target.Route = spec.RouteRef{Method: component.Routes[0].Method, Path: component.Routes[0].Path}
 	}
 	input := &stored.Input{}
+	input.SetBindingNamespace(row.NamespaceId)
+	input.SetBindingEtag(bindingETag)
+	input.SetLogicalDefault(connectorkey.Logical(row.NamespaceId, row.DefaultConnectorName))
 	input.SetComponentIds([]string{row.Id})
 	input.SetReports([]*stored.StoredReport{row})
-	value, err := runtime.InvokeComponent((dexec.ReaderOptions{ForUpdate: []string{"Deletions"}}).Context(ctx), dexec.ComponentRequest{Target: target, Input: input})
+	value, err := runtime.InvokeComponent(ctx, dexec.ComponentRequest{Target: target, Input: input})
 	if err != nil {
 		return err
 	}

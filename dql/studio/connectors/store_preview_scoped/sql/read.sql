@@ -15,7 +15,7 @@ FROM (
 WHERE (c.owner_id = $Subject OR EXISTS (
     SELECT 1 FROM components r
     JOIN component_acl acl ON acl.report_id = r.id
-    WHERE r.default_connector_name = c.name
+    WHERE (r.default_connector_name = c.name OR (c.is_local AND r.default_connector_name=CONCAT('scoped:',$NamespaceId,':',c.name)))
       AND ((c.is_local AND r.namespace_id = $NamespaceId)
         OR (NOT c.is_local AND NOT EXISTS (
           SELECT 1 FROM connectors o WHERE r.namespace_id <> ''

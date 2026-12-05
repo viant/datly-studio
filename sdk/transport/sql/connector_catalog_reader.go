@@ -52,6 +52,13 @@ func (t *Transport) readConnectorCatalog(ctx context.Context, request connectorC
 		scoped = false
 	}
 
+	if request.ReaderNamespace != "" && request.Name != "" {
+		row, err := stored.ReaderDefault(ctx, runtime, principal.Subject, scoped, request.ReaderNamespace, request.Name)
+		if err != nil || row == nil {
+			return nil, err
+		}
+		return []*sdk.Connector{stored.Describe(row)}, nil
+	}
 	if request.ScopeID != "" && request.Permission == "edit" {
 		row, err := stored.LocalForEdit(ctx, runtime, principal.Subject, request.ScopeID, request.Name)
 		if err != nil {

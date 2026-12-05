@@ -987,12 +987,24 @@ func (t *Transport) createReport(ctx context.Context, input, output any) error {
 	if hasPrincipal || strings.TrimSpace(in.ComponentName) == "" {
 		in.ComponentName = "reader"
 	}
-	connector, err := t.getConnectorValue(ctx, in.DefaultConnectorName, "run")
+	scope := namespaceaccess.ID(in.OwnerID, in.Namespace)
+	bindings, err := t.readConnectorCatalog(ctx, connectorCatalogRequest{ReaderNamespace: scope, Name: in.DefaultConnectorName, Permission: "run", Limit: 2})
 	if err != nil {
-		return err
+		return internal(err)
 	}
-	if connector.Status != "active" {
+	if len(bindings) == 0 {
+		return mapReadError(sql.ErrNoRows, "connector", in.DefaultConnectorName)
+	}
+	binding := bindings[0]
+	if binding.Status != "active" {
 		return invalid(errors.New("default connector must be active"))
+	}
+	selected := in.DefaultConnectorName
+	if binding.ScopeID != "" {
+		selected, err = connectorkey.Local(binding.ScopeID, binding.Name)
+		if err != nil {
+			return invalid(err)
+		}
 	}
 	now := t.now()
 	if err = t.ensureReportNamespace(ctx, in.OwnerID, in.Namespace, now); err != nil {
@@ -1001,14 +1013,17 @@ func (t *Transport) createReport(ctx context.Context, input, output any) error {
 	err = t.writeReportInsert(ctx, &reportinsert.StoredReport{
 		Id: in.ID, Namespace: in.Namespace, Slug: in.Slug, Title: in.Title,
 		Description: namespaceOptionalDescription(in.Description), OwnerId: in.OwnerID,
-		Status: "draft", DefaultConnectorName: in.DefaultConnectorName,
+		Status: "draft", DefaultConnectorName: selected,
 		ComponentScope: in.ComponentScope, ComponentName: in.ComponentName,
 		Etag: 1, CreatedAt: now, UpdatedAt: now,
 		Has: &reportinsert.StoredReportHas{Id: true, Namespace: true, Slug: true, Title: true,
 			Description: true, OwnerId: true, Status: true, DefaultConnectorName: true,
 			ComponentScope: true, ComponentName: true, Etag: true, CreatedAt: true, UpdatedAt: true},
-	})
+	}, binding.ETag)
 	if err != nil {
+		if errors.Is(err, reportinsert.ErrDefaultUnavailable) {
+			return &sdk.Error{Code: sdk.ErrorConflict, Field: "defaultConnectorName", Message: "default connector changed; reload before creating", Cause: err}
+		}
 		var conflict *xhandler.Conflict
 		if errors.As(err, &conflict) {
 			return &sdk.Error{Code: sdk.ErrorConflict, Field: "id", Message: "component identity is permanently reserved", Cause: err}
@@ -1089,6 +1104,9 @@ func (t *Transport) listReports(ctx context.Context, input, output any) error {
 		Limit: limit, Offset: in.Offset})
 	if err != nil {
 		return internal(err)
+	}
+	for _, item := range items {
+		item.DefaultConnectorName = connectorkey.Logical(namespaceaccess.ID(item.OwnerID, item.Namespace), item.DefaultConnectorName)
 	}
 	page := &sdk.ComponentPage{Items: items, Limit: limit, Offset: in.Offset}
 	return assign(output, page)
