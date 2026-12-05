@@ -13,17 +13,6 @@ func (input *Input) SetScopeId(value string) {
 	input.Has.ScopeId = true
 }
 
-func (input *Input) SetLogicalName(value string) {
-	if input == nil {
-		return
-	}
-	input.LogicalName = value
-	if input.Has == nil {
-		input.Has = &InputHas{}
-	}
-	input.Has.LogicalName = true
-}
-
 func (input *Input) SetPhysicalName(value string) {
 	if input == nil {
 		return
@@ -55,17 +44,6 @@ func (input *Input) SetManagers(value []*NamespaceManager) {
 		input.Has = &InputHas{}
 	}
 	input.Has.Managers = true
-}
-
-func (input *Input) SetGlobals(value []*GlobalConnector) {
-	if input == nil {
-		return
-	}
-	input.Globals = value
-	if input.Has == nil {
-		input.Has = &InputHas{}
-	}
-	input.Has.Globals = true
 }
 
 func (input *Input) SetConnectors(value []*StoredConnector) {

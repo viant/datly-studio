@@ -159,7 +159,7 @@ func (*inspectHandler) Exec(ctx context.Context, session xhandler.Session, input
 		permissions = sdk.ReportCapabilities{CanView: true, CanRun: true, CanEdit: true, CanPublish: true, CanUseDQL: true}
 	}
 	permissions.CanManageACL = permissions.CanPublish
-	available, err := activeConnectorNames(ctx, invoker, input.Jwt.Subject)
+	available, err := activeConnectorNames(ctx, invoker, input.Jwt.Subject, namespaceaccess.ID(report.Item.OwnerId, report.Item.Namespace))
 	if err != nil {
 		return err
 	}
@@ -262,7 +262,7 @@ func (*inspectHandler) Exec(ctx context.Context, session xhandler.Session, input
 	return nil
 }
 
-func activeConnectorNames(ctx context.Context, invoker exec.ComponentInvoker, subject string) ([]string, error) {
+func activeConnectorNames(ctx context.Context, invoker exec.ComponentInvoker, subject, readerNamespace string) ([]string, error) {
 	result := []string{}
 	for offset := 0; ; offset += 500 {
 		input := &connectors.Input{}
@@ -271,6 +271,8 @@ func activeConnectorNames(ctx context.Context, invoker exec.ComponentInvoker, su
 		input.SetStatus("active")
 		input.SetOwnerId("")
 		input.SetDriver("")
+		input.SetReaderNamespace(readerNamespace)
+		input.SetForView(true)
 		input.SetSubject(subject)
 		input.SetScoped(true)
 		input.SetPageLimit(500)

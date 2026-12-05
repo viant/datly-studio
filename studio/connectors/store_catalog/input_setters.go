@@ -13,6 +13,17 @@ func (input *Input) SetLogicalName(value string) {
 	input.Has.LogicalName = true
 }
 
+func (input *Input) SetReaderNamespace(value string) {
+	if input == nil {
+		return
+	}
+	input.ReaderNamespace = value
+	if input.Has == nil {
+		input.Has = &InputHas{}
+	}
+	input.Has.ReaderNamespace = true
+}
+
 func (input *Input) SetIncludeScoped(value bool) {
 	if input == nil {
 		return

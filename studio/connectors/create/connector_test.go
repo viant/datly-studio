@@ -194,7 +194,7 @@ func TestConnectorCreateSDKDatlyHTTPMCPAndOpenAPI(t *testing.T) {
 	for _, tc := range []struct {
 		subject, name string
 		want          int
-	}{{"bob", "analytics", 403}, {"alice", "missing", 400}} {
+	}{{"bob", "analytics", 403}, {"alice", "independent", 200}} {
 		res := httptest.NewRecorder()
 		handler.ServeHTTP(res, request(tc.subject, `{"scopeId":"`+scope+`","name":"`+tc.name+`","driver":"sqlite"}`))
 		if res.Code != tc.want {

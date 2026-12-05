@@ -111,7 +111,7 @@ func TestAvailableConnectorNamesPaginatesGeneratedCatalog(t *testing.T) {
 	}
 	transport := &Transport{DB: db}
 	owner := sdk.WithPrincipal(ctx, sdk.Principal{Subject: "owner"})
-	names, err := transport.availableConnectorNames(owner)
+	names, err := transport.availableConnectorNames(owner, "")
 	if err != nil || len(names) != count {
 		t.Fatalf("owner active connector names: count=%d err=%v", len(names), err)
 	}
@@ -119,7 +119,7 @@ func TestAvailableConnectorNamesPaginatesGeneratedCatalog(t *testing.T) {
 		t.Fatalf("owner active connector ordering: first=%s last=%s", names[0], names[count-1])
 	}
 	other := sdk.WithPrincipal(ctx, sdk.Principal{Subject: "other"})
-	names, err = transport.availableConnectorNames(other)
+	names, err = transport.availableConnectorNames(other, "")
 	if err != nil || len(names) != 1 || names[0] != "outside" {
 		t.Fatalf("other active connector names=%v err=%v", names, err)
 	}

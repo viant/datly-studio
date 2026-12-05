@@ -16,7 +16,6 @@ var ErrInvalidKey = errors.New("invalid connector key")
 
 func Insert(ctx context.Context, db *sql.DB, scope *string, row *StoredConnector) error {
 	input := &Input{}
-	input.SetLogicalName(row.Name)
 	input.SetScopeId("")
 	if scope != nil {
 		key, err := connectorkey.Local(*scope, row.Name)

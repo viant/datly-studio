@@ -87,7 +87,7 @@ func TestPublicScopedConnectorCreationLayout30(t *testing.T) {
 	}
 	missing := local
 	missing.Name = "absent"
-	if _, err = connectors.Create(ctx, missing); !errors.As(err, &failure) || failure.Code != sdk.ErrorInvalidArgument {
+	if _, err = connectors.Create(ctx, missing); err != nil {
 		t.Fatalf("missing global: %v", err)
 	}
 	created, err := connectors.Create(ctx, local)
@@ -118,7 +118,7 @@ func TestPublicScopedConnectorCreationLayout30(t *testing.T) {
 	if err = db.QueryRowContext(ctx, "SELECT description,etag FROM connectors WHERE name=?", key).Scan(&desc, &etag); err != nil || desc != "east" || etag != 1 {
 		t.Fatalf("local %q revision %d err=%v", desc, etag, err)
 	}
-	if err = db.QueryRowContext(ctx, "SELECT COUNT(*) FROM connectors").Scan(&count); err != nil || count != 2 {
+	if err = db.QueryRowContext(ctx, "SELECT COUNT(*) FROM connectors").Scan(&count); err != nil || count != 3 {
 		t.Fatalf("stored rows=%d err=%v", count, err)
 	}
 

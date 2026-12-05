@@ -23,6 +23,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/viant/datly-studio/internal/namespaceaccess"
 	"github.com/viant/datly-studio/internal/namespaceroles"
 	"github.com/viant/datly-studio/internal/namespacevalidation"
 	"github.com/viant/datly-studio/internal/namespacevisibility"
@@ -613,7 +614,7 @@ func (t *Transport) createConnector(ctx context.Context, input, output any) erro
 		if errors.Is(err, connectorinsert.ErrManagementDenied) {
 			return &sdk.Error{Code: sdk.ErrorForbidden, Message: err.Error()}
 		}
-		if errors.Is(err, connectorinsert.ErrMissingGlobal) || errors.Is(err, connectorinsert.ErrInvalidKey) {
+		if errors.Is(err, connectorinsert.ErrInvalidKey) {
 			return invalid(err)
 		}
 		var conflict *xhandler.Conflict
@@ -2149,7 +2150,7 @@ func (t *Transport) runReaderBuilder(ctx context.Context, reportID string, versi
 	if err != nil {
 		return nil, err
 	}
-	connectors, err := t.availableConnectorNames(ctx)
+	connectors, err := t.availableConnectorNames(ctx, namespaceaccess.ID(report.OwnerID, report.Namespace))
 	if err != nil {
 		return nil, err
 	}
@@ -2218,11 +2219,11 @@ func (t *Transport) runReaderBuilder(ctx context.Context, reportID string, versi
 // availableConnectorNames returns the active connector catalog visible to the
 // current Studio principal. Reader Builder validates authored connector names
 // against this catalog; the report default is not a special second registry.
-func (t *Transport) availableConnectorNames(ctx context.Context) ([]string, error) {
+func (t *Transport) availableConnectorNames(ctx context.Context, readerNamespace string) ([]string, error) {
 	var result []string
 	const pageSize = 500
 	for offset := 0; ; {
-		items, err := t.readConnectorCatalog(ctx, connectorCatalogRequest{Permission: "run", Status: "active", Limit: pageSize, Offset: offset})
+		items, err := t.readConnectorCatalog(ctx, connectorCatalogRequest{ReaderNamespace: readerNamespace, Permission: "run", Status: "active", Limit: pageSize, Offset: offset})
 		if err != nil {
 			return nil, internal(err)
 		}

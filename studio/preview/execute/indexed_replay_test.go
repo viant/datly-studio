@@ -58,6 +58,47 @@ func checkIndexedReplay(t *testing.T, db *sql.DB, handler http.Handler, bearer, 
 		require.NoError(t, json.Unmarshal(res.Body.Bytes(), &out))
 		return out
 	}
+	t.Run("explicit child uses its namespace connector with a global main default", func(t *testing.T) {
+		childDQL := strings.Replace(source, "type(records,'Record')", "type(records,'Record'), items.*, type(items,'Item'), use_connector(items,'my_db')", 1) +
+			" LEFT JOIN (SELECT id,name FROM records) items ON items.id=records.id"
+		exec("UPDATE component_versions SET authored_dql=?,generated_dql=?,source_revision=source_revision+1 WHERE report_id='reader'", childDQL, childDQL)
+		read := func(ns, namespace string) *httptest.ResponseRecorder {
+			exec("UPDATE components SET namespace_id=?,namespace=? WHERE id='reader'", ns, namespace)
+			exec("UPDATE component_versions SET namespace_id=? WHERE report_id='reader'", ns)
+			req := httptest.NewRequestWithContext(ctx, http.MethodPost, "/v1/studio/sdk/preview.execute", strings.NewReader(`{"reportId":"reader","versionNo":1}`))
+			req.Header.Set("Content-Type", "application/json")
+			req.Header.Set("Authorization", bearer)
+			req.Header.Set("X-Studio-Namespace", ns)
+			res := httptest.NewRecorder()
+			handler.ServeHTTP(res, req)
+			return res
+		}
+		for _, ns := range []struct{ id, name string }{{east, "east"}, {west, "west"}} {
+			target := map[string]any{"scopeId": ns.id, "name": "my_db"}
+			call("create", map[string]any{"scopeId": ns.id, "name": "my_db", "driver": "sqlite", "dsnTemplate": dest(ns.name + "-items")}, 200)
+			require.Equal(t, "passed", call("test", target, 200)["status"])
+			target["etag"] = 1
+			call("activate", target, 200)
+			res := read(ns.id, ns.name)
+			require.Equal(t, 200, res.Code, res.Body.String())
+			require.Contains(t, res.Body.String(), ns.name+"-items")
+			if ns.id == east {
+				denied := read(west, "west")
+				require.GreaterOrEqual(t, denied.Code, 400, denied.Body.String())
+				require.NotContains(t, denied.Body.String(), "east-items")
+			}
+		}
+		call("get", map[string]any{"name": "my_db"}, 404)
+		target := map[string]any{"scopeId": east, "name": "my_db"}
+		target["etag"] = call("get", target, 200)["etag"]
+		target["etag"] = call("disable", target, 200)["etag"]
+		call("delete", target, 204)
+		call("get", target, 404)
+		require.GreaterOrEqual(t, read(east, "east").Code, 400)
+		res := read(west, "west")
+		require.Equal(t, 200, res.Code, res.Body.String())
+		require.Contains(t, res.Body.String(), "west-items")
+	})
 	for _, binding := range []struct{ scope, marker string }{{"", "global-primary"}, {east, "east-primary"}} {
 		path := dest(binding.marker)
 		create := map[string]any{"name": "analytics", "driver": "sqlite", "dsnTemplate": "file:" + path + "?mode=rw"}
@@ -94,9 +135,12 @@ func checkIndexedReplay(t *testing.T, db *sql.DB, handler http.Handler, bearer, 
 		require.NoError(t, err)
 		return key
 	}
-	exec("INSERT INTO connectors(name,driver,dsn_template,owner_id,status,created_at,updated_at) VALUES('batch','sqlite',?,'owner','active',CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)", dest("global-batch"))
-	for _, binding := range []struct{ scope, name, marker string }{{east, "batch", "east-warmed"}, {west, "batch", "west-batch"}} {
-		exec("INSERT INTO connectors(name,driver,dsn_template,owner_id,status,created_at,updated_at) VALUES(?,'sqlite',?,'owner','active',CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)", physical(binding.scope, binding.name), dest(binding.marker))
+	for _, binding := range []struct{ scope, marker string }{{east, "east-warmed"}, {west, "west-batch"}} {
+		target := map[string]any{"scopeId": binding.scope, "name": "batch"}
+		call("create", map[string]any{"scopeId": binding.scope, "name": "batch", "driver": "sqlite", "dsnTemplate": dest(binding.marker)}, 200)
+		require.Equal(t, "passed", call("test", target, 200)["status"])
+		target["etag"] = 1
+		call("activate", target, 200)
 	}
 	cacheDir := t.TempDir()
 	dql := strings.Replace(source, "#define", "#setting($_ = $cache('records','10m').WithLocation('"+cacheDir+"'))\n#setting($_ = $cache_warmup('ID','IndexParameter=ID','Connector=batch','Limit=0'))\n#define($_ = $ID<*int>(query/id).Optional().WithPredicate(0,'equal','v','ID'))\n#define", 1)

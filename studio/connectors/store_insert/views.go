@@ -69,8 +69,3 @@ type NamespaceManager struct {
 	OwnerId       string `json:"ownerId,omitempty" sqlx:"owner_id"`
 	GrantDocument string `json:"grantDocument,omitempty" sqlx:"grant_document"`
 }
-
-// GlobalConnector is generated canonical view metadata for connector.
-type GlobalConnector struct {
-	Name string `json:"name,omitempty" sqlx:"name"`
-}

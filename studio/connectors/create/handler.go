@@ -60,7 +60,7 @@ func (*createHandler) Exec(ctx context.Context, session xhandler.Session, input 
 	}
 	err = stored.Insert(ctx, db, row.ScopeId, binding)
 	if err != nil {
-		if errors.Is(err, stored.ErrMissingGlobal) || errors.Is(err, stored.ErrInvalidKey) {
+		if errors.Is(err, stored.ErrInvalidKey) {
 			return &xresponse.Error{Code: 400, Cause: err}
 		}
 		if errors.Is(err, stored.ErrManagementDenied) {

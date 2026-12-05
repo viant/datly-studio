@@ -124,12 +124,24 @@ func TestPublishedScopedReaderReload(t *testing.T) {
 }
 
 func TestPublishedChildWarmupOnlyConnector(t *testing.T) {
+	for _, tc := range []struct {
+		name       string
+		withGlobal bool
+	}{{"override", true}, {"independent", false}} {
+		t.Run(tc.name, func(t *testing.T) { testPublishedChildWarmupOnlyConnector(t, tc.withGlobal) })
+	}
+}
+
+func testPublishedChildWarmupOnlyConnector(t *testing.T, withGlobal bool) {
 	ctx := t.Context()
 	fixture, err := newScopedHost(t, map[string]string{"records": unscopedRecordsDQL, "healthy": strings.ReplaceAll(unscopedRecordsDQL, "records", "healthy")}, map[string]authz.Policy{"records": {Mode: "public"}, "healthy": {Mode: "public"}})
 	require.NoError(t, err)
 	s := fixture.service
 	namespace := namespaceaccess.ID("owner", "general")
 	for _, source := range []struct{ name, scope, marker string }{{"child", "", "global-child"}, {"child", namespace, "local-child"}, {"batch", "", "global-batch"}, {"batch", namespace, "local-batch"}} {
+		if source.scope == "" && !withGlobal {
+			continue
+		}
 		dsn := filepath.Join(t.TempDir(), "records.db")
 		db, err := sql.Open("sqlite", dsn)
 		require.NoError(t, err)

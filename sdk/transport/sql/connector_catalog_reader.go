@@ -21,7 +21,7 @@ import (
 )
 
 type connectorCatalogRequest struct {
-	ScopeID, Name, Query, Status, OwnerID, Driver string
+	ReaderNamespace, ScopeID, Name, Query, Status, OwnerID, Driver string
 	// Permission is the owning operation, never a request-supplied grant.
 	IncludeScoped bool
 	Permission    string
@@ -72,10 +72,10 @@ func (t *Transport) readConnectorCatalog(ctx context.Context, request connectorC
 		search = "%" + strings.ToLower(query) + "%"
 	}
 	value, err := runtime.InvokeComponent(ctx, dexec.ComponentRequest{Target: target,
-		Input: &stored.Input{IncludeScoped: includeScoped, ScopeId: request.ScopeID, ForView: request.Permission == "view", Name: physicalName, LogicalName: request.Name, Query: search, Status: request.Status,
+		Input: &stored.Input{ReaderNamespace: request.ReaderNamespace, IncludeScoped: includeScoped, ScopeId: request.ScopeID, ForView: request.Permission == "view" || request.ReaderNamespace != "", Name: physicalName, LogicalName: request.Name, Query: search, Status: request.Status,
 			OwnerId: request.OwnerID, Driver: request.Driver, Subject: principal.Subject, Scoped: scoped,
 			PageLimit: request.Limit, PageOffset: request.Offset,
-			Has: &stored.InputHas{IncludeScoped: true, LogicalName: true, ScopeId: true, ForView: true, Name: true, Query: true, Status: true, OwnerId: true,
+			Has: &stored.InputHas{ReaderNamespace: true, IncludeScoped: true, LogicalName: true, ScopeId: true, ForView: true, Name: true, Query: true, Status: true, OwnerId: true,
 				Driver: true, Subject: true, Scoped: true, PageLimit: true, PageOffset: true}}})
 	if err != nil {
 		return nil, err
@@ -86,7 +86,7 @@ func (t *Transport) readConnectorCatalog(ctx context.Context, request connectorC
 	}
 	items = make([]*sdk.Connector, 0, len(output.Connectors))
 	for _, row := range output.Connectors {
-		if row == nil || (!includeScoped && row.ScopeId != request.ScopeID) || request.Name != "" && row.Name != request.Name {
+		if row == nil || (!includeScoped && row.ScopeId != request.ScopeID && (request.ReaderNamespace == "" || row.ScopeId != request.ReaderNamespace)) || request.Name != "" && row.Name != request.Name {
 			return nil, errors.New("connector catalog returned a mismatched row")
 		}
 		item := stored.Describe(row)

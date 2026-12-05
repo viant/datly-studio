@@ -102,7 +102,7 @@
    const row=props?.row||selected();if(!row)throw new Error('Select a connector.');
    if(row.status==='active')throw new Error('Disable the connector before deleting it.');
    const outcome = row.scopeId
-    ? 'Removing this binding restores global inheritance. Each component using it as its default must have access to an eligible global connector.'
+    ? 'After removal, this namespace can inherit a global connector of the same name if one exists. Each component using it as its default must have access to an eligible global connector.'
     : 'Deletion is blocked while a component references this connector.';
    draft().setFormData({values:{...rules.identity(row),scopeLabel:scopeLabel(row),etag:row.etag,outcome}});
    context.handlers.window.openDialog({execution:{args:['connector-delete']}});

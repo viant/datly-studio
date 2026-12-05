@@ -13,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/viant/datly-studio/internal/connectorkey"
 	"github.com/viant/datly-studio/internal/namespaceaccess"
 	"github.com/viant/datly-studio/schema"
 	"github.com/viant/datly-studio/sdk"
@@ -831,6 +832,20 @@ func TestTransportReusesDatlyReaderBuilderForVersionedDQL(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	scope := namespaceaccess.ID(report.OwnerID, report.Namespace)
+	if _, err = client.Connectors().Create(principal, sdk.CreateConnectorInput{ScopeID: &scope, Name: "my_db", Driver: "sqlite"}); err != nil {
+		t.Fatal(err)
+	}
+	key, err := connectorkey.Local(scope, "my_db")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = db.ExecContext(principal, "UPDATE connectors SET status='active' WHERE name=?", key); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = client.Components().Create(principal, sdk.CreateComponentInput{Slug: "invalid-default", Title: "Invalid default", DefaultConnectorName: "my_db"}); err == nil {
+		t.Fatal("local-only connector accepted as component default")
+	}
 	version, err := client.Versions().Create(principal, report.ID, sdk.CreateVersionInput{AuthoringMode: "dql", CreatedBy: "owner-a", AuthoredDQL: `#package('example.com/legacy/reader')
 #setting($_ = $route('/records','GET'))
 SELECT records.* FROM (SELECT 1 AS id) records`})
@@ -845,7 +860,7 @@ SELECT records.* FROM (SELECT 1 AS id) records`})
 	if err = json.Unmarshal(inspection.Structure, &initialStructure); err != nil {
 		t.Fatal(err)
 	}
-	if fmt.Sprint(initialStructure.AvailableConnectors) != "[lookup main]" {
+	if fmt.Sprint(initialStructure.AvailableConnectors) != "[lookup main my_db]" {
 		t.Fatalf("available connectors=%v", initialStructure.AvailableConnectors)
 	}
 	packageOperation, _ := json.Marshal(readerbuilder.Operation{Type: readerbuilder.OperationSetPackage, Package: &readerbuilder.PackageMutation{Path: "browser.supplied/is/ignored"}})

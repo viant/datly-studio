@@ -774,60 +774,10 @@ func (index ConnectorHandlerManagersGroupedByGrantDocument) Has(key string) bool
 	return ok
 }
 
-type ConnectorHandlerGlobalsSlice []*GlobalConnector
-
-func ConnectorHandlerGlobalsIndexByNameKey(value *GlobalConnector) (string, bool) {
-	var zero string
-	if value == nil {
-		return zero, false
-	}
-	return value.Name, true
-}
-
-type ConnectorHandlerGlobalsIndexedByName map[string]*GlobalConnector
-
-func (rows ConnectorHandlerGlobalsSlice) IndexByName() (ConnectorHandlerGlobalsIndexedByName, error) {
-	result := make(ConnectorHandlerGlobalsIndexedByName)
-	for _, row := range rows {
-		key, ok := ConnectorHandlerGlobalsIndexByNameKey(row)
-		if !ok {
-			continue
-		}
-		if _, exists := result[key]; exists {
-			return nil, fmt.Errorf("ambiguous application index ConnectorHandlerGlobalsSlice.IndexByName")
-		}
-		result[key] = row
-	}
-	return result, nil
-}
-func (index ConnectorHandlerGlobalsIndexedByName) Has(key string) bool {
-	_, ok := index[key]
-	return ok
-}
-
-type ConnectorHandlerGlobalsGroupedByName map[string][]*GlobalConnector
-
-func (rows ConnectorHandlerGlobalsSlice) GroupByName() ConnectorHandlerGlobalsGroupedByName {
-	result := make(ConnectorHandlerGlobalsGroupedByName)
-	for _, row := range rows {
-		key, ok := ConnectorHandlerGlobalsIndexByNameKey(row)
-		if !ok {
-			continue
-		}
-		result[key] = append(result[key], row)
-	}
-	return result
-}
-func (index ConnectorHandlerGlobalsGroupedByName) Has(key string) bool {
-	_, ok := index[key]
-	return ok
-}
-
 type ConnectorHandlerReadIndexes struct {
 	CurrentConnector       ConnectorHandlerCurrentConnectorSlice
 	CurrentConnectorByName ConnectorHandlerCurrentConnectorIndexedByName
 	Managers               ConnectorHandlerManagersSlice
-	Globals                ConnectorHandlerGlobalsSlice
 }
 
 func BuildConnectorHandlerReadIndexes(ctx context.Context, input *Input) (*ConnectorHandlerReadIndexes, error) {
@@ -1015,70 +965,6 @@ func BuildConnectorHandlerReadIndexes(ctx context.Context, input *Input) (*Conne
 			return nil, err
 		}
 		result.Managers = ConnectorHandlerManagersSlice(cloned.([]*NamespaceManager))
-	}
-	{
-		projection, err := metadata.Projection("Globals")
-		if err != nil {
-			return nil, err
-		}
-		if (xshape.Runtime{}).IsNil(projection) {
-			return nil, fmt.Errorf("application read projection is unavailable: Globals")
-		}
-		inputAccess, err := xshape.Linked(reflect.TypeOf((*Input)(nil)).Elem()).Accessor("Globals")
-		if err != nil {
-			return nil, err
-		}
-		carrier, err := inputAccess.Get(input)
-		if err != nil {
-			return nil, err
-		}
-		value := carrier.Interface()
-		if projection.DirectOutput() && projection.RootHolder() != "" {
-			return nil, fmt.Errorf("direct application read cannot declare a root holder")
-		}
-		if !projection.DirectOutput() {
-			holder := projection.RootHolder()
-			if holder == "" {
-				return nil, fmt.Errorf("wrapped read projection requires a canonical root holder")
-			}
-			accessor, err := xshape.Linked(carrier.Type()).Accessor(holder)
-			if err != nil {
-				return nil, err
-			}
-			if _, err := (xshape.Collection[GlobalConnector]{}).Pointers(reflect.Zero(accessor.Type()).Interface()); err != nil {
-				return nil, err
-			}
-			root, present, err := accessor.GetOptional(value)
-			if err != nil {
-				return nil, err
-			}
-			if present {
-				value = root.Interface()
-			} else {
-				value = []*GlobalConnector(nil)
-			}
-		}
-		rows, err := (xshape.Collection[GlobalConnector]{}).Pointers(value)
-		if err != nil {
-			return nil, err
-		}
-		for ordinal, row := range rows {
-			if row == nil {
-				continue
-			}
-			loaded, err := projection.Fields(ordinal)
-			if err != nil {
-				return nil, err
-			}
-			if (xshape.Runtime{}).IsNil(loaded) || !loaded.Has("Name") {
-				return nil, fmt.Errorf("application index field was not loaded: Globals.Name")
-			}
-		}
-		cloned, err := (xshape.Runtime{}).CloneValue(rows, xshape.CloneOptions{})
-		if err != nil {
-			return nil, err
-		}
-		result.Globals = ConnectorHandlerGlobalsSlice(cloned.([]*GlobalConnector))
 	}
 	return result, nil
 }

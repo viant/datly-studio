@@ -167,4 +167,18 @@ func TestScopedPreviewConnectorRouting(t *testing.T) {
 	require.NoError(t, err)
 	require.Len(t, west, 1)
 	require.Equal(t, "global-db", west[0].DSN)
+
+	for _, ns := range []string{eastID, westID} {
+		key, err := connectorkey.Local(ns, "my_db")
+		require.NoError(t, err)
+		_, err = db.ExecContext(ctx, "INSERT INTO connectors(name,driver,dsn_template,owner_id,status,created_at,updated_at) VALUES(?,'sqlite',?,'local-owner','active',CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)", key, ns)
+		require.NoError(t, err)
+	}
+	for _, ns := range []string{eastID, westID} {
+		rows, err := reader.listForPrincipal(ctx, "local-owner", ns)
+		require.NoError(t, err)
+		require.Len(t, rows, 1)
+		require.Equal(t, "my_db", rows[0].Name)
+		require.Equal(t, ns, rows[0].DSN)
+	}
 }

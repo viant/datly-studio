@@ -234,6 +234,6 @@ Drain connector creation during rollout. After upgrading every Studio instance, 
 require zero rows before allowing the first scoped creation. The check is a rollout prerequisite;
 once overrides exist, their names also appear in its output. Older instances treat those names as ordinary connectors.
 
-To create an override, pass the namespace ID as `scopeId` and the existing global connector's logical
-name as `name` to `connectors.create`. The caller must manage that active namespace. Local names may use
-up to 56 characters. Omit `scopeId` to create a global connector.
+To create a namespace connector, pass the namespace ID as `scopeId` and its logical name as `name` to `connectors.create`. The caller must manage that active namespace. Local names may use
+up to 56 characters. An explicit DQL reference can use a local-only name; a component default requires
+a global connector of that name. Omit `scopeId` to create a global connector.

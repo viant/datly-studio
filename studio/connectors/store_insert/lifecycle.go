@@ -15,7 +15,6 @@ type ConnectorInsertRules struct {
 }
 
 var ErrManagementDenied = errors.New("namespace management denied")
-var ErrMissingGlobal = errors.New("a matching global connector is required")
 
 func ConnectorInsertRulesDatlyType() reflect.Type {
 	return reflect.TypeOf((*ConnectorInsertRules)(nil)).Elem()
@@ -39,9 +38,6 @@ func (hooks *ConnectorInsertRules) Init(ctx context.Context, entity *StoredConne
 	if in.ScopeId != "" {
 		if len(in.Managers) != 1 || in.Managers[0] == nil || !namespacevisibility.CanManage(ctx, entity.OwnerId, in.Managers[0].OwnerId, &in.Managers[0].GrantDocument) {
 			return ErrManagementDenied
-		}
-		if len(in.Globals) != 1 || in.Globals[0] == nil || in.Globals[0].Name != in.LogicalName {
-			return ErrMissingGlobal
 		}
 	}
 	if len(in.CurrentConnector) > 0 {
