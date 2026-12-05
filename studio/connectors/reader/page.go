@@ -7,10 +7,17 @@ import (
 	"strings"
 )
 
+func (input *Input) EffectiveConnectorNamespace() (string, bool) {
+	return input.EffectiveForNamespaceId, input.EffectiveForNamespaceId != "" || input.Has != nil && input.Has.EffectiveForNamespaceId
+}
+
 // Init applies the Studio SDK catalog bounds before Datly executes the view.
 func (input *Input) Init(context.Context) error {
 	if input == nil {
 		return fmt.Errorf("connector list input is required")
+	}
+	if _, effective := input.EffectiveConnectorNamespace(); effective {
+		input.SetIncludeScoped(false)
 	}
 	input.Query = strings.TrimSpace(input.Query)
 	if input.Has != nil {

@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/require"
+	"github.com/viant/datly-studio/internal/connectorkey"
 	"github.com/viant/datly-studio/internal/namespaceaccess"
 	"github.com/viant/datly-studio/sdk"
 )
@@ -53,6 +54,17 @@ func checkLocalDefaultPreview(t *testing.T, server http.Handler, request func(st
 		call(scope, "connectors.activate", target, 200)
 	}
 	provision(east, "east-marker")
+	checkChoices := func(ns string, count int) {
+		t.Helper()
+		var page sdk.ConnectorPage
+		require.NoError(t, json.Unmarshal(call(ns, "connectors.list", map[string]any{"effectiveForNamespaceId": ns, "includeScoped": true, "query": "my_db"}, 200), &page))
+		require.Len(t, page.Items, count)
+		if count > 0 {
+			require.Equal(t, "my_db", page.Items[0].Name)
+		}
+	}
+	checkChoices(east, 1)
+	checkChoices(west, 0)
 	input := map[string]any{"slug": "local-default", "title": "Local default", "defaultConnectorName": "my_db"}
 	call(west, "components.create", input, 404)
 	var report sdk.Component
@@ -81,9 +93,56 @@ func checkLocalDefaultPreview(t *testing.T, server http.Handler, request func(st
 	var local sdk.Connector
 	require.NoError(t, json.Unmarshal(call(east, "connectors.get", map[string]any{"scopeId": east, "name": "my_db"}, 200), &local))
 	call(east, "connectors.disable", map[string]any{"scopeId": east, "name": "my_db", "etag": local.ETag}, 200)
+	checkChoices(east, 0)
+	checkChoices(west, 1)
 	input["slug"] = "disabled-default"
 	call(east, "components.create", input, 400)
 	var inherited sdk.Component
 	require.NoError(t, json.Unmarshal(call(west, "components.create", input, 200), &inherited))
 	require.Equal(t, "my_db", inherited.DefaultConnectorName)
+}
+
+func checkEffectiveDefaultMCP(t *testing.T, db *sql.DB, list func(map[string]any) (int, []byte)) {
+	t.Helper()
+	t.Setenv("STUDIO_NAMESPACE_ADMIN_ROLE", "")
+	east := namespaceaccess.ID("alice", "east")
+	west := namespaceaccess.ID("alice", "west")
+	for _, binding := range []struct{ scope, name, owner, status string }{
+		{"", "picker-inherited", "alice", "active"}, {"", "picker-private", "alice", "active"}, {"", "picker-disabled", "alice", "active"}, {"", "picker-override", "alice", "active"},
+		{east, "picker-private", "other", "active"}, {east, "picker-disabled", "alice", "disabled"}, {east, "picker-local", "alice", "active"}, {east, "picker-override", "alice", "active"}, {west, "picker-west", "alice", "active"},
+	} {
+		key := binding.name
+		if binding.scope != "" {
+			var err error
+			key, err = connectorkey.Local(binding.scope, binding.name)
+			require.NoError(t, err)
+		}
+		_, err := db.ExecContext(t.Context(), "INSERT INTO connectors(name,driver,owner_id,status,created_at,updated_at) VALUES(?,'sqlite',?,?,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)", key, binding.owner, binding.status)
+		require.NoError(t, err)
+	}
+	args := map[string]any{"effectiveForNamespaceId": east, "includeScoped": true, "limit": 1, "query": "picker-"}
+	for i, expected := range []string{"picker-inherited", "picker-local", "picker-override", ""} {
+		args["offset"] = i
+		status, raw := list(args)
+		require.Equal(t, 200, status)
+		var wire struct {
+			Result struct {
+				IsError           bool
+				StructuredContent *sdk.ConnectorPage
+			}
+		}
+		require.NoError(t, json.Unmarshal(raw, &wire))
+		require.False(t, wire.Result.IsError, string(raw))
+		require.NotNil(t, wire.Result.StructuredContent, string(raw))
+		rows := wire.Result.StructuredContent.Items
+		if expected == "" {
+			require.Empty(t, rows)
+			break
+		}
+		require.Len(t, rows, 1)
+		require.Equal(t, expected, rows[0].Name)
+	}
+	args["effectiveForNamespaceId"] = namespaceaccess.ID("other", "missing")
+	_, raw := list(args)
+	require.Contains(t, string(raw), "Selected namespace is unavailable")
 }

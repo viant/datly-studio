@@ -13,5 +13,3 @@ FROM (
   WHERE b.deleted_at IS NULL
 ) c
 LEFT JOIN namespaces ns ON c.scope_id<>'' AND c.scope_id=ns.namespace_id AND ns.status='active' AND ns.deleted_at IS NULL
-WHERE (c.scope_id='' OR ($IncludeScoped=TRUE AND ns.namespace_id IS NOT NULL))
-${predicate.Builder().CombineAnd($predicate.FilterGroup(0, "OR"), $predicate.FilterGroup(1, "AND")).Build("AND")}

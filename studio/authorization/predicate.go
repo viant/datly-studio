@@ -9,8 +9,11 @@ import (
 	"strings"
 
 	"github.com/viant/authz/oauth"
+	"github.com/viant/datly-studio/internal/namespaceaccess"
 	"github.com/viant/datly-studio/internal/namespacevisibility"
 	"github.com/viant/datly-studio/internal/reportcapability"
+	namespaces "github.com/viant/datly-studio/studio/namespaces/store_read"
+	"github.com/viant/datly/exec"
 	"github.com/viant/scy/auth/jwt"
 	"github.com/viant/xdatly/connector"
 	xpredicate "github.com/viant/xdatly/predicate"
@@ -92,7 +95,10 @@ type InputBinding struct {
 	ManagerConnectors    connector.Provider `bind:"kind=connector"`
 }
 
-type ConnectorRead struct{ InputBinding }
+type ConnectorRead struct {
+	InputBinding
+	Invoker exec.ComponentInvoker `bind:"kind=component_invoker"`
+}
 type ConnectorEdit struct{ InputBinding }
 type NamespaceRead struct {
 	InputBinding
@@ -162,6 +168,26 @@ type SessionRevoke struct{ InputBinding }
 
 func (p *ConnectorRead) Compute(ctx context.Context, _ any) (*xpredicate.Criteria, error) {
 	ctx = oauth.WithBearer(ctx, strings.TrimPrefix(p.ManagerAuthorization, "Bearer "))
+	if request, ok := p.Input.(interface{ EffectiveConnectorNamespace() (string, bool) }); ok {
+		if id, present := request.EffectiveConnectorNamespace(); present {
+			principal, err := subject(ctx, p.Input)
+			if err != nil {
+				return nil, err
+			}
+			if namespaceaccess.ValidateResourceOwnership(id, "") != nil {
+				return nil, &xresponse.Error{Code: 400, Cause: errors.New("A valid namespace selection is required")}
+			}
+			row, err := namespaces.VisibleActive(ctx, p.Invoker, principal, id)
+			if err != nil {
+				return nil, err
+			}
+			if row == nil {
+				return nil, forbidden("Selected namespace is unavailable")
+			}
+			// The catalog evaluates the ordinary connector-use grant in SQL.
+			return &xpredicate.Criteria{Expression: "? = TRUE", Placeholders: []any{namespacevisibility.IsAdministrator(ctx, principal)}}, nil
+		}
+	}
 	return connectorCriteria(ctx, p.Input, "connectors.name", "connectors.owner_id", permissionView)
 }
 func (p *ConnectorEdit) Compute(ctx context.Context, _ any) (*xpredicate.Criteria, error) {

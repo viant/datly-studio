@@ -12,25 +12,3 @@ FROM (
     AND ($ScopeId = '' OR HEX(b.name) = HEX($Name))
 ) c
 LEFT JOIN namespaces ns ON c.scope_id<>'' AND ns.namespace_id=c.scope_id AND ns.status='active' AND ns.deleted_at IS NULL
-WHERE (c.scope_id = $ScopeId OR $IncludeScoped=TRUE OR ($ReaderNamespace<>'' AND c.scope_id=$ReaderNamespace))
-  AND ($ReaderNamespace='' OR c.scope_id<>'' OR NOT EXISTS (
-    SELECT 1 FROM connectors l WHERE l.name=CONCAT('scoped:', $ReaderNamespace, ':', c.name) AND l.deleted_at IS NULL))
-  AND (c.scope_id='' OR (ns.owner_id IS NOT NULL AND ($IncludeScoped=TRUE OR c.scope_id=$ReaderNamespace OR c.name=$LogicalName) AND ($Scoped=TRUE OR $ForView=TRUE OR $ReaderNamespace<>'')))
-  AND ($Query = '' OR LOWER(c.name) LIKE $Query OR LOWER(c.description) LIKE $Query
-       OR LOWER(c.driver) LIKE $Query OR LOWER(c.owner_id) LIKE $Query)
-  AND ($Status = '' OR c.status = $Status)
-  AND ($OwnerId = '' OR c.owner_id = $OwnerId)
-  AND ($Driver = '' OR c.driver = $Driver)
-  AND ($Scoped = FALSE OR c.owner_id = $Subject OR EXISTS (
-      SELECT 1 FROM components studio_sdk_report
-      JOIN component_acl studio_sdk_acl ON studio_sdk_acl.report_id = studio_sdk_report.id
-      WHERE (studio_sdk_report.default_connector_name = c.name OR ($ForView=TRUE AND c.scope_id<>'' AND studio_sdk_report.default_connector_name=CONCAT('scoped:',c.scope_id,':',c.name)))
-        AND studio_sdk_report.deleted_at IS NULL
-        AND studio_sdk_acl.subject_type = 'user'
-        AND studio_sdk_acl.subject_id = $Subject
-        AND ((c.scope_id='' AND studio_sdk_acl.can_view=TRUE AND ($ReaderNamespace='' OR NOT EXISTS (
-               SELECT 1 FROM connectors o WHERE studio_sdk_report.namespace_id<>'' AND o.name=CONCAT('scoped:',studio_sdk_report.namespace_id,':',c.name) AND o.deleted_at IS NULL))) OR
-             (c.scope_id=studio_sdk_report.namespace_id AND c.scope_id<>'' AND (($ForView=TRUE AND studio_sdk_acl.can_view=TRUE) OR ($ForView=FALSE AND studio_sdk_acl.can_edit=TRUE))))
-  ))
-ORDER BY c.updated_at DESC, c.scope_id, c.name ASC
-LIMIT $PageLimit OFFSET $PageOffset

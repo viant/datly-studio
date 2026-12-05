@@ -647,6 +647,7 @@ func (t *Transport) getConnector(ctx context.Context, input, output any) error {
 }
 
 type connectorList struct {
+	EffectiveForNamespaceID        *string `json:"effectiveForNamespaceId"`
 	IncludeScoped                  bool
 	Query, Status, OwnerID, Driver string
 	Limit, Offset                  int
@@ -667,8 +668,23 @@ func (t *Transport) listConnectors(ctx context.Context, input, output any) error
 	if in.Offset < 0 {
 		in.Offset = 0
 	}
-	items, err := t.readConnectorCatalog(ctx, connectorCatalogRequest{Permission: "view", IncludeScoped: in.IncludeScoped, Query: in.Query, Status: in.Status,
-		OwnerID: in.OwnerID, Driver: in.Driver, Limit: limit, Offset: in.Offset})
+	request := connectorCatalogRequest{Permission: "view", IncludeScoped: in.IncludeScoped, Query: in.Query, Status: in.Status,
+		OwnerID: in.OwnerID, Driver: in.Driver, Limit: limit, Offset: in.Offset}
+	if in.EffectiveForNamespaceID != nil {
+		selected, err := t.resolveNamespace(sdk.WithNamespaceSelection(ctx, *in.EffectiveForNamespaceID))
+		if err != nil {
+			return err
+		}
+		ctx = selected
+		request.ReaderNamespace = *in.EffectiveForNamespaceID
+		request.IncludeScoped = false
+		request.Permission = "run"
+		if in.Status != "" && in.Status != "active" {
+			return assign(output, &sdk.ConnectorPage{Items: []*sdk.Connector{}, Limit: limit, Offset: in.Offset})
+		}
+		request.Status = "active"
+	}
+	items, err := t.readConnectorCatalog(ctx, request)
 	if err != nil {
 		return internal(err)
 	}

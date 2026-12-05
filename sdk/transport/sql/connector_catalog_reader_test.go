@@ -214,3 +214,46 @@ type catalogAdministratorFacts struct{ facts authz.Facts }
 func (p *catalogAdministratorFacts) Resolve(context.Context) (authz.Facts, error) {
 	return p.facts, nil
 }
+
+func TestEffectiveDefaultConnectorPages(t *testing.T) {
+	f := newImportFixture(t)
+	caller := sdk.WithPrincipal(f.ctx, sdk.Principal{Subject: "owner"})
+	east := namespaceaccess.ID("owner", "east")
+	west := namespaceaccess.ID("other", "west")
+	for _, ns := range []struct{ id, name, owner string }{{east, "east", "owner"}, {west, "west", "other"}} {
+		_, err := f.db.ExecContext(caller, "INSERT INTO namespaces(namespace_id,owner_id,name,title,status,created_at,updated_at) VALUES(?,?,?,?,'active',?,?)", ns.id, ns.owner, ns.name, ns.name, f.now, f.now)
+		require.NoError(t, err)
+	}
+	for _, r := range []struct{ scope, name, owner, status string }{
+		{"", "pick-hidden", "owner", "active"}, {"", "pick-disabled", "owner", "active"}, {"", "pick-global", "owner", "active"}, {"", "pick-override", "owner", "active"},
+		{east, "pick-hidden", "other", "active"}, {east, "pick-disabled", "owner", "disabled"}, {east, "pick-local", "owner", "active"}, {east, "pick-override", "owner", "active"}, {west, "pick-west", "owner", "active"},
+	} {
+		name := r.name
+		if r.scope != "" {
+			var err error
+			name, err = connectorkey.Local(r.scope, name)
+			require.NoError(t, err)
+		}
+		_, err := f.db.ExecContext(caller, "INSERT INTO connectors(name,driver,owner_id,status,created_at,updated_at) VALUES(?,'sqlite',?,?,?,?)", name, r.owner, r.status, f.now, f.now)
+		require.NoError(t, err)
+	}
+	input := sdk.ListConnectorsInput{EffectiveForNamespaceID: &east, IncludeScoped: true, Query: "pick-", Limit: 1}
+	for i, want := range []string{"pick-global", "pick-local", "pick-override", ""} {
+		input.Offset = i
+		page, err := f.client.Connectors().List(caller, input)
+		require.NoError(t, err)
+		if want == "" {
+			require.Empty(t, page.Items)
+			break
+		}
+		require.Len(t, page.Items, 1)
+		require.Equal(t, want, page.Items[0].Name)
+		if i > 0 {
+			require.Equal(t, east, page.Items[0].ScopeID)
+			require.Equal(t, "east", page.Items[0].NamespaceName)
+		}
+	}
+	input.EffectiveForNamespaceID = &west
+	_, err := f.client.Connectors().List(caller, input)
+	require.ErrorContains(t, err, "Selected namespace is unavailable")
+}

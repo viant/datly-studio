@@ -341,8 +341,7 @@ without exposing `subject` or `scoped` to the caller. The private
 `store_catalog` remains available for server-owned operations.
 
 `connectors.list` now uses the public connector reader and typed `ConnectorRead`
-predicate over the compiled view. Its embedded query contains no owner/ACL
-SQL and never selects DSN or secret values. The native POST body and page
+predicate over the compiled view. The public projection omits DSN and secret values. The native POST body and page
 match the SDK's filters, bounds and ordering; SQL-derived configuration flags
 and JSON options retain the SDK wire shape. SQLite tests cover 137-row paging,
 owner/delegated scope, revocation, deleted-report grants, HTTP, OpenAPI and
@@ -353,6 +352,12 @@ An unqualified `connectors.list` returns global bindings. With
 namespaces, applying visibility before pagination. Local rows carry `scopeId`
 and `namespaceName`. The Connectors window displays the namespace name and sends
 the selected row’s scope ID on reads and mutations. Global actions omit `scopeId`.
+For a component default, pass `effectiveForNamespaceId` with the selected namespace's ID.
+This mode takes precedence over `includeScoped`. It returns one active, usable binding
+per logical name. A live local binding shadows global even when the local binding
+is disabled or inaccessible. Search and pagination apply to the eligible bindings.
+The New component form uses this mode when the operator selects a namespace.
+
 New connector defaults to Global. Its scope picker uses `canCreateConnector` from
 `namespaces.list`, which requires an active namespace and the same management
 authority checked by the connector writer. A namespace can define its own connector for explicit reader and warmup references.

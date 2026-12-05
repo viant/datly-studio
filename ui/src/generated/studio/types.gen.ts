@@ -4713,6 +4713,7 @@ export type PostV1StudioSdkConnectorsGetResponse = PostV1StudioSdkConnectorsGetR
 export type PostV1StudioSdkConnectorsListData = {
     body?: {
         driver?: string;
+        effectiveForNamespaceId?: string;
         fields?: Array<string> | null;
         includeScoped?: boolean;
         limit?: number;

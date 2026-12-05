@@ -97,7 +97,7 @@ func (t *Transport) readConnectorCatalog(ctx context.Context, request connectorC
 			return nil, errors.New("connector catalog returned a mismatched row")
 		}
 		item := stored.Describe(row)
-		if includeScoped && row.NamespaceName != nil {
+		if (includeScoped || request.ReaderNamespace != "") && row.NamespaceName != nil {
 			item.NamespaceName = *row.NamespaceName
 		}
 		items = append(items, item)

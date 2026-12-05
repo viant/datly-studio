@@ -15,6 +15,25 @@
   const filter=get('catalog_filter');const result=await ds('catalog_list').fetchRecords({parameters:{query:(filter.query||'').trim(),namespace:filter.namespace||'',status:filter.status||'',limit:26,offset}});
   const rows=list(result);ds('catalog_rows').setCollection(rows.slice(0,25).map(row=>({...row,canDelete:Boolean(params().subject)&&row.ownerId===params().subject})));set('catalog_state',{offset,hasNext:rows.length>25,outcome:''});
  };
+ const loadDefaults=async namespaceId=>{
+  const request=(get('catalog_draft').connectorRequest||0)+1;
+  const isCurrent=()=>get('catalog_draft').connectorRequest===request;
+  ds('catalog_connectors').setCollection([]);
+  set('catalog_draft',{connectorRequest:request,namespaceId,defaultConnectorName:'',canCreate:false,outcome:''});
+  if(!namespaceId){set('catalog_draft',{outcome:'Create an active namespace before creating a component.'});return;}
+  try{
+   const choices=[];
+   for(let offset=0; ;offset+=500){
+    const result=await ds('catalog_connector_list').fetchRecords({parameters:{effectiveForNamespaceId:namespaceId,status:'active',limit:500,offset}});
+    if(!isCurrent())return;
+    const page=list(result);
+    choices.push(...page.map(row=>({...row,label:row.name+' · '+row.driver})));
+    if(page.length<500)break;
+   }
+   ds('catalog_connectors').setCollection(choices);
+   set('catalog_draft',{canCreate:choices.length>0,outcome:choices.length?'':'No active connector is available in this namespace.'});
+  }catch(error){if(isCurrent())set('catalog_draft',{outcome:error.message});}
+ };
  return {
   dispose:()=>{unsubscribeOperations?.();unsubscribeOperations=null;},
   openAudit:props=>run('catalog_state',async()=>{const row=props.row||ds('catalog_rows').peekSelection()?.selected;if(!row)return;const setting=await call('catalog_audit_status',{componentId:row.id});set('catalog_audit',{...setting,title:row.title,outcome:setting.effective?'Auditing is active.':'Auditing is disabled for this component or namespace.'});popup('component-audit');}),
@@ -34,18 +53,23 @@
   previous:()=>run('catalog_state',()=>refresh(Math.max(0,(get('catalog_state').offset||0)-25))),
   next:()=>get('catalog_state').hasNext?run('catalog_state',()=>refresh((get('catalog_state').offset||0)+25)):false,
   newComponent:()=>run('catalog_state',async()=>{
-   const [connectors,namespaces]=await Promise.all([ds('catalog_connector_list').fetchRecords({parameters:{status:'active',limit:100}}),ds('catalog_namespace_list').fetchRecords({parameters:{status:'active',limit:100}})]);
-   const current=params().currentNamespace;const items=current?[current]:list(namespaces);
-   ds('catalog_create_namespaces').setCollection(items);ds('catalog_connectors').setCollection(list(connectors).map(row=>({...row,label:row.name+' · '+row.driver})));
-   ds('catalog_draft').setFormData({values:{title:'',slug:'',slugTouched:false,namespace:current?.name||items.find(row=>row.name==='general')?.name||items[0]?.name||'',namespaceLocked:Boolean(current),defaultConnectorName:'',description:'',saving:false,canCreate:items.length>0&&list(connectors).length>0,outcome:!items.length?'Create an active namespace before creating a component.':!list(connectors).length?'Create an active connector before creating a component.':''}});context.services.hostWindow.setDirty?.(true);popup('new-component');
+   const current=params().currentNamespace;
+   const items=current?[current]:list(await ds('catalog_namespace_list').fetchRecords({parameters:{status:'active',limit:500}}));
+   const selected=current||items.find(row=>row.name==='general')||items[0];
+   ds('catalog_create_namespaces').setCollection(items);
+   ds('catalog_draft').setFormData({values:{connectorRequest:get('catalog_draft').connectorRequest,title:'',slug:'',slugTouched:false,namespaceId:selected?.namespaceId||'',namespaceLocked:Boolean(current),defaultConnectorName:'',description:'',saving:false,canCreate:false,outcome:''}});
+   context.services.hostWindow.setDirty?.(true);popup('new-component');
+   await loadDefaults(selected?.namespaceId||'');
   }),
+  changeNamespace:props=>loadDefaults(typeof props.event==='string'?props.event:get('catalog_draft').namespaceId),
   changeTitle:props=>{const value=typeof props.event==='string'?props.event:get('catalog_draft').title;set('catalog_draft',{title:value,...(!get('catalog_draft').slugTouched?{slug:slugify(value)}:{})});},
   changeSlug:()=>set('catalog_draft',{slugTouched:true}),
   createComponent:()=>run('catalog_draft',async()=>{
    const form=get('catalog_draft');
-   if(!form.title?.trim()||!/^[a-z][a-z0-9_]*(?:\.[a-z][a-z0-9_]*)*$/.test(form.namespace||'')||!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(form.slug||'')||!form.defaultConnectorName)throw new Error('Enter a title, namespace, lowercase dash-separated slug, and active connector.');
-   if(params().currentNamespace&&form.namespace!==params().currentNamespace.name)throw new Error('Create the component in the selected namespace.');
-   const report=await call('catalog_create',{title:form.title.trim(),namespace:form.namespace,slug:form.slug,defaultConnectorName:form.defaultConnectorName,description:(form.description||'').trim()});open(report);
+   const namespace=ds('catalog_create_namespaces').getCollection().find(row=>row.namespaceId===form.namespaceId);
+   if(!form.title?.trim()||!/^[a-z][a-z0-9_]*(?:\.[a-z][a-z0-9_]*)*$/.test(namespace?.name||'')||!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(form.slug||'')||!form.defaultConnectorName)throw new Error('Enter a title, namespace, lowercase dash-separated slug, and active connector.');
+   if(params().currentNamespace&&form.namespaceId!==params().currentNamespace.namespaceId)throw new Error('Create the component in the selected namespace.');
+   const report=await call('catalog_create',{title:form.title.trim(),namespace:namespace.name,namespaceId:namespace.namespaceId,slug:form.slug,defaultConnectorName:form.defaultConnectorName,description:(form.description||'').trim()});open(report);
   }),
   confirmDelete:props=>{
    const row=props.row||ds('catalog_rows').peekSelection()?.selected;if(!row)return;

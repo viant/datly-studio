@@ -9,7 +9,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/viant/bindly/resource"
+	studiodql "github.com/viant/datly-studio/dql/studio"
 	"github.com/viant/datly-studio/internal/datatest"
 	"github.com/viant/datly-studio/schema"
 	"github.com/viant/datly/transcribe"
@@ -36,7 +36,7 @@ func TestGenerateConnectorReader(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	resources, err := resource.New().WithDefault(os.DirFS(directory))
+	resources, err := studiodql.SourceResources(filepath.Join(root, "dql", "studio"), directory)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/viant/bindly/resource"
+	studiodql "github.com/viant/datly-studio/dql/studio"
 	"github.com/viant/datly-studio/internal/datatest"
 	"github.com/viant/datly/transcribe"
 	"github.com/viant/datly/transcribe/column"
@@ -418,7 +418,7 @@ func TestEveryStaticDatlyComponentContract(t *testing.T) {
 					t.Fatalf("generated writer input for %s is missing lifecycle hook metadata", item.path)
 				}
 			}
-			resources, err := resource.New().WithDefault(os.DirFS(directory))
+			resources, err := studiodql.SourceResources(".", directory)
 			if err != nil {
 				t.Fatal(err)
 			}

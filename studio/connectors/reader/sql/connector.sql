@@ -14,7 +14,22 @@ FROM (
   WHERE b.deleted_at IS NULL
 ) c
 LEFT JOIN namespaces ns ON c.scope_id<>'' AND c.scope_id=ns.namespace_id AND ns.status='active' AND ns.deleted_at IS NULL
-WHERE (c.scope_id='' OR ($IncludeScoped=TRUE AND ns.namespace_id IS NOT NULL))
-${predicate.Builder().CombineAnd($predicate.FilterGroup(0, "OR"), $predicate.FilterGroup(1, "AND")).Build("AND")}
 
-)  connectors WHERE 1 = 1 ${predicate.Builder().CombineAnd($predicate.FilterGroup(3, "AND")).Build("AND")} ORDER BY connectors.updated_at DESC, connectors.scope_id ASC, connectors.name ASC
+WHERE (c.scope_id='' OR (ns.namespace_id IS NOT NULL AND ($IncludeScoped=TRUE OR c.scope_id=$EffectiveForNamespaceId)))
+    AND ($EffectiveForNamespaceId='' OR c.scope_id<>'' OR NOT EXISTS (
+    SELECT 1 FROM connectors l WHERE l.name=CONCAT('scoped:', $EffectiveForNamespaceId, ':', c.name) AND l.deleted_at IS NULL))
+
+    AND ($EffectiveForNamespaceId = '' OR c.status='active')
+${predicate.Builder().CombineAnd($predicate.FilterGroup(0, "OR"), $predicate.FilterGroup(1, "AND")).Build("AND")}
+)  connectors WHERE (1=0 ${predicate.Builder().CombineAnd($predicate.FilterGroup(3, "AND")).Build("OR")}) OR ($EffectiveForNamespaceId <> '' AND (connectors.owner_id = $Jwt.Subject OR EXISTS (
+      SELECT 1 FROM components studio_sdk_report
+      JOIN component_acl studio_sdk_acl ON studio_sdk_acl.report_id = studio_sdk_report.id
+      WHERE (studio_sdk_report.default_connector_name = connectors.name OR (TRUE=TRUE AND connectors.scope_id<>'' AND studio_sdk_report.default_connector_name=CONCAT('scoped:',connectors.scope_id,':',connectors.name)))
+        AND studio_sdk_report.deleted_at IS NULL
+        AND studio_sdk_acl.subject_type = 'user'
+        AND studio_sdk_acl.subject_id = $Jwt.Subject
+        AND ((connectors.scope_id='' AND studio_sdk_acl.can_view=TRUE AND ($EffectiveForNamespaceId='' OR NOT EXISTS (
+               SELECT 1 FROM connectors o WHERE studio_sdk_report.namespace_id<>'' AND o.name=CONCAT('scoped:',studio_sdk_report.namespace_id,':',connectors.name) AND o.deleted_at IS NULL))) OR
+             (connectors.scope_id=studio_sdk_report.namespace_id AND connectors.scope_id<>'' AND ((TRUE=TRUE AND studio_sdk_acl.can_view=TRUE) OR (TRUE=FALSE AND studio_sdk_acl.can_edit=TRUE))))
+  ))
+) ORDER BY connectors.updated_at DESC, connectors.scope_id ASC, connectors.name ASC

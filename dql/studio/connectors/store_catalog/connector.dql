@@ -36,6 +36,13 @@ SELECT connector.*, type(connector, 'StoredConnector'),
        CAST(connector.last_tested_at AS *time.Time), CAST(connector.etag AS int64),
        CAST(connector.created_at AS time.Time), CAST(connector.updated_at AS time.Time),
        set_limit(connector, 0)
-FROM (${embed:sql/read.sql}) connector
+FROM (
+${embed:sql/read.sql}
+WHERE (c.scope_id = $ScopeId OR $IncludeScoped=TRUE OR ($ReaderNamespace<>'' AND c.scope_id=$ReaderNamespace))
+  AND ${embed:sql/inheritance.sql}
+  AND (c.scope_id='' OR (ns.owner_id IS NOT NULL AND ($IncludeScoped=TRUE OR c.scope_id=$ReaderNamespace OR c.name=$LogicalName) AND ($Scoped=TRUE OR $ForView=TRUE OR $ReaderNamespace<>'')))
+  AND ($Scoped = FALSE OR ${embed({"binding":"c"}):sql/use_grant.sql})
+${embed:sql/filters.sql}
+) connector
 WHERE 1=1
 ORDER BY connector.updated_at DESC, connector.scope_id ASC, connector.name ASC

@@ -15,6 +15,7 @@
 
 #define($_ = $Jwt<string,*jwt.Claims>(header/Authorization).Required().WithCodec(JwtClaim).WithStatusCode(401))
 #define($_ = $Auth<*studioauth.Output>(component/GET:/v1/studio/auth/context).Required().WithPredicate(3, 'handler', 'studioauthorization.ConnectorRead'))
+#define($_ = $EffectiveForNamespaceId<string>(body/effectiveForNamespaceId).WithTag('json:"effectiveForNamespaceId,omitempty"').Optional())
 #define($_ = $IncludeScoped<bool>(body/includeScoped).WithTag('json:"includeScoped,omitempty"').Optional())
 #define($_ = $Query<string>(body/query).WithTag('json:"query"').Optional().WithPredicate(0, 'contains', 'c', 'name').WithPredicate(0, 'contains', 'c', 'description').WithPredicate(0, 'contains', 'c', 'driver').WithPredicate(0, 'contains', 'c', 'owner_id'))
 #define($_ = $Status<string>(body/status).WithTag('json:"status"').Optional().WithPredicate(1, 'equal', 'c', 'status'))
@@ -48,7 +49,11 @@ SELECT connectors.*, type(connectors, 'Connector'),
        set_limit(connectors, 500)
 FROM (
     ${embed:sql/read.sql}
+WHERE (c.scope_id='' OR (ns.namespace_id IS NOT NULL AND ($IncludeScoped=TRUE OR c.scope_id=$EffectiveForNamespaceId)))
+    AND ${embed({"ReaderNamespace":"$EffectiveForNamespaceId"}):studio_dql:connectors/store_catalog/sql/inheritance.sql}
+    AND ($EffectiveForNamespaceId = '' OR c.status='active')
+${predicate.Builder().CombineAnd($predicate.FilterGroup(0, "OR"), $predicate.FilterGroup(1, "AND")).Build("AND")}
 ) connectors
-WHERE 1=1
-${predicate.Builder().CombineAnd($predicate.FilterGroup(3, "AND")).Build("AND")}
+WHERE (1=0 ${predicate.Builder().CombineAnd($predicate.FilterGroup(3, "AND")).Build("OR")})
+   OR ($EffectiveForNamespaceId <> '' AND ${embed({"binding":"connectors","Subject":"$Jwt.Subject","ReaderNamespace":"$EffectiveForNamespaceId","ForView":"TRUE"}):studio_dql:connectors/store_catalog/sql/use_grant.sql})
 ORDER BY connectors.updated_at DESC, connectors.scope_id ASC, connectors.name ASC

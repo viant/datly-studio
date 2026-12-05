@@ -5729,15 +5729,16 @@ type POSTv1studiosdkconnectorsGetJSONBody struct {
 
 // POSTv1studiosdkconnectorsListJSONBody defines parameters for POSTv1studiosdkconnectorsList.
 type POSTv1studiosdkconnectorsListJSONBody struct {
-	Driver        *string   `json:"driver,omitempty"`
-	Fields        *[]string `json:"fields,omitempty"`
-	IncludeScoped *bool     `json:"includeScoped,omitempty"`
-	Limit         *int64    `json:"limit,omitempty"`
-	Offset        *int64    `json:"offset,omitempty"`
-	OrderBy       *string   `json:"orderBy,omitempty"`
-	OwnerId       *string   `json:"ownerId,omitempty"`
-	Query         *string   `json:"query,omitempty"`
-	Status        *string   `json:"status,omitempty"`
+	Driver                  *string   `json:"driver,omitempty"`
+	EffectiveForNamespaceId *string   `json:"effectiveForNamespaceId,omitempty"`
+	Fields                  *[]string `json:"fields,omitempty"`
+	IncludeScoped           *bool     `json:"includeScoped,omitempty"`
+	Limit                   *int64    `json:"limit,omitempty"`
+	Offset                  *int64    `json:"offset,omitempty"`
+	OrderBy                 *string   `json:"orderBy,omitempty"`
+	OwnerId                 *string   `json:"ownerId,omitempty"`
+	Query                   *string   `json:"query,omitempty"`
+	Status                  *string   `json:"status,omitempty"`
 }
 
 // POSTv1studiosdkconnectorsSchemasJSONBody defines parameters for POSTv1studiosdkconnectorsSchemas.

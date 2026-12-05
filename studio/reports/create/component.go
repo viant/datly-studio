@@ -125,27 +125,18 @@ func (*createHandler) Exec(ctx context.Context, session xhandler.Session, input 
 		if err := namespaceaccess.ValidateResourceOwnership(*input.NamespaceId, ""); err != nil {
 			return publisherguard.PublicError(400, "valid namespace selection is required")
 		}
-		selected := &namespaces.Input{}
-		selected.NamespaceId = *input.NamespaceId
-		selected.SetStatus("active")
-		selected.SetScoped(true)
-		selected.SetSubject(input.Jwt.Subject)
-		selected.SetPageLimit(2)
-		selected.SetPageOffset(0)
-		selected.Has.NamespaceId = true
-		value, err := invoker.InvokeComponent(ctx, exec.ComponentRequest{Target: target(reflect.TypeFor[namespaces.NamespaceComponent](), "namespace", "GET", "/_studio/namespace-store/read"), Input: selected})
+		row, err := namespaces.VisibleActive(ctx, invoker, input.Jwt.Subject, *input.NamespaceId)
 		if err != nil {
 			return err
 		}
-		page, ok := value.(*namespaces.Output)
-		if !ok || page == nil || len(page.Namespaces) != 1 || page.Namespaces[0] == nil || page.Namespaces[0].NamespaceId != *input.NamespaceId || (page.Namespaces[0].OwnerId != input.Jwt.Subject && !namespacevisibility.IsManager(ctx, input.Jwt.Subject, page.Namespaces[0].AllowedRolesJson)) {
+		if row == nil || (row.OwnerId != input.Jwt.Subject && !namespacevisibility.IsManager(ctx, input.Jwt.Subject, row.AllowedRolesJson)) {
 			return publisherguard.PublicError(403, "selected namespace is unavailable")
 		}
-		if input.Namespace != "" && input.Namespace != page.Namespaces[0].Name {
+		if input.Namespace != "" && input.Namespace != row.Name {
 			return publisherguard.PublicError(403, "component creation is outside the selected namespace")
 		}
-		namespace = page.Namespaces[0].Name
-		owner = page.Namespaces[0].OwnerId
+		namespace = row.Name
+		owner = row.OwnerId
 	}
 	scope := namespaceaccess.ID(owner, namespace)
 	connector, err := catalog.ReaderDefault(ctx, invoker, input.Jwt.Subject, !namespacevisibility.IsAdministrator(ctx, input.Jwt.Subject), scope, input.DefaultConnectorName)

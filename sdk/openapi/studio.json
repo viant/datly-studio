@@ -14550,6 +14550,9 @@
                   "driver": {
                     "type": "string"
                   },
+                  "effectiveForNamespaceId": {
+                    "type": "string"
+                  },
                   "fields": {
                     "type": "array",
                     "items": {

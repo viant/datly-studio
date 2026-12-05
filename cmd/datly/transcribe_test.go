@@ -2,14 +2,11 @@ package main
 
 import (
 	"context"
-	"os"
 	"path/filepath"
 	"testing"
 
-	"github.com/viant/bindly/resource"
 	"github.com/viant/datly/bootstrap"
 	standaloneconfig "github.com/viant/datly/standalone/config"
-	"github.com/viant/datly/transcribe"
 )
 
 func TestRuntimeReflectionTypesCompileConnectorReaderDQL(t *testing.T) {
@@ -25,18 +22,7 @@ func TestRuntimeReflectionTypesCompileConnectorReaderDQL(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	directory := filepath.Join(root, "dql", "studio", "connectors", "reader")
-	payload, err := os.ReadFile(filepath.Join(directory, "connector.dql"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	resources, err := resource.New().WithDefault(os.DirFS(directory))
-	if err != nil {
-		t.Fatal(err)
-	}
-	_, err = transcribe.NewCompiler().Compile(context.Background(), &transcribe.Source{
-		Scope: "github.com/viant/datly-studio/studio/connectors/reader", Name: "connector", Text: string(payload), Connector: "studio", Resources: resources, Types: reflected.Types,
-	})
+	_, err = compileStudioDQL(t.Context(), root, "github.com/viant/datly-studio/dql/studio/connectors/reader", "github.com/viant/datly-studio/studio/connectors/reader", "studio", reflected.Types, nil)
 	if err != nil {
 		t.Fatalf("compile connector DQL with runtime reflection types: %v", err)
 	}

@@ -11,7 +11,7 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/viant/bindly/resource"
+	studiodql "github.com/viant/datly-studio/dql/studio"
 	"github.com/viant/datly/bootstrap"
 	standaloneconfig "github.com/viant/datly/standalone/config"
 	"github.com/viant/datly/transcribe"
@@ -119,7 +119,7 @@ func compileStudioDQL(ctx context.Context, root, sourcePackage, componentPackage
 	if err != nil {
 		return nil, err
 	}
-	resources, err := resource.New().WithDefault(os.DirFS(directory))
+	resources, err := studiodql.SourceResources(filepath.Join(root, "dql", "studio"), directory)
 	if err != nil {
 		return nil, err
 	}

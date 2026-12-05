@@ -65,15 +65,16 @@ type UpdateConnectorInput struct {
 }
 
 type ListConnectorsInput struct {
-	IncludeScoped bool     `json:"includeScoped,omitempty"`
-	Query         string   `json:"query,omitempty"`
-	Status        string   `json:"status,omitempty"`
-	OwnerID       string   `json:"ownerId,omitempty"`
-	Driver        string   `json:"driver,omitempty"`
-	Fields        []string `json:"fields,omitempty"`
-	OrderBy       string   `json:"orderBy,omitempty"`
-	Limit         int      `json:"limit,omitempty"`
-	Offset        int      `json:"offset,omitempty"`
+	EffectiveForNamespaceID *string  `json:"effectiveForNamespaceId,omitempty"`
+	IncludeScoped           bool     `json:"includeScoped,omitempty"`
+	Query                   string   `json:"query,omitempty"`
+	Status                  string   `json:"status,omitempty"`
+	OwnerID                 string   `json:"ownerId,omitempty"`
+	Driver                  string   `json:"driver,omitempty"`
+	Fields                  []string `json:"fields,omitempty"`
+	OrderBy                 string   `json:"orderBy,omitempty"`
+	Limit                   int      `json:"limit,omitempty"`
+	Offset                  int      `json:"offset,omitempty"`
 }
 
 type ConnectorPage struct {

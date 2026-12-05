@@ -374,10 +374,13 @@ window:
                   handler: management.changeTitle
             - id: namespace
               label: Namespace
-              dataField: namespace
+              dataField: namespaceId
               type: select
+              on:
+                - event: onChange
+                  handler: management.changeNamespace
               optionsDataSourceRef: catalog_create_namespaces
-              optionValueField: name
+              optionValueField: namespaceId
               optionLabelField: title
               optionsFetchMode: never
               readOnlyWhen:
@@ -662,7 +665,7 @@ dataSources:
     cardinality: collection
     backend: *a1
     cache: *a2
-    uniqueKey: *a3
+    uniqueKey: [{field: namespaceId}]
     selectionMode: single
   catalog_audit:
     id: catalog_audit
