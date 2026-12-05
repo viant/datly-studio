@@ -49,7 +49,10 @@ func TestScopedPublishedDefinitionRouting(t *testing.T) {
 	require.NoError(t, err)
 	defer exact.runtime.Shutdown(ctx)
 
-	for _, state := range []string{"active", "disabled"} {
+	for _, state := range []string{"active", "encoded", "disabled"} {
+		if state == "encoded" {
+			seed("UPDATE components SET default_connector_name=? WHERE id='east'", eastKey)
+		}
 		if state == "disabled" {
 			seed("UPDATE connectors SET status='disabled' WHERE name=?", eastKey)
 		}
