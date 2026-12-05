@@ -139,22 +139,9 @@ func (*createHandler) Exec(ctx context.Context, session xhandler.Session, input 
 		owner = row.OwnerId
 	}
 	scope := namespaceaccess.ID(owner, namespace)
-	connector, err := catalog.ReaderDefault(ctx, invoker, input.Jwt.Subject, !namespacevisibility.IsAdministrator(ctx, input.Jwt.Subject), scope, input.DefaultConnectorName)
+	selected, bindingETag, err := ResolveDefaultConnector(ctx, invoker, input.Jwt.Subject, scope, input.DefaultConnectorName)
 	if err != nil {
 		return err
-	}
-	if connector == nil {
-		return publisherguard.PublicError(404, "connector not found")
-	}
-	if connector.Status != "active" {
-		return publisherguard.PublicError(400, "default connector must be active")
-	}
-	selected := input.DefaultConnectorName
-	if connector.ScopeId != "" {
-		selected, err = connectorkey.Local(connector.ScopeId, connector.Name)
-		if err != nil {
-			return err
-		}
 	}
 	if input.NamespaceId == nil {
 		if err := requireNamespace(ctx, invoker, input, namespace); err != nil {
@@ -188,7 +175,7 @@ func (*createHandler) Exec(ctx context.Context, session xhandler.Session, input 
 	write := &stored.Input{}
 	write.SetLogicalDefault(input.DefaultConnectorName)
 	write.SetBindingNamespace(scope)
-	write.SetBindingEtag(connector.Etag)
+	write.SetBindingEtag(bindingETag)
 	write.SetComponentIds([]string{row.Id})
 	write.SetReports([]*stored.StoredReport{row})
 	written, err := invoker.InvokeComponent(ctx, exec.ComponentRequest{Target: target(reflect.TypeFor[stored.ReportComponent](), "report", "POST", "/_studio/report-store/insert"), Input: write})
@@ -275,6 +262,25 @@ func requireNamespace(ctx context.Context, invoker exec.ComponentInvoker, input 
 		return nil
 	}
 	return createErr
+}
+
+// ResolveDefaultConnector returns the stored binding key for an authorized component default.
+func ResolveDefaultConnector(ctx context.Context, invoker exec.ComponentInvoker, subject, scope, name string) (string, int64, error) {
+	connector, err := catalog.ReaderDefault(ctx, invoker, subject, !namespacevisibility.IsAdministrator(ctx, subject), scope, name)
+	if err != nil {
+		return "", 0, err
+	}
+	if connector == nil {
+		return "", 0, publisherguard.PublicError(404, "connector not found")
+	}
+	if connector.Status != "active" {
+		return "", 0, publisherguard.PublicError(400, "default connector must be active")
+	}
+	if connector.ScopeId != "" {
+		key, err := connectorkey.Local(connector.ScopeId, connector.Name)
+		return key, connector.Etag, err
+	}
+	return connector.Name, connector.Etag, nil
 }
 
 func pointer(value string) *string { return &value }

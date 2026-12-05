@@ -9,10 +9,10 @@ import (
 	"strings"
 	"time"
 
+	"github.com/viant/datly-studio/internal/namespaceaccess"
 	"github.com/viant/datly-studio/internal/namespacevalidation"
 	"github.com/viant/datly-studio/sdk"
 	studioauth "github.com/viant/datly-studio/studio/auth/reader"
-	connectors "github.com/viant/datly-studio/studio/connectors/get"
 	namespaces "github.com/viant/datly-studio/studio/namespaces/store_read"
 	versions "github.com/viant/datly-studio/studio/report_versions/list"
 	reportcreate "github.com/viant/datly-studio/studio/reports/create"
@@ -120,6 +120,7 @@ func (*updateHandler) Exec(ctx context.Context, session xhandler.Session, input 
 		return publicError(404, "report not found")
 	}
 	current := *result.Item
+	scope := namespaceaccess.ID(current.OwnerId, current.Namespace)
 	if current.Etag != input.Input.ETag {
 		return publicError(409, "report etag does not match")
 	}
@@ -152,24 +153,10 @@ func (*updateHandler) Exec(ctx context.Context, session xhandler.Session, input 
 		if requested == "" {
 			return publicError(400, "default connector name is required")
 		}
-		if requested != current.DefaultConnectorName {
-			connectorInput := &connectors.ConnectorGetInput{}
-			connectorInput.SetJwt(input.Jwt)
-			connectorInput.SetAuth(input.Auth)
-			connectorInput.SetName(requested)
-			value, err = invoker.InvokeComponent(ctx, exec.ComponentRequest{Target: target(reflect.TypeFor[connectors.ConnectorComponent](), "connector", "POST", "/v1/studio/sdk/connectors.get"), Input: connectorInput})
+		if requested != connectorkey.Logical(scope, current.DefaultConnectorName) {
+			selected, _, err := reportcreate.ResolveDefaultConnector(ctx, invoker, input.Jwt.Subject, scope, requested)
 			if err != nil {
 				return err
-			}
-			connector, ok := value.(*connectors.ConnectorGetOutput)
-			if !ok || connector == nil {
-				return fmt.Errorf("connector reader returned %T", value)
-			}
-			if connector.Item == nil || connector.Item.Name != requested {
-				return publicError(404, "connector not found")
-			}
-			if connector.Item.Status != "active" {
-				return publicError(400, "default connector must be active")
 			}
 			headInput := &versions.VersionListInput{}
 			headInput.SetJwt(input.Jwt)
@@ -189,7 +176,7 @@ func (*updateHandler) Exec(ctx context.Context, session xhandler.Session, input 
 			if len(head.Items) > 0 {
 				return publicError(409, "default connector is part of the versioned reader contract; change it through Reader Builder and create a validated version")
 			}
-			current.DefaultConnectorName = requested
+			current.DefaultConnectorName = selected
 		}
 	}
 	if input.Input.CurrentDraftVersion != nil {
@@ -229,7 +216,7 @@ func (*updateHandler) Exec(ctx context.Context, session xhandler.Session, input 
 	*output = Output{Id: input.Id, Namespace: current.Namespace, Slug: current.Slug,
 		Title: current.Title, OwnerId: current.OwnerId,
 		OwnerPackage: sdk.OwnerPackageSegment(current.OwnerId), Status: current.Status,
-		DefaultConnectorName: current.DefaultConnectorName,
+		DefaultConnectorName: connectorkey.Logical(scope, current.DefaultConnectorName),
 		ComponentScope:       current.ComponentScope, ComponentName: current.ComponentName,
 		CurrentDraftVersion: current.CurrentDraftVersion, Etag: *updated.Data[0].Etag,
 		CreatedAt: current.CreatedAt, UpdatedAt: now}

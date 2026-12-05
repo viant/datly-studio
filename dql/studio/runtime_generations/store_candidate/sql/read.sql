@@ -10,21 +10,3 @@ JOIN component_versions v ON v.report_id = p.report_id AND v.version_no =
              AND p.desired_generation = $CandidateGeneration
              AND p.desired_version_no IS NOT NULL
        THEN p.desired_version_no ELSE p.active_version_no END
-JOIN connectors g ON g.name = r.default_connector_name AND (HEX(SUBSTR(g.name,1,7))<>HEX('scoped:') OR HEX(SUBSTR(g.name,1,72))=HEX(CONCAT('scoped:',r.namespace_id,':')))
-LEFT JOIN connectors l ON HEX(SUBSTR(g.name,1,7))<>HEX('scoped:') AND r.namespace_id <> '' AND l.deleted_at IS NULL
-    AND l.name = CONCAT('scoped:', r.namespace_id, ':', g.name)
-JOIN connectors c ON c.name = COALESCE(l.name, g.name)
-    AND (l.name IS NULL OR HEX(l.name) = HEX(CONCAT('scoped:', r.namespace_id, ':', g.name)))
-    AND c.deleted_at IS NULL AND c.status = 'active'
-WHERE (
-  (p.publication_status = 'pending'
-   AND p.desired_generation = $CandidateGeneration
-   AND p.desired_version_no IS NOT NULL)
-  OR (p.active_generation IS NOT NULL
-      AND NOT (p.publication_status = 'unpublishing'
-               AND p.desired_generation = $CandidateGeneration))
-)
-  AND r.deleted_at IS NULL
-  AND ($NamespaceId = '' OR EXISTS (SELECT 1 FROM namespaces n
-    WHERE n.namespace_id=$NamespaceId AND n.owner_id=r.owner_id AND n.name=r.namespace
-      AND n.status='active' AND n.deleted_at IS NULL))

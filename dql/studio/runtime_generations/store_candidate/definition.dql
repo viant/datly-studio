@@ -24,5 +24,19 @@ SELECT definition.*, type(definition, 'PublishedDefinition'),
        CAST(definition.generated_dql AS string),
        CAST(definition.authored_dql AS string),
        set_limit(definition, 0)
-FROM (${embed:sql/read.sql}) definition
+FROM (${embed:sql/read.sql}
+${embed:studio_dql:runtime_generations/store_active/sql/default_connector_join.sql}
+WHERE (
+  (p.publication_status = 'pending'
+   AND p.desired_generation = $CandidateGeneration
+   AND p.desired_version_no IS NOT NULL)
+  OR (p.active_generation IS NOT NULL
+      AND NOT (p.publication_status = 'unpublishing'
+               AND p.desired_generation = $CandidateGeneration))
+)
+  AND r.deleted_at IS NULL
+  AND ($NamespaceId = '' OR EXISTS (SELECT 1 FROM namespaces n
+    WHERE n.namespace_id=$NamespaceId AND n.owner_id=r.owner_id AND n.name=r.namespace
+      AND n.status='active' AND n.deleted_at IS NULL))
+) definition
 WHERE 1=1

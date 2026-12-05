@@ -1004,23 +1004,9 @@ func (t *Transport) createReport(ctx context.Context, input, output any) error {
 		in.ComponentName = "reader"
 	}
 	scope := namespaceaccess.ID(in.OwnerID, in.Namespace)
-	bindings, err := t.readConnectorCatalog(ctx, connectorCatalogRequest{ReaderNamespace: scope, Name: in.DefaultConnectorName, Permission: "run", Limit: 2})
+	selected, bindingETag, err := t.resolveDefaultConnector(ctx, scope, in.DefaultConnectorName)
 	if err != nil {
-		return internal(err)
-	}
-	if len(bindings) == 0 {
-		return mapReadError(sql.ErrNoRows, "connector", in.DefaultConnectorName)
-	}
-	binding := bindings[0]
-	if binding.Status != "active" {
-		return invalid(errors.New("default connector must be active"))
-	}
-	selected := in.DefaultConnectorName
-	if binding.ScopeID != "" {
-		selected, err = connectorkey.Local(binding.ScopeID, binding.Name)
-		if err != nil {
-			return invalid(err)
-		}
+		return err
 	}
 	now := t.now()
 	if err = t.ensureReportNamespace(ctx, in.OwnerID, in.Namespace, now); err != nil {
@@ -1035,7 +1021,7 @@ func (t *Transport) createReport(ctx context.Context, input, output any) error {
 		Has: &reportinsert.StoredReportHas{Id: true, Namespace: true, Slug: true, Title: true,
 			Description: true, OwnerId: true, Status: true, DefaultConnectorName: true,
 			ComponentScope: true, ComponentName: true, Etag: true, CreatedAt: true, UpdatedAt: true},
-	}, binding.ETag)
+	}, bindingETag)
 	if err != nil {
 		if errors.Is(err, reportinsert.ErrDefaultUnavailable) {
 			return &sdk.Error{Code: sdk.ErrorConflict, Field: "defaultConnectorName", Message: "default connector changed; reload before creating", Cause: err}
@@ -1137,6 +1123,28 @@ type reportUpdate struct {
 	} `json:"input"`
 }
 
+func (t *Transport) resolveDefaultConnector(ctx context.Context, scope, name string) (string, int64, error) {
+	bindings, err := t.readConnectorCatalog(ctx, connectorCatalogRequest{ReaderNamespace: scope, Name: name, Permission: "run", Limit: 2})
+	if err != nil {
+		return "", 0, internal(err)
+	}
+	if len(bindings) == 0 {
+		return "", 0, mapReadError(sql.ErrNoRows, "connector", name)
+	}
+	binding := bindings[0]
+	if binding.Status != "active" {
+		return "", 0, invalid(errors.New("default connector must be active"))
+	}
+	if binding.ScopeID != "" {
+		key, err := connectorkey.Local(binding.ScopeID, binding.Name)
+		if err != nil {
+			return "", 0, invalid(err)
+		}
+		return key, binding.ETag, nil
+	}
+	return binding.Name, binding.ETag, nil
+}
+
 func (t *Transport) updateReport(ctx context.Context, input, output any) error {
 	var in reportUpdate
 	if err := decode(input, &in); err != nil {
@@ -1182,13 +1190,11 @@ func (t *Transport) updateReport(ctx context.Context, input, output any) error {
 		if requested == "" {
 			return invalid(errors.New("default connector name is required"))
 		}
-		if requested != current.DefaultConnectorName {
-			connector, connectorErr := t.getConnectorValue(ctx, requested, "run")
-			if connectorErr != nil {
-				return connectorErr
-			}
-			if connector.Status != "active" {
-				return invalid(errors.New("default connector must be active"))
+		scope := namespaceaccess.ID(current.OwnerID, current.Namespace)
+		if requested != connectorkey.Logical(scope, current.DefaultConnectorName) {
+			selected, _, err := t.resolveDefaultConnector(ctx, scope, requested)
+			if err != nil {
+				return err
 			}
 			versions, versionErr := t.readVersionCatalog(ctx, versionCatalogRequest{ReportID: in.ID, Limit: 1})
 			if versionErr != nil {
@@ -1197,7 +1203,7 @@ func (t *Transport) updateReport(ctx context.Context, input, output any) error {
 			if len(versions) > 0 {
 				return &sdk.Error{Code: sdk.ErrorConflict, Message: "default connector is part of the versioned reader contract; change it through Reader Builder and create a validated version"}
 			}
-			current.DefaultConnectorName = requested
+			current.DefaultConnectorName = selected
 		}
 	}
 	if in.Input.ComponentScope != nil {

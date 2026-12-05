@@ -3397,7 +3397,9 @@ SELECT records.*,type(records,'Row') FROM (SELECT 1 AS ID) records`
 	})
 
 	t.Run("namespace-local component default", func(t *testing.T) {
-		checkLocalDefaultPreview(t, server, request)
+		checkLocalDefaultPreview(t, server, request, store, token, func(input map[string]any) (int, []byte) {
+			return mcpCall(staticMCP, "Bearer "+token, nil, "tools/call", "studio.sdk.components.update", input)
+		})
 		checkEffectiveDefaultMCP(t, store, func(input map[string]any) (int, []byte) {
 			return mcpCall(staticMCP, "Bearer "+token, nil, "tools/call", "studio.sdk.connectors.list", input)
 		})
