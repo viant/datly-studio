@@ -65,6 +65,21 @@ func (hooks *ConnectorStatusRules) Init(ctx context.Context, entity *StoredConne
 		if entity.DeletedAt == nil {
 			return fmt.Errorf("connector deletion timestamp is required")
 		}
+		if len(in.CurrentDependent) != 0 {
+			rows := make([]*StoredDefault, 0, len(in.CurrentDependent))
+			for _, current := range in.CurrentDependent {
+				if current == nil || current.Etag == nil || current.DefaultConnectorName != in.PhysicalName {
+					return fmt.Errorf("invalid stored connector dependency")
+				}
+				row := &StoredDefault{}
+				row.SetId(current.Id)
+				row.SetDefaultConnectorName(current.DefaultConnectorName)
+				row.SetEtag(current.Etag)
+				row.SetUpdatedAt(entity.UpdatedAt)
+				rows = append(rows, row)
+			}
+			entity.SetDependent(rows)
+		}
 		entity.SetStatus("deleted")
 		entity.SetDeletedAt(entity.DeletedAt)
 	case "probe":

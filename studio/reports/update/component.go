@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/viant/datly-studio/internal/connectorkey"
 	"reflect"
 	"strings"
 	"time"
@@ -208,6 +209,9 @@ func (*updateHandler) Exec(ctx context.Context, session xhandler.Session, input 
 			ComponentScope: true, ComponentName: true, CurrentDraftVersion: true,
 			Etag: true, UpdatedAt: true}}
 	write := &stored.Input{}
+	if connectorkey.ValidateName(row.DefaultConnectorName) != nil {
+		write.SetScopedDefault(row.DefaultConnectorName)
+	}
 	write.SetReports([]*stored.StoredReport{row})
 	value, err = invoker.InvokeComponent(ctx, exec.ComponentRequest{Target: target(reflect.TypeFor[stored.ReportComponent](), "report", "PATCH", "/_studio/report-store/config"), Input: write})
 	if err != nil {

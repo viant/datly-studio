@@ -1,7 +1,5 @@
-SELECT r.id FROM components r
-WHERE $Operation='delete' AND $ScopeId<>'' AND r.namespace_id=$ScopeId AND r.default_connector_name=$BindingName
-AND r.deleted_at IS NULL AND NOT EXISTS (
- SELECT 1 FROM connectors g WHERE g.name=r.default_connector_name
+SELECT r.id FROM components r WHERE $Operation = 'delete' AND $ScopeId <> '' AND r.namespace_id = $ScopeId AND r.default_connector_name IN ($BindingName,$PhysicalName) AND r.deleted_at IS NULL AND  NOT EXISTS(
+ SELECT 1 FROM connectors g WHERE g.name=$BindingName
  AND g.status='active' AND g.deleted_at IS NULL
  AND (g.owner_id=r.owner_id OR EXISTS (
     SELECT 1 FROM components grantor

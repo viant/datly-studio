@@ -9,12 +9,17 @@ import (
 	xhandler "github.com/viant/xdatly/handler"
 )
 
+type snapshotFields map[string]bool
+
+func (s snapshotFields) Has(name string) bool { return s[name] }
+func (s snapshotFields) Available() bool      { return s != nil }
+
 func TestReportConfigRulesMatchEtagAndPreserveOwner(t *testing.T) {
 	now := time.Now().UTC()
 	etag := int64(3)
 	previous := &StoredReport{Id: "report-1", OwnerId: "owner-1", Etag: &etag}
 	state := xhandler.LifecycleContext[StoredReport, xhandler.NoParent, Output]{
-		EntityState: xhandler.EntityState[StoredReport, xhandler.NoParent]{Previous: previous}}
+		EntityState: xhandler.EntityState[StoredReport, xhandler.NoParent]{Previous: previous, Original: snapshotFields{"Id": true, "Namespace": true, "Slug": true, "Title": true, "Description": true, "OwnerId": true, "Status": true, "DefaultConnectorName": true, "ComponentScope": true, "ComponentName": true, "CurrentDraftVersion": true, "Etag": true, "UpdatedAt": true}}}
 	row := func() *StoredReport {
 		version := etag
 		return &StoredReport{Id: "report-1", OwnerId: "owner-1", Etag: &version, UpdatedAt: &now,

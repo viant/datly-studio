@@ -86,6 +86,66 @@ func (entity *StoredConnector) SetDeletedAt(value *time.Time) {
 	}
 	entity.Has.DeletedAt = true
 }
+func (entity *StoredConnector) GetDependent() []*StoredDefault {
+	return entity.Dependent
+}
+func (entity *StoredConnector) SetDependent(value []*StoredDefault) {
+	entity.Dependent = value
+	if entity.Has == nil {
+		entity.Has = &StoredConnectorHas{}
+	}
+	entity.Has.Dependent = true
+}
+func (entity *StoredDefault) GetId() string {
+	return entity.Id
+}
+func (entity *StoredDefault) SetId(value string) {
+	entity.Id = value
+	if entity.Has == nil {
+		entity.Has = &StoredDefaultHas{}
+	}
+	entity.Has.Id = true
+}
+func (entity *StoredDefault) GetEtag() *int64 {
+	return entity.Etag
+}
+func (entity *StoredDefault) SetEtag(value *int64) {
+	entity.Etag = value
+	if entity.Has == nil {
+		entity.Has = &StoredDefaultHas{}
+	}
+	entity.Has.Etag = true
+}
+func (entity *StoredDefault) GetDefaultConnectorName() string {
+	return entity.DefaultConnectorName
+}
+func (entity *StoredDefault) SetDefaultConnectorName(value string) {
+	entity.DefaultConnectorName = value
+	if entity.Has == nil {
+		entity.Has = &StoredDefaultHas{}
+	}
+	entity.Has.DefaultConnectorName = true
+}
+func (entity *StoredDefault) GetSourceBinding() string {
+	return entity.SourceBinding
+}
+func (entity *StoredDefault) SetSourceBinding(value string) {
+	entity.SourceBinding = value
+	if entity.Has == nil {
+		entity.Has = &StoredDefaultHas{}
+	}
+	entity.Has.SourceBinding = true
+}
+func (entity *StoredDefault) GetUpdatedAt() *time.Time {
+	return entity.UpdatedAt
+}
+func (entity *StoredDefault) SetUpdatedAt(value *time.Time) {
+	entity.UpdatedAt = value
+	if entity.Has == nil {
+		entity.Has = &StoredDefaultHas{}
+	}
+	entity.Has.UpdatedAt = true
+}
 func (s *StoredConnector) SynchronizePresentMarker(prev *StoredConnector) {
 	if s == nil || prev == nil || s.Has == nil {
 		return
@@ -102,6 +162,21 @@ func (s *StoredConnector) SynchronizePresentMarker(prev *StoredConnector) {
 	has.LastTestedAt = present.LastTestedAt && !(s.LastTestedAt == prev.LastTestedAt || (s.LastTestedAt != nil && prev.LastTestedAt != nil && s.LastTestedAt.Equal(*prev.LastTestedAt)))
 	has.DeletedAt = present.DeletedAt && !(s.DeletedAt == prev.DeletedAt || (s.DeletedAt != nil && prev.DeletedAt != nil && s.DeletedAt.Equal(*prev.DeletedAt)))
 	if *has != (StoredConnectorHas{}) {
+		s.Has = has
+	}
+}
+func (s *StoredDefault) SynchronizePresentMarker(prev *StoredDefault) {
+	if s == nil || prev == nil || s.Has == nil {
+		return
+	}
+	present := *s.Has
+	has := &present
+	s.Has = nil
+	has.Id = present.Id
+	has.Etag = present.Etag
+	has.DefaultConnectorName = present.DefaultConnectorName && s.DefaultConnectorName != prev.DefaultConnectorName
+	has.UpdatedAt = present.UpdatedAt && !(s.UpdatedAt == prev.UpdatedAt || (s.UpdatedAt != nil && prev.UpdatedAt != nil && s.UpdatedAt.Equal(*prev.UpdatedAt)))
+	if *has != (StoredDefaultHas{}) {
 		s.Has = has
 	}
 }

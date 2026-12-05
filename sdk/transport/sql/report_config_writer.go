@@ -4,6 +4,7 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
+	"github.com/viant/datly-studio/internal/connectorkey"
 	"reflect"
 
 	"github.com/viant/bindly/locator"
@@ -79,6 +80,9 @@ func (t *Transport) writeReportConfig(ctx context.Context, tx *sql.Tx, row *stor
 		target.Route = spec.RouteRef{Method: component.Routes[0].Method, Path: component.Routes[0].Path}
 	}
 	input := &stored.Input{}
+	if connectorkey.ValidateName(row.DefaultConnectorName) != nil {
+		input.SetScopedDefault(row.DefaultConnectorName)
+	}
 	input.SetReports([]*stored.StoredReport{row})
 	value, err := runtime.InvokeComponent(ctx, dexec.ComponentRequest{Target: target, Input: input})
 	if err != nil {

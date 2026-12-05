@@ -1063,6 +1063,7 @@ func (t *Transport) getReport(ctx context.Context, input, output any) error {
 	if err != nil {
 		return err
 	}
+	value.DefaultConnectorName = connectorkey.Logical(namespaceaccess.ID(value.OwnerID, value.Namespace), value.DefaultConnectorName)
 	return assign(output, value)
 }
 

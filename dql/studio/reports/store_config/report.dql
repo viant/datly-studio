@@ -8,6 +8,10 @@
 #setting($_ = $connector('studio'))
 #setting($_ = $sql_dest('report', 'sql/read.sql'))
 
+#define($_ = $ScopedDefault<string>(query/scopedDefault))
+#define($_ = $ActiveBinding<[]*DefaultBinding>(view/ActiveBinding).WithConnector('studio').WithColumnType('name','string').WithLimit(0) /*
+${embed:sql/active_binding.sql}
+*/)
 #define($_ = $Reports<[]*StoredReport>(body/data))
 
 SELECT report.*, type(report, 'StoredReport'),

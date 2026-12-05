@@ -155,6 +155,245 @@ func (index ConnectorHandlerBlockedDefaultsGroupedById) Has(key string) bool {
 	return ok
 }
 
+type ConnectorHandlerCurrentDependentSlice []*DefaultReference
+
+func ConnectorHandlerCurrentDependentIndexByIdKey(value *DefaultReference) (string, bool) {
+	var zero string
+	if value == nil {
+		return zero, false
+	}
+	return value.Id, true
+}
+
+type ConnectorHandlerCurrentDependentIndexedById map[string]*DefaultReference
+
+func (rows ConnectorHandlerCurrentDependentSlice) IndexById() (ConnectorHandlerCurrentDependentIndexedById, error) {
+	result := make(ConnectorHandlerCurrentDependentIndexedById)
+	for _, row := range rows {
+		key, ok := ConnectorHandlerCurrentDependentIndexByIdKey(row)
+		if !ok {
+			continue
+		}
+		if _, exists := result[key]; exists {
+			return nil, fmt.Errorf("ambiguous application index ConnectorHandlerCurrentDependentSlice.IndexById")
+		}
+		result[key] = row
+	}
+	return result, nil
+}
+func (index ConnectorHandlerCurrentDependentIndexedById) Has(key string) bool {
+	_, ok := index[key]
+	return ok
+}
+
+type ConnectorHandlerCurrentDependentGroupedById map[string][]*DefaultReference
+
+func (rows ConnectorHandlerCurrentDependentSlice) GroupById() ConnectorHandlerCurrentDependentGroupedById {
+	result := make(ConnectorHandlerCurrentDependentGroupedById)
+	for _, row := range rows {
+		key, ok := ConnectorHandlerCurrentDependentIndexByIdKey(row)
+		if !ok {
+			continue
+		}
+		result[key] = append(result[key], row)
+	}
+	return result
+}
+func (index ConnectorHandlerCurrentDependentGroupedById) Has(key string) bool {
+	_, ok := index[key]
+	return ok
+}
+func ConnectorHandlerCurrentDependentIndexByEtagKey(value *DefaultReference) (int64, bool) {
+	var zero int64
+	if value == nil {
+		return zero, false
+	}
+	if value.Etag == nil {
+		return zero, false
+	}
+	return *value.Etag, true
+}
+
+type ConnectorHandlerCurrentDependentIndexedByEtag map[int64]*DefaultReference
+
+func (rows ConnectorHandlerCurrentDependentSlice) IndexByEtag() (ConnectorHandlerCurrentDependentIndexedByEtag, error) {
+	result := make(ConnectorHandlerCurrentDependentIndexedByEtag)
+	for _, row := range rows {
+		key, ok := ConnectorHandlerCurrentDependentIndexByEtagKey(row)
+		if !ok {
+			continue
+		}
+		if _, exists := result[key]; exists {
+			return nil, fmt.Errorf("ambiguous application index ConnectorHandlerCurrentDependentSlice.IndexByEtag")
+		}
+		result[key] = row
+	}
+	return result, nil
+}
+func (index ConnectorHandlerCurrentDependentIndexedByEtag) Has(key int64) bool {
+	_, ok := index[key]
+	return ok
+}
+
+type ConnectorHandlerCurrentDependentGroupedByEtag map[int64][]*DefaultReference
+
+func (rows ConnectorHandlerCurrentDependentSlice) GroupByEtag() ConnectorHandlerCurrentDependentGroupedByEtag {
+	result := make(ConnectorHandlerCurrentDependentGroupedByEtag)
+	for _, row := range rows {
+		key, ok := ConnectorHandlerCurrentDependentIndexByEtagKey(row)
+		if !ok {
+			continue
+		}
+		result[key] = append(result[key], row)
+	}
+	return result
+}
+func (index ConnectorHandlerCurrentDependentGroupedByEtag) Has(key int64) bool {
+	_, ok := index[key]
+	return ok
+}
+func ConnectorHandlerCurrentDependentIndexByUpdatedAtKey(value *DefaultReference) (time.Time, bool) {
+	var zero time.Time
+	if value == nil {
+		return zero, false
+	}
+	if value.UpdatedAt == nil {
+		return zero, false
+	}
+	return *value.UpdatedAt, true
+}
+
+type ConnectorHandlerCurrentDependentIndexedByUpdatedAt map[time.Time]*DefaultReference
+
+func (rows ConnectorHandlerCurrentDependentSlice) IndexByUpdatedAt() (ConnectorHandlerCurrentDependentIndexedByUpdatedAt, error) {
+	result := make(ConnectorHandlerCurrentDependentIndexedByUpdatedAt)
+	for _, row := range rows {
+		key, ok := ConnectorHandlerCurrentDependentIndexByUpdatedAtKey(row)
+		if !ok {
+			continue
+		}
+		if _, exists := result[key]; exists {
+			return nil, fmt.Errorf("ambiguous application index ConnectorHandlerCurrentDependentSlice.IndexByUpdatedAt")
+		}
+		result[key] = row
+	}
+	return result, nil
+}
+func (index ConnectorHandlerCurrentDependentIndexedByUpdatedAt) Has(key time.Time) bool {
+	_, ok := index[key]
+	return ok
+}
+
+type ConnectorHandlerCurrentDependentGroupedByUpdatedAt map[time.Time][]*DefaultReference
+
+func (rows ConnectorHandlerCurrentDependentSlice) GroupByUpdatedAt() ConnectorHandlerCurrentDependentGroupedByUpdatedAt {
+	result := make(ConnectorHandlerCurrentDependentGroupedByUpdatedAt)
+	for _, row := range rows {
+		key, ok := ConnectorHandlerCurrentDependentIndexByUpdatedAtKey(row)
+		if !ok {
+			continue
+		}
+		result[key] = append(result[key], row)
+	}
+	return result
+}
+func (index ConnectorHandlerCurrentDependentGroupedByUpdatedAt) Has(key time.Time) bool {
+	_, ok := index[key]
+	return ok
+}
+func ConnectorHandlerCurrentDependentIndexBySourceBindingKey(value *DefaultReference) (string, bool) {
+	var zero string
+	if value == nil {
+		return zero, false
+	}
+	return value.SourceBinding, true
+}
+
+type ConnectorHandlerCurrentDependentIndexedBySourceBinding map[string]*DefaultReference
+
+func (rows ConnectorHandlerCurrentDependentSlice) IndexBySourceBinding() (ConnectorHandlerCurrentDependentIndexedBySourceBinding, error) {
+	result := make(ConnectorHandlerCurrentDependentIndexedBySourceBinding)
+	for _, row := range rows {
+		key, ok := ConnectorHandlerCurrentDependentIndexBySourceBindingKey(row)
+		if !ok {
+			continue
+		}
+		if _, exists := result[key]; exists {
+			return nil, fmt.Errorf("ambiguous application index ConnectorHandlerCurrentDependentSlice.IndexBySourceBinding")
+		}
+		result[key] = row
+	}
+	return result, nil
+}
+func (index ConnectorHandlerCurrentDependentIndexedBySourceBinding) Has(key string) bool {
+	_, ok := index[key]
+	return ok
+}
+
+type ConnectorHandlerCurrentDependentGroupedBySourceBinding map[string][]*DefaultReference
+
+func (rows ConnectorHandlerCurrentDependentSlice) GroupBySourceBinding() ConnectorHandlerCurrentDependentGroupedBySourceBinding {
+	result := make(ConnectorHandlerCurrentDependentGroupedBySourceBinding)
+	for _, row := range rows {
+		key, ok := ConnectorHandlerCurrentDependentIndexBySourceBindingKey(row)
+		if !ok {
+			continue
+		}
+		result[key] = append(result[key], row)
+	}
+	return result
+}
+func (index ConnectorHandlerCurrentDependentGroupedBySourceBinding) Has(key string) bool {
+	_, ok := index[key]
+	return ok
+}
+func ConnectorHandlerCurrentDependentIndexByDefaultConnectorNameKey(value *DefaultReference) (string, bool) {
+	var zero string
+	if value == nil {
+		return zero, false
+	}
+	return value.DefaultConnectorName, true
+}
+
+type ConnectorHandlerCurrentDependentIndexedByDefaultConnectorName map[string]*DefaultReference
+
+func (rows ConnectorHandlerCurrentDependentSlice) IndexByDefaultConnectorName() (ConnectorHandlerCurrentDependentIndexedByDefaultConnectorName, error) {
+	result := make(ConnectorHandlerCurrentDependentIndexedByDefaultConnectorName)
+	for _, row := range rows {
+		key, ok := ConnectorHandlerCurrentDependentIndexByDefaultConnectorNameKey(row)
+		if !ok {
+			continue
+		}
+		if _, exists := result[key]; exists {
+			return nil, fmt.Errorf("ambiguous application index ConnectorHandlerCurrentDependentSlice.IndexByDefaultConnectorName")
+		}
+		result[key] = row
+	}
+	return result, nil
+}
+func (index ConnectorHandlerCurrentDependentIndexedByDefaultConnectorName) Has(key string) bool {
+	_, ok := index[key]
+	return ok
+}
+
+type ConnectorHandlerCurrentDependentGroupedByDefaultConnectorName map[string][]*DefaultReference
+
+func (rows ConnectorHandlerCurrentDependentSlice) GroupByDefaultConnectorName() ConnectorHandlerCurrentDependentGroupedByDefaultConnectorName {
+	result := make(ConnectorHandlerCurrentDependentGroupedByDefaultConnectorName)
+	for _, row := range rows {
+		key, ok := ConnectorHandlerCurrentDependentIndexByDefaultConnectorNameKey(row)
+		if !ok {
+			continue
+		}
+		result[key] = append(result[key], row)
+	}
+	return result
+}
+func (index ConnectorHandlerCurrentDependentGroupedByDefaultConnectorName) Has(key string) bool {
+	_, ok := index[key]
+	return ok
+}
+
 type ConnectorHandlerCurrentConnectorSlice []*CurrentConnectorView
 
 func ConnectorHandlerCurrentConnectorIndexByNameKey(value *CurrentConnectorView) (string, bool) {
@@ -545,10 +784,14 @@ func (index ConnectorHandlerCurrentConnectorGroupedByDeletedAt) Has(key time.Tim
 }
 
 type ConnectorHandlerReadIndexes struct {
-	Editors                ConnectorHandlerEditorsSlice
-	BlockedDefaults        ConnectorHandlerBlockedDefaultsSlice
-	CurrentConnector       ConnectorHandlerCurrentConnectorSlice
-	CurrentConnectorByName ConnectorHandlerCurrentConnectorIndexedByName
+	Editors                                ConnectorHandlerEditorsSlice
+	BlockedDefaults                        ConnectorHandlerBlockedDefaultsSlice
+	CurrentDependent                       ConnectorHandlerCurrentDependentSlice
+	CurrentDependentById                   ConnectorHandlerCurrentDependentIndexedById
+	CurrentDependentGroupedBySourceBinding ConnectorHandlerCurrentDependentGroupedBySourceBinding
+	CurrentConnector                       ConnectorHandlerCurrentConnectorSlice
+	CurrentConnectorByName                 ConnectorHandlerCurrentConnectorIndexedByName
+	CurrentConnectorGroupedByName          ConnectorHandlerCurrentConnectorGroupedByName
 }
 
 func BuildConnectorHandlerReadIndexes(ctx context.Context, input *Input) (*ConnectorHandlerReadIndexes, error) {
@@ -692,6 +935,87 @@ func BuildConnectorHandlerReadIndexes(ctx context.Context, input *Input) (*Conne
 		result.BlockedDefaults = ConnectorHandlerBlockedDefaultsSlice(cloned.([]*BlockedDefault))
 	}
 	{
+		projection, err := metadata.Projection("CurrentDependent")
+		if err != nil {
+			return nil, err
+		}
+		if (xshape.Runtime{}).IsNil(projection) {
+			return nil, fmt.Errorf("application read projection is unavailable: CurrentDependent")
+		}
+		inputAccess, err := xshape.Linked(reflect.TypeOf((*Input)(nil)).Elem()).Accessor("CurrentDependent")
+		if err != nil {
+			return nil, err
+		}
+		carrier, err := inputAccess.Get(input)
+		if err != nil {
+			return nil, err
+		}
+		value := carrier.Interface()
+		if projection.DirectOutput() && projection.RootHolder() != "" {
+			return nil, fmt.Errorf("direct application read cannot declare a root holder")
+		}
+		if !projection.DirectOutput() {
+			holder := projection.RootHolder()
+			if holder == "" {
+				return nil, fmt.Errorf("wrapped read projection requires a canonical root holder")
+			}
+			accessor, err := xshape.Linked(carrier.Type()).Accessor(holder)
+			if err != nil {
+				return nil, err
+			}
+			if _, err := (xshape.Collection[DefaultReference]{}).Pointers(reflect.Zero(accessor.Type()).Interface()); err != nil {
+				return nil, err
+			}
+			root, present, err := accessor.GetOptional(value)
+			if err != nil {
+				return nil, err
+			}
+			if present {
+				value = root.Interface()
+			} else {
+				value = []*DefaultReference(nil)
+			}
+		}
+		rows, err := (xshape.Collection[DefaultReference]{}).Pointers(value)
+		if err != nil {
+			return nil, err
+		}
+		for ordinal, row := range rows {
+			if row == nil {
+				continue
+			}
+			loaded, err := projection.Fields(ordinal)
+			if err != nil {
+				return nil, err
+			}
+			if (xshape.Runtime{}).IsNil(loaded) || !loaded.Has("Id") {
+				return nil, fmt.Errorf("application index field was not loaded: CurrentDependent.Id")
+			}
+			if (xshape.Runtime{}).IsNil(loaded) || !loaded.Has("Etag") {
+				return nil, fmt.Errorf("application index field was not loaded: CurrentDependent.Etag")
+			}
+			if (xshape.Runtime{}).IsNil(loaded) || !loaded.Has("UpdatedAt") {
+				return nil, fmt.Errorf("application index field was not loaded: CurrentDependent.UpdatedAt")
+			}
+			if (xshape.Runtime{}).IsNil(loaded) || !loaded.Has("SourceBinding") {
+				return nil, fmt.Errorf("application index field was not loaded: CurrentDependent.SourceBinding")
+			}
+			if (xshape.Runtime{}).IsNil(loaded) || !loaded.Has("DefaultConnectorName") {
+				return nil, fmt.Errorf("application index field was not loaded: CurrentDependent.DefaultConnectorName")
+			}
+		}
+		cloned, err := (xshape.Runtime{}).CloneValue(rows, xshape.CloneOptions{})
+		if err != nil {
+			return nil, err
+		}
+		result.CurrentDependent = ConnectorHandlerCurrentDependentSlice(cloned.([]*DefaultReference))
+		result.CurrentDependentById, err = result.CurrentDependent.IndexById()
+		if err != nil {
+			return nil, err
+		}
+		result.CurrentDependentGroupedBySourceBinding = result.CurrentDependent.GroupBySourceBinding()
+	}
+	{
 		projection, err := metadata.Projection("CurrentConnector")
 		if err != nil {
 			return nil, err
@@ -779,6 +1103,7 @@ func BuildConnectorHandlerReadIndexes(ctx context.Context, input *Input) (*Conne
 		if err != nil {
 			return nil, err
 		}
+		result.CurrentConnectorGroupedByName = result.CurrentConnector.GroupByName()
 	}
 	return result, nil
 }

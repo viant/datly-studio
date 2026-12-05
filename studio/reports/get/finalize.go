@@ -3,6 +3,8 @@ package get
 import (
 	"context"
 	"fmt"
+	"github.com/viant/datly-studio/internal/connectorkey"
+	"github.com/viant/datly-studio/internal/namespaceaccess"
 	"reflect"
 
 	"github.com/viant/datly-studio/internal/publisherguard"
@@ -34,7 +36,7 @@ func (output *ReportGetOutput) Finalize(ctx context.Context) error {
 	output.OwnerPackage = sdk.OwnerPackageSegment(report.OwnerId)
 	output.Status = report.Status
 	output.AuditEnabled = report.AuditEnabled
-	output.DefaultConnectorName = report.DefaultConnectorName
+	output.DefaultConnectorName = connectorkey.Logical(namespaceaccess.ID(report.OwnerId, report.Namespace), report.DefaultConnectorName)
 	output.ComponentScope = report.ComponentScope
 	output.ComponentName = report.ComponentName
 	output.CurrentDraftVersion = report.CurrentDraftVersion

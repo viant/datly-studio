@@ -19,9 +19,16 @@ ${embed:sql/editors.sql}
 #define($_ = $BlockedDefaults<[]*BlockedDefault>(view/BlockedDefaults).WithConnector('studio').WithColumnType('id','string').WithLimit(0) /*
 ${embed:sql/blocked_defaults.sql}
 */)
+#define($_ = $CurrentDependent<[]*DefaultReference>(view/CurrentDependent).WithConnector('studio').WithColumnType('id','string').WithColumnType('etag','*int64').WithColumnType('updated_at','*time.Time').WithColumnType('source_binding','string').WithColumnType('default_connector_name','string').WithLimit(0) /*
+${embed:sql/encoded_defaults.sql}
+*/)
 #define($_ = $Connectors<[]*StoredConnector>(body/data))
 
-SELECT connector.*, type(connector, 'StoredConnector'),
+SELECT connector.*, dependent.*, type(dependent,'StoredDefault'), set_limit(dependent,0),
+       CAST(dependent.source_binding AS string), tag(dependent.source_binding,'sqlx:"-"'), CAST(dependent.id AS string), CAST(dependent.default_connector_name AS string),
+       CAST(dependent.etag AS *int64), CAST(dependent.updated_at AS *time.Time),
+       tag(dependent.id,'sqlx:"id,primaryKey"'), concurrency_token(dependent.etag), lifecycle_type(dependent,'DefaultRules'),
+        type(connector, 'StoredConnector'),
        CAST(connector.name AS string), CAST(connector.status AS string),
        CAST(connector.etag AS *int64), CAST(connector.updated_at AS *time.Time),
        CAST(connector.last_test_status AS *string),
@@ -31,4 +38,5 @@ SELECT connector.*, type(connector, 'StoredConnector'),
        lifecycle_type(connector, 'ConnectorStatusRules'),
        concurrency_token(connector.etag)
 FROM (${embed:sql/read.sql}) connector
+LEFT JOIN (${embed:sql/dependent.sql}) dependent ON dependent.source_binding=connector.name
 WHERE 1=1

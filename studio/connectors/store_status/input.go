@@ -10,7 +10,8 @@ type Input struct {
 	Actor                        string                       `parameter:"Actor,kind=query,in=actor,dataType=string,required=false"`
 	PhysicalName                 string                       `parameter:"PhysicalName,kind=query,in=physicalName,dataType=string,required=false"`
 	Editors                      []*BindingEditor             `parameter:"Editors,kind=view,in=Editors,dataType=[]*github.com/viant/datly-studio/studio/connectors/store_status.BindingEditor,cardinality=many" sql:"uri=studio_connectors_store_status_connector:sql/editors.sql" view:"Editors,connector=studio,table=namespaces,selectorNoLimit=true"`
-	BlockedDefaults              []*BlockedDefault            `parameter:"BlockedDefaults,kind=view,in=BlockedDefaults,dataType=[]*github.com/viant/datly-studio/studio/connectors/store_status.BlockedDefault,cardinality=many" sql:"uri=studio_connectors_store_status_connector:sql/blocked_defaults.sql" view:"BlockedDefaults,connector=studio,table=components,selectorNoLimit=true"`
+	BlockedDefaults              []*BlockedDefault            `parameter:"BlockedDefaults,kind=view,in=BlockedDefaults,dataType=[]*github.com/viant/datly-studio/studio/connectors/store_status.BlockedDefault,cardinality=many" sql:"uri=studio_connectors_store_status_connector:sql/blocked_defaults.sql" view:"BlockedDefaults,connector=studio,table=components,auxiliary=true,selectorNoLimit=true"`
+	CurrentDependent             []*DefaultReference          `parameter:"CurrentDependent,kind=view,in=CurrentDependent,dataType=[]*github.com/viant/datly-studio/studio/connectors/store_status.DefaultReference,cardinality=many" sql:"uri=studio_connectors_store_status_connector:sql/current_dependent.sql" view:"CurrentDependent,connector=studio,table=components,selectorNoLimit=true"`
 	Connectors                   []*StoredConnector           `parameter:"Connectors,kind=body,in=data,dataType=[]*github.com/viant/datly-studio/studio/connectors/store_status.StoredConnector" sql:"uri=studio_connectors_store_status_connector:sql/read.sql" view:"connector,type=StoredConnector,entityHooks=ConnectorStatusRules,table=connectors"`
 	ConnectorKeys                []ConnectorKeysRow           `codec:"structql,'uri=studio_connectors_store_status_connector:sql/connector_keys.sql'" parameter:"ConnectorKeys,kind=param,in=Connectors,cardinality=Many"`
 	CurrentConnector             []*CurrentConnectorView      `parameter:"CurrentConnector,kind=view,in=CurrentConnector,cardinality=Many" sql:"uri=studio_connectors_store_status_connector:sql/current_connector.sql" view:"CurrentConnector,table=connectors"`
@@ -26,6 +27,7 @@ type InputHas struct {
 	PhysicalName     bool
 	Editors          bool
 	BlockedDefaults  bool
+	CurrentDependent bool
 	Connectors       bool
 	ConnectorKeys    bool
 	CurrentConnector bool

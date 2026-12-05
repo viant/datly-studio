@@ -41,3 +41,8 @@ func Local(scopeID, name string) (string, error) {
 	}
 	return prefix + scopeID + ":" + name, nil
 }
+
+// Logical returns the public name of a binding stored in the given namespace.
+func Logical(scopeID, stored string) string {
+	return strings.TrimPrefix(stored, prefix+scopeID+":")
+}

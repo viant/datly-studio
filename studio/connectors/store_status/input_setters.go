@@ -79,6 +79,17 @@ func (input *Input) SetBlockedDefaults(value []*BlockedDefault) {
 	input.Has.BlockedDefaults = true
 }
 
+func (input *Input) SetCurrentDependent(value []*DefaultReference) {
+	if input == nil {
+		return
+	}
+	input.CurrentDependent = value
+	if input.Has == nil {
+		input.Has = &InputHas{}
+	}
+	input.Has.CurrentDependent = true
+}
+
 func (input *Input) SetConnectors(value []*StoredConnector) {
 	if input == nil {
 		return

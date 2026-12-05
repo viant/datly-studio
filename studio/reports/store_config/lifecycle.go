@@ -3,12 +3,16 @@ package store_config
 import (
 	context "context"
 	"fmt"
+	"github.com/viant/datly-studio/internal/connectorkey"
+	"github.com/viant/datly-studio/internal/namespaceaccess"
 	xhandler "github.com/viant/xdatly/handler"
 	reflect "reflect"
 )
 
 // ReportConfigRules customizes role Input.Reports.
-type ReportConfigRules struct{}
+type ReportConfigRules struct {
+	Input *Input `bind:"kind=input,required"`
+}
 
 func ReportConfigRulesDatlyType() reflect.Type {
 	return reflect.TypeOf((*ReportConfigRules)(nil)).Elem()
@@ -20,13 +24,13 @@ var (
 )
 
 func (hooks *ReportConfigRules) Init(_ context.Context, entity *StoredReport, state xhandler.LifecycleContext[StoredReport, xhandler.NoParent, Output]) error {
-	if entity == nil || entity.Id == "" || entity.Etag == nil || entity.UpdatedAt == nil ||
-		entity.Has == nil || !entity.Has.Id || !entity.Has.Namespace || !entity.Has.Slug ||
-		!entity.Has.Title || !entity.Has.Description || !entity.Has.OwnerId ||
-		!entity.Has.Status || !entity.Has.DefaultConnectorName || !entity.Has.ComponentScope ||
-		!entity.Has.ComponentName || !entity.Has.CurrentDraftVersion || !entity.Has.Etag ||
-		!entity.Has.UpdatedAt {
+	if entity == nil || entity.Id == "" || entity.Etag == nil || entity.UpdatedAt == nil || state.Original == nil || !state.Original.Available() {
 		return fmt.Errorf("report config requires a complete snapshot and expected etag")
+	}
+	for _, field := range []string{"Id", "Namespace", "Slug", "Title", "Description", "OwnerId", "Status", "DefaultConnectorName", "ComponentScope", "ComponentName", "CurrentDraftVersion", "Etag", "UpdatedAt"} {
+		if !state.Original.Has(field) {
+			return fmt.Errorf("report config snapshot missing %s", field)
+		}
 	}
 	previous := state.Previous
 	if previous == nil || previous.DeletedAt != nil {
@@ -40,6 +44,15 @@ func (hooks *ReportConfigRules) Init(_ context.Context, entity *StoredReport, st
 	}
 	if previous.Namespace != entity.Namespace {
 		return &xhandler.Conflict{Entity: "report", Field: "namespace", Reason: "component namespace ownership cannot change through configuration"}
+	}
+	if entity.DefaultConnectorName != previous.DefaultConnectorName && connectorkey.ValidateName(entity.DefaultConnectorName) != nil {
+		scope := namespaceaccess.ID(previous.OwnerId, previous.Namespace)
+		name := connectorkey.Logical(scope, entity.DefaultConnectorName)
+		key, err := connectorkey.Local(scope, name)
+		in := hooks.Input
+		if err != nil || key != entity.DefaultConnectorName || in == nil || in.ScopedDefault != key || len(in.ActiveBinding) != 1 || in.ActiveBinding[0] == nil || in.ActiveBinding[0].Name != key {
+			return &xhandler.Conflict{Entity: "connector", Field: "name", Reason: "default connector unavailable"}
+		}
 	}
 	next := *entity.Etag + 1
 	entity.SetEtag(&next)

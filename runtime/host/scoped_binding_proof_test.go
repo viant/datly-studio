@@ -29,7 +29,7 @@ func TestPublishedScopedReaderReload(t *testing.T) {
 	makeDQL := func(id string) string {
 		return strings.ReplaceAll(strings.Replace(unscopedRecordsDQL, "SELECT t.id, t.name", "SELECT t.*", 1), "records", id)
 	}
-	f, err := newScopedHost(t, map[string]string{"east": makeDQL("east"), "west": makeDQL("west")}, map[string]authz.Policy{"east": {Mode: "public"}, "west": {Mode: "public"}})
+	f, err := newScopedHost(t, map[string]string{"east": makeDQL("east"), "east2": makeDQL("east2"), "west": makeDQL("west")}, map[string]authz.Policy{"east": {Mode: "public"}, "east2": {Mode: "public"}, "west": {Mode: "public"}})
 	require.NoError(t, err)
 	s := f.service
 	modify := func(q string, args ...any) {
@@ -121,6 +121,27 @@ func TestPublishedScopedReaderReload(t *testing.T) {
 	require.NoError(t, s.Reload(ctx, 0))
 	published("east", "east-replaced", "replacement")
 	published("west", "alpha-101", "name")
+	// Model an encoded default retained after a global binding became available.
+	modify("UPDATE components SET default_connector_name=? WHERE id='east'", eastKey)
+	modify("UPDATE components SET default_connector_name='analytics',namespace_id=?,namespace='east' WHERE id='east2'", east)
+	east2DQL := strings.Replace(makeDQL("east2"), "$connector('source')", "$connector('analytics')", 1)
+	modify("UPDATE component_versions SET authored_dql=?,generated_dql=? WHERE report_id='east2'", east2DQL, east2DQL)
+	westKey, err := connectorkey.Local(namespaceaccess.ID("owner", "west"), "analytics")
+	require.NoError(t, err)
+	modify("INSERT INTO connectors(name,driver,dsn_template,owner_id,status,options_json,created_at,updated_at) VALUES (?,'sqlite',?,'owner','active','{}',CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)", westKey, destination("western", "west-local"))
+	binding, err = api.GetScoped(owner, east, "analytics")
+	require.NoError(t, err)
+	require.NoError(t, api.DeleteScoped(owner, east, "analytics", binding.ETag))
+	for _, id := range []string{"east", "east2"} {
+		inspectAndPreview(id, "name", "alpha-101")
+	}
+	inspectAndPreview("west", "western", "west-local")
+	require.NoError(t, s.Reload(ctx, 0))
+	for _, id := range []string{"east", "east2"} {
+		published(id, "alpha-101", "name")
+	}
+	published("west", "west-local", "western")
+
 }
 
 func TestPublishedChildWarmupOnlyConnector(t *testing.T) {

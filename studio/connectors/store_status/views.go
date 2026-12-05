@@ -16,6 +16,7 @@ type StoredConnector struct {
 	LastTestErrorCode *string             `json:",omitempty" sqlx:"last_test_error_code"`
 	LastTestedAt      *time.Time          `json:",omitempty" sqlx:"last_tested_at"`
 	DeletedAt         *time.Time          `json:",omitempty" sqlx:"deleted_at"`
+	Dependent         []*StoredDefault    `on:"Name:connector.name=SourceBinding:dependent.source_binding" sql:"uri=studio_connectors_store_status_connector:sql/dependent.sql" view:"dependent,type=StoredDefault,entityHooks=DefaultRules,table=components,selectorNoLimit=true"`
 	Has               *StoredConnectorHas `diff:"-" format:"-" json:"-" setMarker:"true" sqlx:"-" typeName:"StoredConnectorHas"`
 }
 
@@ -28,6 +29,25 @@ type StoredConnectorHas struct {
 	LastTestErrorCode bool
 	LastTestedAt      bool
 	DeletedAt         bool
+	Dependent         bool
+}
+
+// StoredDefault is generated canonical view metadata for connector.
+type StoredDefault struct {
+	Id                   string            `json:",omitempty" sqlx:"id,primaryKey"`
+	Etag                 *int64            `json:",omitempty" sqlx:"etag" writer:"concurrency"`
+	DefaultConnectorName string            `json:",omitempty" sqlx:"default_connector_name"`
+	SourceBinding        string            `json:",omitempty" sqlx:"-"`
+	UpdatedAt            *time.Time        `json:",omitempty" sqlx:"updated_at"`
+	Has                  *StoredDefaultHas `diff:"-" format:"-" json:"-" setMarker:"true" sqlx:"-" typeName:"StoredDefaultHas"`
+}
+
+type StoredDefaultHas struct {
+	Id                   bool
+	Etag                 bool
+	DefaultConnectorName bool
+	SourceBinding        bool
+	UpdatedAt            bool
 }
 
 // BindingEditor is generated canonical view metadata for connector.
@@ -39,6 +59,15 @@ type BindingEditor struct {
 // BlockedDefault is generated canonical view metadata for connector.
 type BlockedDefault struct {
 	Id string `json:"id,omitempty" sqlx:"id"`
+}
+
+// DefaultReference is generated canonical view metadata for connector.
+type DefaultReference struct {
+	Id                   string     `json:"id,omitempty" sqlx:"id"`
+	Etag                 *int64     `json:"etag,omitempty" sqlx:"etag"`
+	UpdatedAt            *time.Time `json:"updatedAt,omitempty" sqlx:"updated_at"`
+	SourceBinding        string     `json:"sourceBinding,omitempty" sqlx:"source_binding"`
+	DefaultConnectorName string     `json:"defaultConnectorName,omitempty" sqlx:"default_connector_name"`
 }
 
 // CurrentConnectorView is generated canonical view metadata for connector.
