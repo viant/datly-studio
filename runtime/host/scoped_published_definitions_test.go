@@ -49,18 +49,19 @@ func TestScopedPublishedDefinitionRouting(t *testing.T) {
 	require.NoError(t, err)
 	defer exact.runtime.Shutdown(ctx)
 
-	for _, state := range []string{"active", "encoded", "disabled"} {
-		if state == "encoded" {
-			seed("UPDATE components SET default_connector_name=? WHERE id='east'", eastKey)
-		}
-		if state == "disabled" {
-			seed("UPDATE connectors SET status='disabled' WHERE name=?", eastKey)
-		}
+	for _, tc := range []struct{ form, key, status string }{
+		{"logical", "analytics", "active"},
+		{"logical", "analytics", "disabled"},
+		{"encoded", eastKey, "active"},
+		{"encoded", eastKey, "disabled"},
+	} {
+		seed("UPDATE components SET default_connector_name=? WHERE id='east'", tc.key)
+		seed("UPDATE connectors SET status=? WHERE name=?", tc.status, eastKey)
 		for i, name := range namespaces {
-			t.Run(state+"/"+name, func(t *testing.T) {
+			t.Run(tc.form+"/"+tc.status+"/"+name, func(t *testing.T) {
 				ns := namespaceaccess.ID("owner", name)
 				candidate := int64(i*2 + 2)
-				blocked := state == "disabled" && name == "east"
+				blocked := tc.status == "disabled" && name == "east"
 				check := func(row definition, version int) {
 					t.Helper()
 					require.Equal(t, name, row.reportID)
