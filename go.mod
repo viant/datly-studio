@@ -13,12 +13,12 @@ require (
 	github.com/stretchr/testify v1.12.1
 	github.com/viant/bigquery v0.5.5-0.20261112202235-311cfdbb627f
 	github.com/viant/bindly v0.5.1-0.20261203100205-86f9d1e94dfc
-	github.com/viant/datly v1.1.1-0.20261203202604-f042d4dc9941
+	github.com/viant/datly v1.1.1-0.20261208174244-5fcf6230b5b3
 	github.com/viant/jsonrpc v0.25.2-0.20261113180529-6b4100cf455d
 	github.com/viant/mcp v0.24.2-0.20261116165220-428f5da35f09
 	github.com/viant/mcp-protocol v0.19.2-0.20261120030440-3a539e7c1818
 	github.com/viant/scy v0.35.1-0.20260914041206-699e6c909726
-	github.com/viant/sqlx v0.26.2-0.20261203202408-0fdd91cf9553
+	github.com/viant/sqlx v0.26.2-0.20261208173950-000244b59aee
 	github.com/viant/x v0.6.1-0.20261106041415-0487ec66884b
 	github.com/viant/xdatly v1.0.1-0.20261120212912-e82b9d2b3724
 	github.com/viant/xunsafe v0.11.1
