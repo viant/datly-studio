@@ -36,6 +36,11 @@
  const open=id=>{host().setDirty?.(true);context.handlers.window.openDialog({execution:{args:[id]}});};
  const selectTab=tabId=>context.handlers.window.selectTab({containerId:'schema-detail-tabs',tabId});
  const identifier=value=>String(value||'').toLowerCase().replace(/[^a-z0-9]+/g,'_').replace(/^_+|_+$/g,'').replace(/^[^a-z]+/,'')||'view';
+ const rootSlugError=value=>{
+  if(!value)return 'Enter a component slug.';
+  if(value.length>200)return 'Use no more than 200 characters for the slug.';
+  if(!/^[a-z0-9]+(?:-+[a-z0-9]+)*$/.test(value))return 'Use lowercase letters, numbers, and internal hyphens. For example, use aw-test.';
+ };
  const words=value=>String(value||'').trim().replace(/([a-z0-9])([A-Z])/g,'$1 $2').split(/[^A-Za-z0-9]+/).filter(Boolean);
  const titleCase=value=>words(value).map(word=>word.length<=3?word.toUpperCase():word[0].toUpperCase()+word.slice(1).toLowerCase()).join(' ');
  const findView=(view,name)=>{if(!view)return null;if(view.name===name||view.namespace===name)return view;for(const relation of view.relations||[]){const found=findView(relation.view,name);if(found)return found;}return null;};
@@ -166,8 +171,14 @@
   closeTable:()=>{set('schema_state',{selected:false,detail:null,sql:''});ds('schema_test_result').setFormData({values:{data:null}});},
   testSQL:()=>run('schema_state',async()=>{if(!state().sql?.trim())throw new Error('Enter SQL to test.');const result=await call('schema_test',{name:state().connectorName,input:{sql:state().sql.trim(),limit:50,timeoutSeconds:Number(state().timeoutSeconds??60)}});ds('schema_test_result').setFormData({values:result});selectTab('schema-result');}),
   newRoot:()=>{const table=state().detail?.table;if(!table)return false;ds('schema_root_draft').setFormData({values:{title:titleCase(table.name),slug:words(table.name).map(word=>word.toLowerCase()).join('-'),viewName:identifier(table.name),source:{...state()},saving:false,outcome:''}});open('schema-root');},
+  validateRootSlug:({value})=>rootSlugError(value),
   createRoot:()=>run('schema_root_draft',async()=>{
-   const form=get('schema_root_draft'),source=form.source||state();if(!form.title?.trim()||!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(form.slug)||!/^[a-z][a-z0-9_]*$/.test(form.viewName)||!source.sql?.trim())throw new Error('Enter a title, lowercase slug, view identifier, and source SQL.');
+   const form=get('schema_root_draft'),source=form.source||state();
+   const slugError=rootSlugError(form.slug);
+   if(slugError)throw new Error(slugError);
+   if(!form.title?.trim())throw new Error('Enter a component title.');
+   if(!/^[a-z][a-z0-9_]*$/.test(form.viewName))throw new Error('Start the root view identifier with a lowercase letter, then use lowercase letters, numbers, or underscores.');
+   if(!source.sql?.trim())throw new Error('Enter SQL before creating a component.');
    let report=form.createdReport,version=form.createdVersion;
    try{if(!report){report=await call('schema_component_create',{title:form.title.trim(),slug:form.slug,description:source.detail?.table?'Reader rooted at '+[source.detail.table.schema,source.detail.table.name].filter(Boolean).join('.')+'.':'Reader created from SQL.',defaultConnectorName:source.connectorName});set('schema_root_draft',{createdReport:report});}
     if(!version){version=await call('schema_version_create',{reportId:report.id,input:{authoringMode:'dql',notes:source.detail?.table?'Root view created from '+source.detail.table.name+'.':'Root view created from SQL.'}});set('schema_root_draft',{createdVersion:version});}

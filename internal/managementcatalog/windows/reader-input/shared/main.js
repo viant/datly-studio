@@ -13,7 +13,7 @@
   if(busy)return false;
   busy=true;host().setBusy?.(true);set('input_draft',{saving:true});set(ref,{outcome:''});
   try{await action();return true;}
-  catch(error){set(ref,{outcome:error.message});return false;}
+  catch(error){set(ref,{outcome:error?.message||'Could not complete the input operation. Check the saved revision before retrying.'});return false;}
   finally{busy=false;set('input_draft',{saving:false});host().setBusy?.(false);}
  };
  const views=()=>{const result=[];const visit=node=>{if(!node)return;const name=node.namespace||node.name;if(!result.some(item=>item.name===name))result.push({name,label:node.name&&node.name!==name?`${node.name} (${name})`:name,node});for(const relation of node.relations||[])visit(relation.view);};visit(inspection?.structure?.component?.rootView);return result;};

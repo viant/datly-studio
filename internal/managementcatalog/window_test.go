@@ -179,6 +179,10 @@ func TestPortableWorkbenchBindsChildWindowsToProducerNamespace(t *testing.T) {
 		if spec == nil || spec.ResourceNamespace != "custom-admin" || len(spec.Operations) == 0 {
 			t.Fatal("workbench lost its authored bindings or child resource namespace")
 		}
+		edit, ok := spec.Operations["applyVersionEdit"]
+		if !ok || !edit.Mutation || edit.DataSourceRef != "workbench_apply_version_edit" {
+			t.Fatalf("workbench lost its DQL draft edit binding: %+v", edit)
+		}
 	}
 }
 

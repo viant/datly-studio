@@ -266,6 +266,14 @@ window:
               command:
                 arg: 2
             mutation: true
+          applyVersionEdit:
+            dataSourceRef: workbench_apply_version_edit
+            parameters:
+              reportId: *a1
+              versionNo: *a2
+              command:
+                arg: 2
+            mutation: true
           testReaderView:
             dataSourceRef: workbench_test_reader_view
             parameters:
@@ -630,6 +638,14 @@ dataSources:
     backend:
       kind: mcp_tool
       method: studio.sdk.versions.builder
+    cache:
+      enabled: false
+  workbench_apply_version_edit:
+    id: workbench_apply_version_edit
+    cardinality: object
+    backend:
+      kind: mcp_tool
+      method: studio.sdk.versions.apply
     cache:
       enabled: false
   workbench_test_reader_view:

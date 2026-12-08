@@ -54,13 +54,23 @@ test('SQL tabs retain their connector and table discovery opens separate tabs',a
  expect(screen.getByRole('tab',{name:/orders/})).toBeTruthy();expect(screen.getByRole('tab',{name:/SQL 1.*Bq/})).toBeTruthy();
 });
 
-test('a result tab creates a component from that execution SQL and connector',async()=>{
+test('a result tab validates the slug and creates a component from its original SQL and connector',async()=>{
  const user=userEvent.setup(),{api,navigate}=mount();await editSQL('SELECT 7 AS value');
  await user.click(screen.getByRole('button',{name:'Run SQL',exact:true}));await screen.findByText('SELECT 7 AS value',{selector:'td'});
  await user.click(screen.getByRole('button',{name:'Add as root view',exact:true}));
- const dialog=await screen.findByRole('dialog',{name:'Create component',exact:true});await user.click(within(dialog).getByRole('button',{name:'Create component',exact:true}));
+ const dialog=await screen.findByRole('dialog',{name:'Create component',exact:true});
+ const slug=within(dialog).getByRole('textbox',{name:'Slug',exact:true});
+ const create=within(dialog).getByRole('button',{name:'Create component',exact:true});
+ await user.clear(slug);await user.type(slug,'aw_test');
+ expect(slug.getAttribute('aria-invalid')).toBe('true');
+ expect(within(dialog).getByRole('alert').textContent).toContain('use aw-test');
+ await user.click(create);
+ expect(api.fetchMCPDataSource.mock.calls.some(([source])=>source.backend.method==='studio.sdk.components.create')).toBe(false);
+ await user.clear(slug);await user.type(slug,'aw-test');
+ expect(slug.getAttribute('aria-invalid')).not.toBe('true');
+ await user.click(create);
  await waitFor(()=>expect(navigate).toHaveBeenCalled());
- expect(api.fetchMCPDataSource.mock.calls.find(([source])=>source.backend.method==='studio.sdk.components.create')[1].defaultConnectorName).toBe('Bq');
+ expect(api.fetchMCPDataSource.mock.calls.find(([source])=>source.backend.method==='studio.sdk.components.create')[1]).toMatchObject({slug:'aw-test',defaultConnectorName:'Bq'});
  expect(api.fetchMCPDataSource.mock.calls.find(([source])=>source.backend.method==='studio.sdk.versions.builder')[1].command.operation.reader.sql).toBe('SELECT 7 AS value');
 });
 

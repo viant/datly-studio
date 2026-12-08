@@ -7,7 +7,7 @@ import {SettingProvider} from 'forge/settings';
 import 'forge/packs/blueprint';
 import {managementWindowFixture} from './managementWindowFixture.js';
 let serial=0;
-function mount(inputName='',predicate=null,inspectionReady=Promise.resolve()){
+function mount(inputName='',predicate=null,inspectionReady=Promise.resolve(),apply){
  const inspection={version:{versionNo:1,sourceRevision:7,state:'draft'},capabilities:{canEdit:true},structure:{availablePredicates:['equal','in','expr','handler'],component:{rootView:{name:'reader',namespace:'records',columns:[{name:'ID',source:'c.id'}],relations:[]}},declarations:inputName?[{parameter:{name:inputName,typeExpr:'int',source:{kind:'query',name:'limit'},required:false,errorStatusCode:422,errorMessage:'Invalid limit'},...(predicate?{predicates:[{ordinal:0,predicate}]}:{})}]:[],predicateExpansions:predicate?[{group:predicate.group,view:'records',operator:'AND'}]:[]}};
  const calls=[],complete=vi.fn(),close=vi.fn();
  const transport=vi.fn(async request=>{
@@ -15,7 +15,10 @@ function mount(inputName='',predicate=null,inspectionReady=Promise.resolve()){
   if(id==='input_inspect'){await inspectionReady;return {data:[inspection]};}
   if(id==='input_codec_types')return {data:[{items:[{name:'JwtClaim',acceptsArguments:false}]}]};
   if(id==='input_handler_types')return {data:[{items:[{packagePath:'example.com/filters',typeName:'Scope'}]}]};
-  if(id==='input_apply')return {data:[{applied:true,inspection:{...inspection,version:{...inspection.version,sourceRevision:8}}}]};
+  if(id==='input_apply'){
+   const saved={applied:true,inspection:{...inspection,version:{...inspection.version,sourceRevision:8}}};
+   return {data:[apply?await apply(request,saved):saved]};
+  }
   return {data:[]};
  });
  render(<SettingProvider connectorConfig={{window:{service:{uri:'/window'}}}} services={{dataConnectorTransport:transport,hostWindow:{complete,close}}}><WindowContent window={{windowId:`forge-input-${++serial}`,windowKey:'reader-input',parameters:{reportId:'reader',versionNo:1,inputName}}} selectedMetadata={managementWindowFixture('reader-input')}/></SettingProvider>);
@@ -44,7 +47,7 @@ test('input editor prevents edits until inspection resolves and retains the firs
 test('Forge parameter editor creates an input and predicate through the metadata MCP command',async()=>{
  const user=userEvent.setup(),{calls,complete}=mount();
  await user.type(await screen.findByLabelText('Input name',{exact:true}),'IDs');
- const type=screen.getByLabelText('Type expression',{exact:true});await user.clear(type);await user.type(type,'int');
+ const type=screen.getByLabelText('Type expression',{exact:true});await user.clear(type);await user.click(type);await user.paste('[]int');
  await user.type(screen.getByLabelText('Kind source',{exact:true}),'ids');
  await user.click(screen.getByText('Predicate',{selector:'summary'}));
  await choose(user,'Predicate','in');
@@ -53,8 +56,23 @@ test('Forge parameter editor creates an input and predicate through the metadata
  await user.click(screen.getByRole('button',{name:'Save input',exact:true}));
  await waitFor(()=>expect(complete).toHaveBeenCalled());
  const request=calls.find(item=>item.dataSourceRef==='input_apply').options.inputParameters;
- expect(request).toMatchObject({reportId:'reader',versionNo:1,command:{expectedSourceRevision:7,operation:{type:'batch',operations:[{type:'addField',field:{name:'IDs',sourceKind:'query',sourceName:'ids'}},{type:'addFieldPredicate',predicate:{name:'in',field:'IDs',view:'records',args:['c','id']}}]}}});
+ expect(request).toMatchObject({reportId:'reader',versionNo:1,command:{expectedSourceRevision:7,operation:{type:'batch',operations:[{type:'addField',field:{name:'IDs',type:'[]int',sourceKind:'query',sourceName:'ids'}},{type:'addFieldPredicate',predicate:{name:'in',field:'IDs',view:'records',args:['c','id']}}]}}});
  expect(complete).toHaveBeenCalledWith(expect.objectContaining({close:true}));
+});
+test('a rejected input save announces the backend diagnostic and preserves the edit',async()=>{
+ const user=userEvent.setup();
+ const apply=vi.fn(async(_request,saved)=>saved).mockResolvedValueOnce({applied:false,inspection:{diagnostics:[{message:'The selected filter dimension is unavailable.'}]}});
+ const {complete}=mount('',null,Promise.resolve(),apply);
+ await user.type(await screen.findByLabelText('Input name',{exact:true}),'OrderIDs');
+ await user.type(screen.getByLabelText('Kind source',{exact:true}),'order_ids');
+ const save=screen.getByRole('button',{name:'Save input',exact:true});
+ await user.click(save);
+ expect((await screen.findByRole('alert')).textContent).toContain('The selected filter dimension is unavailable.');
+ expect(screen.getByLabelText('Input name',{exact:true}).value).toBe('OrderIDs');
+ expect(complete).not.toHaveBeenCalled();
+ await user.click(save);
+ await waitFor(()=>expect(complete).toHaveBeenCalledWith(expect.objectContaining({close:true})));
+ expect(screen.queryByRole('alert')).toBeNull();
 });
 test('Forge codec lookup authors the exact JWT binding and error contract',async()=>{
  const user=userEvent.setup(),{calls,complete}=mount();

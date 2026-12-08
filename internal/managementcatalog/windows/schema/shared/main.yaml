@@ -569,6 +569,10 @@ window:
               dataField: slug
               type: text
               required: true
+              helperText: Use lowercase letters, numbers, and hyphens.
+              on:
+                - event: onValidate
+                  handler: management.validateRootSlug
             - id: viewName
               label: Root view identifier
               dataField: viewName

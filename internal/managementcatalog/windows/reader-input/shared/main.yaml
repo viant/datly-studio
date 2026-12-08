@@ -377,12 +377,18 @@ window:
         - id: input-outcome
           dataSourceRef: input_draft
           fetchData: false
+          visibleWhen:
+            selector: outcome
+            notEmpty: true
           items:
             - id: outcome
-              label: Outcome
               dataField: outcome
-              type: textarea
-              readOnly: true
+              type: label
+              properties:
+                as: p
+                role: alert
+                style:
+                  whiteSpace: pre-wrap
         - id: input-actions
           dataSourceRef: input_draft
           fetchData: false
