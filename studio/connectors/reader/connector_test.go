@@ -174,13 +174,11 @@ func TestConnectorListSDKDatlyContract(t *testing.T) {
 			t.Fatalf("input=%v page=%+v err=%v", check.input, output, invokeErr)
 		}
 	}
-	owned, err := invokeAs("owner-a", map[string]any{})
-	if err != nil || !reflect.DeepEqual(names(owned), []string{"gamma", "alpha"}) {
-		t.Fatalf("owner-a connectors=%v err=%v", names(owned), err)
-	}
-	other, err := invokeAs("owner-b", map[string]any{})
-	if err != nil || !reflect.DeepEqual(names(other), []string{"beta"}) {
-		t.Fatalf("owner-b connectors=%v err=%v", names(other), err)
+	for _, subject := range []string{"owner-a", "owner-b", "unrelated-user"} {
+		output, err := invokeAs(subject, map[string]any{})
+		if err != nil || !reflect.DeepEqual(names(output), []string{"gamma", "beta", "alpha"}) {
+			t.Fatalf("%s global connectors=%v err=%v", subject, names(output), err)
+		}
 	}
 	t.Run("scoped catalog uses the exact namespace grant before paging", func(t *testing.T) {
 		eastID := namespaceaccess.ID("owner-a", "east")
@@ -311,23 +309,24 @@ func TestConnectorListSDKDatlyContract(t *testing.T) {
 		t.Fatalf("catalog field selection was ignored: %s %v", projectionWire, marshalErr)
 	}
 
-	if _, err = db.ExecContext(ctx, "UPDATE components SET deleted_at = CURRENT_TIMESTAMP WHERE id = ?", "r-beta"); err != nil {
+	if _, err = db.ExecContext(ctx, "UPDATE components SET deleted_at = CURRENT_TIMESTAMP WHERE id = ?", "r-alpha"); err != nil {
 		t.Fatal(err)
 	}
-	revoked, err := invokeAs("viewer", map[string]any{})
-	if err != nil || !reflect.DeepEqual(names(revoked), []string{"gamma", "alpha"}) {
-		t.Fatalf("soft-deleted report connectors=%v err=%v", names(revoked), err)
+	checkGlobalOnly := func() {
+		t.Helper()
+		output, err := invokeAs("viewer", map[string]any{"query": "alpha", "includeScoped": true})
+		if err != nil || !reflect.DeepEqual(names(output), []string{"alpha"}) || output.Items[0].ScopeId != "" {
+			t.Fatalf("catalog after scoped grant removal=%+v err=%v", output, err)
+		}
 	}
-	if _, err = db.ExecContext(ctx, "UPDATE components SET deleted_at = NULL WHERE id = ?", "r-beta"); err != nil {
+	checkGlobalOnly()
+	if _, err = db.ExecContext(ctx, "UPDATE components SET deleted_at = NULL WHERE id = ?", "r-alpha"); err != nil {
 		t.Fatal(err)
 	}
-	if _, err = db.ExecContext(ctx, "DELETE FROM component_acl WHERE report_id = ? AND subject_id = ?", "r-beta", "viewer"); err != nil {
+	if _, err = db.ExecContext(ctx, "DELETE FROM component_acl WHERE report_id = ? AND subject_id = ?", "r-alpha", "viewer"); err != nil {
 		t.Fatal(err)
 	}
-	revoked, err = invokeAs("viewer", map[string]any{})
-	if err != nil || !reflect.DeepEqual(names(revoked), []string{"gamma", "alpha"}) {
-		t.Fatalf("revoked viewer connectors=%v err=%v", names(revoked), err)
-	}
+	checkGlobalOnly()
 	// The SDK can page beyond the former static reader's 100-row cap.
 	for index := 0; index < 137; index++ {
 		name := fmt.Sprintf("owner-%03d", index)
@@ -337,7 +336,7 @@ func TestConnectorListSDKDatlyContract(t *testing.T) {
 		}
 	}
 	large, err := invokeAs("owner-a", map[string]any{"limit": 150})
-	if err != nil || len(large.Items) != 139 || large.PageLimit != 150 {
+	if err != nil || len(large.Items) != 140 || large.PageLimit != 150 {
 		t.Fatalf("large connector catalog rows=%d page=%+v err=%v", len(large.Items), large, err)
 	}
 	if strings.Contains(fmt.Sprint(large.Items), "private-token") {

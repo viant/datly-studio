@@ -1042,7 +1042,7 @@ func TestTransportScopesCatalogReadsToPrincipalOwnerOrACL(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := connectorNames(connectors.Items); fmt.Sprint(got) != "[alice-db shared-db]" {
+	if got := connectorNames(connectors.Items); fmt.Sprint(got) != "[alice-db private-db shared-db]" {
 		t.Fatalf("connectors=%v", got)
 	}
 	if _, err = client.Components().Get(scoped, "private-report"); !isNotFound(err) {

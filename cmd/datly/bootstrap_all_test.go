@@ -3078,6 +3078,10 @@ SELECT records.*,type(records,'Row') FROM (SELECT 1 AS ID) records`
 			t.Fatalf("native builder MCP viaBFF=%t status=%d body=%s", viaBFF, callStatus, callBody)
 		}
 	}
+	t.Run("connector catalog and component defaults for namespace managers", func(t *testing.T) {
+		checkManagerConnectorAccess(t, server, request, store, bobToken, dsn)
+	})
+
 	var reloadedGenerations []int64
 	var rejectReload atomic.Bool
 	admin := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -3404,7 +3408,6 @@ SELECT records.*,type(records,'Row') FROM (SELECT 1 AS ID) records`
 			return mcpCall(staticMCP, "Bearer "+token, nil, "tools/call", "studio.sdk.connectors.list", input)
 		})
 	})
-
 }
 
 func sdkToolForPath(path string) string {

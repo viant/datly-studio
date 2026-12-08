@@ -119,7 +119,7 @@ func TestEffectiveConnectorListMySQL(t *testing.T) {
 	}
 	type binding struct{ scope, name string }
 	global := []binding{{"", "analytics"}, {"", "disabled"}, {"", "hidden"}, {"", "inherited"}}
-	management := append(append([]binding{}, global...), binding{east, "analytics"}, binding{east, "disabled"}, binding{west, "westonly"})
+	management := append(append([]binding{}, global...), binding{east, "analytics"}, binding{east, "disabled"}, binding{east, "hidden"}, binding{west, "westonly"})
 	sort.Slice(management, func(i, j int) bool {
 		if management[i].scope == management[j].scope {
 			return management[i].name < management[j].name
@@ -134,7 +134,7 @@ func TestEffectiveConnectorListMySQL(t *testing.T) {
 		}{
 			{"global", sdk.ListConnectorsInput{}, global},
 			{"management", sdk.ListConnectorsInput{IncludeScoped: true}, management},
-			{"effective", sdk.ListConnectorsInput{IncludeScoped: true, EffectiveForNamespaceID: &east}, []binding{{"", "inherited"}, {east, "analytics"}}},
+			{"effective", sdk.ListConnectorsInput{IncludeScoped: true, EffectiveForNamespaceID: &east}, []binding{{"", "inherited"}, {east, "analytics"}, {east, "hidden"}}},
 		} {
 			t.Run(op+"/"+mode.name, func(t *testing.T) {
 				input := mode.input

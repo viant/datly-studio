@@ -11,6 +11,7 @@ import (
 
 	"github.com/viant/bindly/resource"
 	"github.com/viant/datly-studio/schema"
+	"github.com/viant/datly-studio/studio/connectors/accesspredicate"
 	"github.com/viant/datly/transcribe"
 	"github.com/viant/datly/transcribe/column"
 	_ "modernc.org/sqlite"
@@ -39,10 +40,14 @@ func TestGenerateConnectorCatalog(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	types, err := accesspredicate.RuntimeTypes()
+	if err != nil {
+		t.Fatal(err)
+	}
 	compiled, err := transcribe.NewCompiler().Compile(ctx, &transcribe.Source{
 		Scope: "github.com/viant/datly-studio/dql/studio/connectors/store_catalog",
 		Name:  "connector", Path: "connector.dql", Text: string(payload), Connector: "studio",
-		Resources: resources, ColumnRefiner: column.New(column.Connections{"studio": db}),
+		Resources: resources, ColumnRefiner: column.New(column.Connections{"studio": db}), Types: types,
 	})
 	if err != nil {
 		t.Fatal(err)

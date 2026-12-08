@@ -13,6 +13,7 @@ import (
 	"github.com/viant/datly-studio/internal/namespacevisibility"
 	"github.com/viant/datly-studio/internal/readercomponent"
 	"github.com/viant/datly-studio/sdk"
+	"github.com/viant/datly-studio/studio/connectors/accesspredicate"
 	stored "github.com/viant/datly-studio/studio/connectors/store_catalog"
 	dexec "github.com/viant/datly/exec"
 	druntime "github.com/viant/datly/runtime"
@@ -37,8 +38,12 @@ func (t *Transport) readConnectorCatalog(ctx context.Context, request connectorC
 	if err := connector.RegisterConnector("studio", t.DB); err != nil {
 		return nil, err
 	}
+	types, err := accesspredicate.RuntimeTypes()
+	if err != nil {
+		return nil, err
+	}
 	registration, target, err := readercomponent.Compile(reflect.TypeOf(stored.ConnectorComponent{}), "store_catalog",
-		reflect.TypeOf(stored.Input{}), reflect.TypeOf(stored.Output{}), resources, connector)
+		reflect.TypeOf(stored.Input{}), reflect.TypeOf(stored.Output{}), resources, connector, types)
 	if err != nil {
 		return nil, err
 	}

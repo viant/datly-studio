@@ -4,20 +4,46 @@ package accesspredicate
 import (
 	"context"
 	"errors"
-	"github.com/viant/datly-studio/internal/namespacevisibility"
+	"reflect"
 	"strings"
 
+	"github.com/viant/datly-studio/internal/namespacevisibility"
+	"github.com/viant/datly-studio/studio/predicatecatalog"
+	"github.com/viant/datly/typecatalog"
+	"github.com/viant/xdatly/connector"
 	xpredicate "github.com/viant/xdatly/predicate"
 	xresponse "github.com/viant/xdatly/response"
 )
 
 type ConnectorAccess struct {
-	Input any `bind:"kind=input,required"`
+	Input      any                `bind:"kind=input,required"`
+	Connectors connector.Provider `bind:"kind=connector"`
+}
+
+func RuntimeTypes() (*typecatalog.Catalog, error) {
+	handler := reflect.TypeFor[ConnectorAccess]()
+	catalog, err := predicatecatalog.New(predicatecatalog.Package{Path: handler.PkgPath(), Types: []reflect.Type{handler}})
+	if err != nil {
+		return nil, err
+	}
+	return catalog.RuntimeTypes()
 }
 
 func (p *ConnectorAccess) Compute(ctx context.Context, _ any) (*xpredicate.Criteria, error) {
 	if err := ctx.Err(); err != nil {
 		return nil, err
+	}
+	if input, ok := p.Input.(interface {
+		ConnectorNamespaceGrant() (subject, namespace string, catalog, includeScoped bool)
+	}); ok {
+		subject, namespace, catalog, includeScoped := input.ConnectorNamespaceGrant()
+		if subject == "" || (namespace == "" && !catalog) {
+			return &xpredicate.Criteria{Expression: "1=0"}, nil
+		}
+		if catalog && !includeScoped {
+			return &xpredicate.Criteria{Expression: "c.scope_id = ''"}, nil
+		}
+		return NamespaceGrant(ctx, p.Connectors, subject, namespace, "c.scope_id")
 	}
 	input, ok := p.Input.(interface {
 		ConnectorAccessScope() (string, string, string)
@@ -49,6 +75,30 @@ SELECT 1 FROM components r JOIN component_acl acl ON acl.report_id = r.id
 WHERE r.default_connector_name = c.name AND r.deleted_at IS NULL
   AND acl.subject_type = 'user' AND acl.subject_id = ? AND acl.` + column + ` = TRUE))`,
 		Placeholders: []any{name, subject, subject}}, nil
+}
+
+// NamespaceGrant uses the existing namespace management policy. A catalog
+// request can also show global metadata. An effective request checks one
+// server-selected namespace after the reader has resolved connector inheritance.
+func NamespaceGrant(ctx context.Context, connectors connector.Provider, subject, namespace, scopeColumn string) (*xpredicate.Criteria, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	managed, err := namespacevisibility.ManagementCriteria(ctx, connectors, subject, "n")
+	if err != nil {
+		return nil, err
+	}
+	match := "n.namespace_id = " + scopeColumn
+	if namespace != "" {
+		match = "n.namespace_id = ?"
+		managed.Placeholders = append([]any{namespace}, managed.Placeholders...)
+	}
+	managed.Expression = "EXISTS (SELECT 1 FROM namespaces n WHERE " + match +
+		" AND n.deleted_at IS NULL AND n.status='active' AND " + managed.Expression + ")"
+	if namespace == "" {
+		managed.Expression = "(" + scopeColumn + " = '' OR " + managed.Expression + ")"
+	}
+	return managed, nil
 }
 
 func forbidden(message string) error { return &xresponse.Error{Code: 403, Cause: errors.New(message)} }

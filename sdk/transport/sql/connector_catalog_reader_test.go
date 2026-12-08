@@ -66,9 +66,9 @@ func TestConnectorCatalogReaderPaginatesBeyondDefaultViewLimit(t *testing.T) {
 		t.Fatalf("tail page=%+v err=%v", page, err)
 	}
 	other := sdk.WithPrincipal(ctx, sdk.Principal{Subject: "other"})
-	hidden, err := transport.readConnectorCatalog(other, connectorCatalogRequest{Limit: 150})
-	if err != nil || len(hidden) != 0 {
-		t.Fatalf("other principal catalog=%d err=%v", len(hidden), err)
+	visible, err := transport.readConnectorCatalog(other, connectorCatalogRequest{Permission: "view", Limit: 150})
+	if err != nil || len(visible) != count {
+		t.Fatalf("other principal global catalog=%d err=%v", len(visible), err)
 	}
 }
 
@@ -146,8 +146,13 @@ func TestAdministratorCatalogDoesNotExtendConnectorMutation(t *testing.T) {
 	}
 	provider.facts.Roles = nil
 	page, err = f.client.Connectors().List(ctx, sdk.ListConnectorsInput{Limit: 100})
-	if err != nil || len(page.Items) != 0 {
-		t.Fatalf("removed administrator catalog: %+v %v", page, err)
+	if err != nil || len(page.Items) == 0 {
+		t.Fatalf("global catalog after administrator role removal: %+v %v", page, err)
+	}
+	for _, item := range page.Items {
+		if item.ScopeID != "" {
+			t.Fatalf("scoped connector remained available after administrator role removal: %+v", item)
+		}
 	}
 }
 
@@ -238,7 +243,7 @@ func TestEffectiveDefaultConnectorPages(t *testing.T) {
 		require.NoError(t, err)
 	}
 	input := sdk.ListConnectorsInput{EffectiveForNamespaceID: &east, IncludeScoped: true, Query: "pick-", Limit: 1}
-	for i, want := range []string{"pick-global", "pick-local", "pick-override", ""} {
+	for i, want := range []string{"pick-global", "pick-hidden", "pick-local", "pick-override", ""} {
 		input.Offset = i
 		page, err := f.client.Connectors().List(caller, input)
 		require.NoError(t, err)

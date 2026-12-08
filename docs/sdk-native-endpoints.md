@@ -347,14 +347,16 @@ and JSON options retain the SDK wire shape. SQLite tests cover 137-row paging,
 owner/delegated scope, revocation, deleted-report grants, HTTP, OpenAPI and
 MCP redaction.
 
-An unqualified `connectors.list` returns global bindings. With
-`includeScoped: true`, the catalog also returns readable local bindings in active
-namespaces, applying visibility before pagination. Local rows carry `scopeId`
+An unqualified `connectors.list` returns global connector metadata to signed-in
+users. With `includeScoped: true`, the catalog also returns authorized local
+bindings, including bindings in active namespaces the caller owns or manages.
+Visibility applies before pagination. Local rows carry `scopeId`
 and `namespaceName`. The Connectors window displays the namespace name and sends
 the selected row’s scope ID on reads and mutations. Global actions omit `scopeId`.
 For a component default, pass `effectiveForNamespaceId` with the selected namespace's ID.
 This mode takes precedence over `includeScoped`. It returns one active, usable binding
-per logical name. A live local binding shadows global even when the local binding
+per logical name. Namespace owners and managers can use the namespace's effective
+connectors in that namespace's components. A live local binding shadows global even when the local binding
 is disabled or inaccessible. Search and pagination apply to the eligible bindings.
 The New component form uses this mode when the operator selects a namespace.
 

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"database/sql"
 	"encoding/json"
 	"errors"
@@ -10,14 +11,130 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/require"
+	"github.com/viant/authz"
 	"github.com/viant/datly-studio/internal/connectorkey"
 	"github.com/viant/datly-studio/internal/namespaceaccess"
+	"github.com/viant/datly-studio/runtime/accessprovider"
 	"github.com/viant/datly-studio/sdk"
 	transport "github.com/viant/datly-studio/sdk/transport/sql"
 	"github.com/viant/datly-studio/studio/authorization"
 )
+
+func checkManagerConnectorAccess(t *testing.T, server http.Handler, request func(string, string) *http.Request, db *sql.DB, token, dsn string) {
+	t.Helper()
+	t.Setenv("STUDIO_NAMESPACE_ADMIN_ROLE", "")
+	ctx := t.Context()
+	managed := namespaceaccess.ID("alice", "connector.managed")
+	unmanaged := namespaceaccess.ID("alice", "connector.unmanaged")
+	for _, ns := range []struct{ id, name, grants string }{
+		{managed, "connector.managed", `{"view":["READER"],"manage":["TEAM_MANAGER"]}`},
+		{unmanaged, "connector.unmanaged", `{"view":["READER","TEAM_MANAGER"],"manage":[]}`},
+	} {
+		_, err := db.ExecContext(ctx, `INSERT INTO namespaces(namespace_id,name,title,owner_id,status,allowed_roles_json,created_at,updated_at)
+			VALUES(?,?,?,'alice','active',?,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)`, ns.id, ns.name, ns.name, ns.grants)
+		require.NoError(t, err)
+	}
+	const global, local, outside = "visibility-global", "visibility-local", "visibility-outside"
+	for _, binding := range []struct{ namespace, name string }{{"", global}, {managed, local}, {unmanaged, outside}} {
+		name := binding.name
+		if binding.namespace != "" {
+			var err error
+			name, err = connectorkey.Local(binding.namespace, binding.name)
+			require.NoError(t, err)
+		}
+		_, err := db.ExecContext(ctx, `INSERT INTO connectors(name,driver,dsn_template,owner_id,status,etag,created_at,updated_at)
+			VALUES(?,'sqlite',?,'alice','active',1,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)`, name, dsn)
+		require.NoError(t, err)
+	}
+	withRole := func(req *http.Request, role string) *http.Request {
+		req.Header.Set("Authorization", "Bearer "+token)
+		provider := namespaceAdminProvider{facts: authz.Facts{Subject: "bob", Issuer: "https://idp.viantinc.com", Tenant: "test",
+			Roles: []string{role}, ValidUntil: time.Now().Add(time.Minute)}}
+		return req.WithContext(accessprovider.WithProvider(req.Context(), provider))
+	}
+	call := func(operation, role string, input map[string]any, status int) []byte {
+		t.Helper()
+		body, err := json.Marshal(input)
+		require.NoError(t, err)
+		response := httptest.NewRecorder()
+		req := withRole(request("/v1/studio/sdk/"+operation, string(body)), role)
+		if namespaceID, ok := input["namespaceId"].(string); ok {
+			req.Header.Set("X-Studio-Namespace", namespaceID)
+		}
+		server.ServeHTTP(response, req)
+		require.Equal(t, status, response.Code, "%s (%s, %v): %s", operation, role, input["defaultConnectorName"], response.Body.String())
+		return response.Body.Bytes()
+	}
+	checkNames := func(page *sdk.ConnectorPage, want ...string) {
+		t.Helper()
+		names := make([]string, 0, len(page.Items))
+		for _, item := range page.Items {
+			names = append(names, item.Name)
+		}
+		require.ElementsMatch(t, want, names)
+	}
+	authorizer, err := authorization.NewSDKAuthorizer(db)
+	require.NoError(t, err)
+	t.Cleanup(func() { require.NoError(t, authorizer.Close(context.WithoutCancel(ctx))) })
+	client, err := sdk.NewClient(&transport.Transport{DB: db, Authorizer: authorizer})
+	require.NoError(t, err)
+	for _, tc := range []struct {
+		role, namespace string
+		want            []string
+	}{
+		{"TEAM_MANAGER", "", []string{global, local}},
+		{"READER", "", []string{global}},
+		{"TEAM_MANAGER", managed, []string{global, local}},
+		{"TEAM_MANAGER", unmanaged, nil},
+		{"READER", managed, nil},
+	} {
+		args := map[string]any{"includeScoped": true, "query": "visibility-"}
+		sdkInput := sdk.ListConnectorsInput{IncludeScoped: true, Query: "visibility-"}
+		if tc.namespace != "" {
+			args["effectiveForNamespaceId"] = tc.namespace
+			sdkInput.EffectiveForNamespaceID = &tc.namespace
+		}
+		body := call("connectors.list", tc.role, args, 200)
+		require.NotContains(t, string(body), dsn)
+		var page sdk.ConnectorPage
+		require.NoError(t, json.Unmarshal(body, &page))
+		checkNames(&page, tc.want...)
+		trusted := withRole(httptest.NewRequest(http.MethodGet, "/", nil), tc.role).Context()
+		trusted = sdk.WithVerifiedCredential(sdk.WithPrincipal(trusted, sdk.Principal{Subject: "bob"}), sdk.VerifiedCredential{Bearer: token})
+		sdkPage, err := client.Connectors().List(trusted, sdkInput)
+		require.NoError(t, err)
+		checkNames(sdkPage, tc.want...)
+	}
+	for _, connector := range []string{global, local} {
+		raw := call("components.create", "TEAM_MANAGER", map[string]any{
+			"namespaceId": managed, "namespace": "connector.managed", "slug": connector, "title": connector, "defaultConnectorName": connector,
+		}, 200)
+		var report sdk.Component
+		require.NoError(t, json.Unmarshal(raw, &report))
+		require.Equal(t, "connector.managed", report.Namespace)
+		require.Equal(t, "alice", report.OwnerID)
+		require.Equal(t, connector, report.DefaultConnectorName)
+		if connector == local {
+			// Keep component execution permission independent of connector visibility.
+			_, err := db.ExecContext(ctx, `INSERT INTO component_acl(report_id,subject_type,subject_id,can_view,can_run)
+				VALUES(?,'user','bob',TRUE,TRUE)`, report.ID)
+			require.NoError(t, err)
+			dql := fmt.Sprintf("#package('%s')\n#setting($_ = $route('/visibility','GET'))\n#define($_ = $Rows<[]*Result>(output/view))\nSELECT result.*, type(result,'Result') FROM (SELECT 42 AS value) result", report.ComponentScope)
+			call("versions.create", "TEAM_MANAGER", map[string]any{"namespaceId": managed, "reportId": report.ID, "input": map[string]any{"authoringMode": "dql", "authoredDql": dql}}, 200)
+			result := call("preview.execute", "TEAM_MANAGER", map[string]any{"namespaceId": managed, "reportId": report.ID, "versionNo": 1}, 200)
+			require.Contains(t, string(result), "42")
+		}
+	}
+	call("connectors.update", "TEAM_MANAGER", map[string]any{
+		"name": global, "input": map[string]any{"description": "denied", "etag": 1},
+	}, 403)
+	call("connectors.update", "TEAM_MANAGER", map[string]any{
+		"name": outside, "scopeId": unmanaged, "input": map[string]any{"description": "denied", "etag": 1},
+	}, 403)
+}
 
 func checkLocalDefaultPreview(t *testing.T, server http.Handler, request func(string, string) *http.Request, store *sql.DB, token string, mcpUpdate func(map[string]any) (int, []byte)) {
 	call := func(t *testing.T, namespace, op string, input any, status int) []byte {
@@ -176,7 +293,7 @@ func checkEffectiveDefaultMCP(t *testing.T, db *sql.DB, list func(map[string]any
 		require.NoError(t, err)
 	}
 	args := map[string]any{"effectiveForNamespaceId": east, "includeScoped": true, "limit": 1, "query": "picker-"}
-	for i, expected := range []string{"picker-inherited", "picker-local", "picker-override", ""} {
+	for i, expected := range []string{"picker-inherited", "picker-local", "picker-override", "picker-private", ""} {
 		args["offset"] = i
 		status, raw := list(args)
 		require.Equal(t, 200, status)

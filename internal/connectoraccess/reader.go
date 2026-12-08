@@ -12,7 +12,6 @@ import (
 	"github.com/viant/datly-studio/internal/readercomponent"
 	"github.com/viant/datly-studio/studio/connectors/accesspredicate"
 	stored "github.com/viant/datly-studio/studio/connectors/store_access"
-	"github.com/viant/datly-studio/studio/predicatecatalog"
 	dexec "github.com/viant/datly/exec"
 	druntime "github.com/viant/datly/runtime"
 	"github.com/viant/datly/runtime/registry"
@@ -36,12 +35,7 @@ func New(db *sql.DB) (*Reader, error) {
 	if err := connector.RegisterConnector("studio", db); err != nil {
 		return nil, err
 	}
-	catalog, err := predicatecatalog.New(predicatecatalog.Package{Path: "github.com/viant/datly-studio/studio/connectors/accesspredicate",
-		Types: []reflect.Type{reflect.TypeFor[accesspredicate.ConnectorAccess]()}})
-	if err != nil {
-		return nil, err
-	}
-	types, err := catalog.RuntimeTypes()
+	types, err := accesspredicate.RuntimeTypes()
 	if err != nil {
 		return nil, err
 	}

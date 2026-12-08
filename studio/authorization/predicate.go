@@ -12,6 +12,7 @@ import (
 	"github.com/viant/datly-studio/internal/namespaceaccess"
 	"github.com/viant/datly-studio/internal/namespacevisibility"
 	"github.com/viant/datly-studio/internal/reportcapability"
+	"github.com/viant/datly-studio/studio/connectors/accesspredicate"
 	namespaces "github.com/viant/datly-studio/studio/namespaces/store_read"
 	"github.com/viant/datly/exec"
 	"github.com/viant/scy/auth/jwt"
@@ -167,13 +168,18 @@ type SessionRead struct{ InputBinding }
 type SessionRevoke struct{ InputBinding }
 
 func (p *ConnectorRead) Compute(ctx context.Context, _ any) (*xpredicate.Criteria, error) {
-	ctx = oauth.WithBearer(ctx, strings.TrimPrefix(p.ManagerAuthorization, "Bearer "))
-	if request, ok := p.Input.(interface{ EffectiveConnectorNamespace() (string, bool) }); ok {
+	if p.ManagerAuthorization != "" {
+		ctx = oauth.WithBearer(ctx, strings.TrimPrefix(p.ManagerAuthorization, "Bearer "))
+	}
+	if request, ok := p.Input.(interface {
+		EffectiveConnectorNamespace() (string, bool)
+		IncludesScopedConnectors() bool
+	}); ok {
+		principal, err := subject(ctx, p.Input)
+		if err != nil {
+			return nil, err
+		}
 		if id, present := request.EffectiveConnectorNamespace(); present {
-			principal, err := subject(ctx, p.Input)
-			if err != nil {
-				return nil, err
-			}
 			if namespaceaccess.ValidateResourceOwnership(id, "") != nil {
 				return nil, &xresponse.Error{Code: 400, Cause: errors.New("A valid namespace selection is required")}
 			}
@@ -184,12 +190,25 @@ func (p *ConnectorRead) Compute(ctx context.Context, _ any) (*xpredicate.Criteri
 			if row == nil {
 				return nil, forbidden("Selected namespace is unavailable")
 			}
-			// The catalog evaluates the ordinary connector-use grant in SQL.
-			return &xpredicate.Criteria{Expression: "? = TRUE", Placeholders: []any{namespacevisibility.IsAdministrator(ctx, principal)}}, nil
+			// Scope and active status are applied by the reader before the grant.
+			return &xpredicate.Criteria{Expression: "? = TRUE", Placeholders: []any{namespacevisibility.CanManage(ctx, principal, row.OwnerId, row.AllowedRolesJson)}}, nil
 		}
+		if !request.IncludesScopedConnectors() || namespacevisibility.IsAdministrator(ctx, principal) {
+			return &xpredicate.Criteria{Expression: "1=1"}, nil
+		}
+		catalog, err := accesspredicate.NamespaceGrant(ctx, p.ManagerConnectors, principal, "", "connectors.scope_id")
+		if err != nil {
+			return nil, err
+		}
+		const sameNamespace = " AND (connectors.scope_id='' OR studio_auth_report.namespace_id=connectors.scope_id)"
+		acl := connectorCriteriaForSubject(principal, "connectors.name", "connectors.owner_id", permissionView, sameNamespace)
+		catalog.Expression = "(" + catalog.Expression + " OR " + acl.Expression + ")"
+		catalog.Placeholders = append(catalog.Placeholders, acl.Placeholders...)
+		return catalog, nil
 	}
 	return connectorCriteria(ctx, p.Input, "connectors.name", "connectors.owner_id", permissionView)
 }
+
 func (p *ConnectorEdit) Compute(ctx context.Context, _ any) (*xpredicate.Criteria, error) {
 	principal, err := subject(ctx, p.Input)
 	if err != nil {

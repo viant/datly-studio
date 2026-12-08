@@ -30,7 +30,8 @@ WHERE (c.scope_id = $ScopeId OR $IncludeScoped=TRUE OR ($ReaderNamespace<>'' AND
                SELECT 1 FROM connectors o WHERE studio_sdk_report.namespace_id<>'' AND o.name=CONCAT('scoped:',studio_sdk_report.namespace_id,':',c.name) AND o.deleted_at IS NULL))) OR
              (c.scope_id=studio_sdk_report.namespace_id AND c.scope_id<>'' AND (($ForView=TRUE AND studio_sdk_acl.can_view=TRUE) OR ($ForView=FALSE AND studio_sdk_acl.can_edit=TRUE))))
   ))
-)
+
+       ${predicate.Builder().CombineAnd($predicate.FilterGroup(3, "AND")).Build("OR")})
   AND ($Query = '' OR LOWER(c.name) LIKE $Query OR LOWER(c.description) LIKE $Query
        OR LOWER(c.driver) LIKE $Query OR LOWER(c.owner_id) LIKE $Query)
   AND ($Status = '' OR c.status = $Status)
