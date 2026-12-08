@@ -70,8 +70,10 @@ Before authoring, read `studio.sdk.namespaces.settings_get` for the resolved
 namespace. If `security.requireSecurityPredicate` is true, check the configured
 `security.predicatePackages`, then discover allowed types with
 `studio.sdk.authorization_predicates.types(namespaceId=...)`. Bind a real
-installed authorization predicate from a selected package to its required
-trusted input; keep it effective when optional filters are absent. An import,
+installed authorization predicate from a selected package to its trusted
+input. Mark the declaration with `WithAuthPredicate` for an always-required
+input or `ApplyWhenAbsentAuthPredicate` when it must run without the input.
+Keep it AND-connected to optional filters. An import,
 a client-provided ID filter, or a type listed only by unscoped discovery does
 not satisfy the requirement. If no selected package/type is usable, report the
 exact prerequisite and preserve the setting. Do not disable it to publish.
@@ -91,6 +93,14 @@ For `versions.apply`, use `command.kind: "set_dql"`, put the complete source in
 `command.expectedSourceRevision`. A `dql` field is not this payload contract.
 Read back after saving, then validate the returned revision. Do not publish a
 requested draft edit unless publication is also requested.
+
+**Discover predicates on the editable draft.** Use
+`versions.inspect.structure.availablePredicates` for native operators and
+`structure.linkedFilters` for ordinary linked handlers such as Date range.
+A linked filter's advertised `handler` and `inputType` are fully qualified Go
+names. Use them directly in DQL or in a Reader Builder command. Check the
+handler's configuration against the selected connector and view.
+Follow the [predicate authoring examples](references/security-and-resource-checks.md#author-built-in-linked-and-authorization-predicates).
 
 **Construct authored filtering WHERE clauses with `predicate.Builder`.** Declare
 each input's type, transport binding, presence and predicate in `#define` first:

@@ -108,7 +108,7 @@ func (d Dynamic) Validate(ctx context.Context, reportID string, versionNo int) e
 			return runtimevalidation.Wrap("resources", errors.New("namespace resource limits are required"))
 		}
 	}
-	if policyErr := predicatepolicy.ValidateDeclarations(contract.Component, definition.Policy); policyErr != nil {
+	if policyErr := predicatepolicy.ValidateDeclarations(contract.Component, definition.Policy, d.Predicates); policyErr != nil {
 		return policyErr
 	}
 	artifact, err := bootstrap.BuildArtifact(bootstrap.ArtifactInput{Const: d.Const,
@@ -440,7 +440,13 @@ func (d Dynamic) executeCube(ctx context.Context, reportID string, versionNo int
 		decoder := json.NewDecoder(strings.NewReader(string(payload)))
 		decoder.DisallowUnknownFields()
 		if err = decoder.Decode(probe); err != nil {
-			return nil, &sdk.Error{Code: sdk.ErrorInvalidArgument, Message: "cube input does not match derived contract: " + err.Error(), Cause: err}
+			return nil, &sdk.Error{
+				Code: sdk.ErrorInvalidArgument, Field: "input", Message: "cube input does not match derived contract: " + err.Error(), Cause: err,
+				Diagnostics: []sdk.Diagnostic{{
+					Severity: "error", Stage: "contract.cube", Field: "input", Code: "cube_input_contract_mismatch",
+					Message: "The cube could not bind the selected dimensions, measures, or filters. Review Preview settings and use a list for array filters.",
+				}},
+			}
 		}
 	}
 	request, err := http.NewRequestWithContext(ctx, http.MethodPost, "http://studio.invalid/cube", strings.NewReader(string(payload)))

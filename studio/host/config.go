@@ -13,6 +13,7 @@ import (
 
 	"github.com/viant/datly-studio/internal/warmupoperation"
 	druntime "github.com/viant/datly/runtime"
+	rangefilter "github.com/viant/datly/runtime/predicate"
 
 	"github.com/viant/datly-studio/runtime/accesscontext"
 	"github.com/viant/datly-studio/studio/authorization"
@@ -135,6 +136,13 @@ func (c Config) PredicateCatalog() (*predicatecatalog.Catalog, error) {
 		for packagePath := range allowed {
 			return nil, fmt.Errorf("STUDIO_AUTH_PREDICATE_TYPES package %s is not linked", packagePath)
 		}
+	}
+	rangeType := reflect.TypeFor[rangefilter.DateRange]()
+	if !seen[rangeType.PkgPath()] {
+		packages = append(packages, predicatecatalog.Package{
+			Path: rangeType.PkgPath(), Types: []reflect.Type{rangeType, reflect.TypeFor[rangefilter.DateRangeInput]()},
+			AuthorizationTypes: []string{},
+		})
 	}
 	return predicatecatalog.New(packages...)
 }

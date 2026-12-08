@@ -563,6 +563,10 @@
           },
           "type": "array"
         },
+        "auth": {
+          "description": "Studio authorization marker for a top-level addFieldPredicate with a linked handler, the first WHERE group, applyWhenAbsent, and AND grouping.",
+          "type": "boolean"
+        },
         "combineOperator": {
           "type": "string"
         },

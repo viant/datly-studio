@@ -66,3 +66,25 @@ func TestPredicateCatalogLimitsExternalAuthorizationTypes(t *testing.T) {
 		t.Fatal("non-handler authorization type was accepted")
 	}
 }
+
+func TestStandaloneDateRangeIsDiscoverableAndOrdinary(t *testing.T) {
+	t.Setenv("STUDIO_PREDICATE_PACKAGES", "")
+	t.Setenv("STUDIO_AUTH_PREDICATE_TYPES", "")
+	catalog, types, err := (host.Config{}).RuntimeCatalogs()
+	if err != nil {
+		t.Fatal(err)
+	}
+	const path = "github.com/viant/datly/runtime/predicate"
+	var found bool
+	for _, filter := range catalog.Filters() {
+		if filter.Handler == path+".DateRange" {
+			found = filter.InputType == "*"+path+".DateRangeInput" && filter.Label == "Date range"
+		}
+	}
+	if !found || catalog.Contains(path, "DateRange") {
+		t.Fatalf("ordinary filters=%+v", catalog.Filters())
+	}
+	if _, found, err = types.ResolveRuntimeType(typecatalog.PackageAuthority, path+".DateRangeInput"); !found || err != nil {
+		t.Fatalf("runtime input missing: %v", err)
+	}
+}

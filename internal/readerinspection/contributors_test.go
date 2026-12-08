@@ -31,7 +31,7 @@ FROM records r LEFT JOIN children c ON c.parent_id=r.id`
 	}
 	version := &sdk.ReportVersion{ReportID: "records", VersionNo: 2, SourceRevision: 7, AuthoredDQL: source, GeneratedDQL: source, ComponentSpec: component, CompileDiagnostics: json.RawMessage(`[{"message":"PRIVATE_COMPILE_CANARY"}]`)}
 	for _, allowed := range []bool{false, true} {
-		result := Project(version, &response, sdk.ReportCapabilities{CanUseDQL: allowed, CanRun: true, CanPublish: true})
+		result := Project(version, &response, sdk.ReportCapabilities{CanUseDQL: allowed, CanRun: true, CanPublish: true}, nil)
 		raw, err := json.Marshal(result)
 		if err != nil {
 			t.Fatal(err)

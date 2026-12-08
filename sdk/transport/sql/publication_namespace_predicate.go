@@ -5,7 +5,9 @@ import (
 	"github.com/viant/datly-studio/internal/predicatepolicy"
 	"github.com/viant/datly-studio/internal/settingstore"
 	"github.com/viant/datly-studio/sdk"
+	"github.com/viant/datly-studio/studio/settings"
 	"github.com/viant/datly/authoring/readerbuilder"
+	"github.com/viant/datly/spec"
 )
 
 // Publication preserves accepted source validation. Only exposure policy is live;
@@ -36,7 +38,9 @@ func (t *Transport) checkNamespaceDeclarations(ctx context.Context, id string, v
 	}
 	validate := predicatepolicy.ValidateInternalComponents
 	if authoring {
-		validate = predicatepolicy.ValidateDeclarations
+		validate = func(component *spec.Component, namespace *settings.Namespace) error {
+			return predicatepolicy.ValidateDeclarations(component, namespace, t.Predicates)
+		}
 	}
 	if inspected == nil || inspected.Structure == nil {
 		return invalid(validate(nil, policy))

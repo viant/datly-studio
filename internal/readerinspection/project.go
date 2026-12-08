@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 
 	"github.com/viant/datly-studio/sdk"
+	"github.com/viant/datly-studio/studio/predicatecatalog"
 	"github.com/viant/datly/authoring/readerbuilder"
 	"github.com/viant/datly/transcribe"
 )
@@ -11,14 +12,21 @@ import (
 // Project keeps Studio's inspection wire shape consistent across the generic
 // SDK and native Datly endpoint. Without a DQL grant, only curated metadata
 // crosses the boundary; Reader Builder internals contain authored SQL.
-func Project(version *sdk.ReportVersion, response *readerbuilder.Response, capabilities sdk.ReportCapabilities) *sdk.ReaderInspection {
+func Project(version *sdk.ReportVersion, response *readerbuilder.Response, capabilities sdk.ReportCapabilities, catalog *predicatecatalog.Catalog) *sdk.ReaderInspection {
 	version = RedactVersion(version, capabilities.CanUseDQL)
 	if response == nil {
 		return &sdk.ReaderInspection{Version: version, Capabilities: capabilities}
 	}
 	var structure json.RawMessage
 	if capabilities.CanUseDQL {
-		structure, _ = json.Marshal(response.Structure)
+		if response.Structure != nil && capabilities.CanEdit {
+			structure, _ = json.Marshal(struct {
+				*readerbuilder.Structure
+				LinkedFilters []predicatecatalog.FilterDescriptor `json:"linkedFilters,omitempty"`
+			}{response.Structure, catalog.Filters()})
+		} else {
+			structure, _ = json.Marshal(response.Structure)
+		}
 	} else {
 		structure = redactedStructure(response.Structure)
 	}

@@ -1700,7 +1700,7 @@ func (t *Transport) inspectVersion(ctx context.Context, input, output any) error
 			response.Diagnostics = append(response.Diagnostics, &transcribe.Diagnostic{Severity: transcribe.SeverityWarning, Code: "column_inspection_unavailable", Message: "Column metadata is unavailable; check the draft source and connector configuration."})
 		}
 	}
-	projected := readerInspection(version, response, capabilities)
+	projected := readerinspection.Project(version, response, capabilities, t.Predicates)
 	wantInput := (in.IncludePreviewInput == nil || *in.IncludePreviewInput) && capabilities.CanRun
 	wantWarmup := (in.IncludeEffectiveWarmup == nil || *in.IncludeEffectiveWarmup) && t.authorize(ctx, sdk.OperationVersionWarmup, in) == nil
 	inputAuthorized := wantInput && t.authorize(ctx, sdk.OperationPreviewExecute, in) == nil
@@ -1773,43 +1773,22 @@ func (t *Transport) applyReaderBuilder(ctx context.Context, input, output any) e
 	if in.Command.ExpectedSourceRevision != version.SourceRevision {
 		return &sdk.Error{Code: sdk.ErrorConflict, Field: "sourceRevision", Message: "version source revision does not match"}
 	}
-	var operation readerbuilder.Operation
-	if err = json.Unmarshal(in.Command.Operation, &operation); err != nil {
+	operation, markAuthorization, err := decodeReaderOperation(in.Command.Operation)
+	if err != nil {
 		return invalid(fmt.Errorf("reader builder operation: %w", err))
 	}
 	if operation.Type != readerbuilder.OperationInspect && version.State != "draft" {
 		return &sdk.Error{Code: sdk.ErrorConflict, Field: "state", Message: "published version cannot be mutated"}
 	}
-	response, err := t.runReaderBuilder(ctx, in.ReportID, version, operation)
+	response, err := t.runReaderBuilder(ctx, in.ReportID, version, operation, readerBuilderEditor{raw: in.Command.Operation, markAuthorization: markAuthorization})
 	if err != nil {
 		return err
-	}
-	if response.Applied && operation.Type != readerbuilder.OperationInspect {
-		candidate, editErr := editInputErrors(response.DQL, in.Command.Operation)
-		if editErr != nil {
-			return invalid(editErr)
-		}
-		if candidate != response.DQL {
-			temporary := *version
-			temporary.GeneratedDQL = candidate
-			checked, checkErr := t.runReaderBuilder(ctx, in.ReportID, &temporary, readerbuilder.Operation{Type: readerbuilder.OperationInspect})
-			if checkErr != nil {
-				return checkErr
-			}
-			if len(checked.Diagnostics) != 0 || checked.Structure == nil || checked.Structure.Status != "complete" {
-				checked.Applied = false
-				response = checked
-			} else {
-				checked.Applied = true
-				response = checked
-			}
-		}
 	}
 	capabilities, err := t.reportCapabilities(ctx, in.ReportID)
 	if err != nil {
 		return err
 	}
-	inspection := readerInspection(version, response, capabilities)
+	inspection := readerinspection.Project(version, response, capabilities, t.Predicates)
 	if !response.Applied || operation.Type == readerbuilder.OperationInspect {
 		return assign(output, &sdk.ReaderBuilderResult{Applied: response.Applied, Inspection: inspection})
 	}
@@ -1841,7 +1820,7 @@ func (t *Transport) applyReaderBuilder(ctx context.Context, input, output any) e
 			readerinspection.HydrateColumns(response.Structure.Component.RootView, resolved.RootView)
 		}
 	}
-	inspection = readerInspection(editedVersion, response, capabilities)
+	inspection = readerinspection.Project(editedVersion, response, capabilities, t.Predicates)
 	return assign(output, &sdk.ReaderBuilderResult{Applied: true, Inspection: inspection})
 }
 
@@ -2186,7 +2165,12 @@ func (t *Transport) invalidateVersionCache(ctx context.Context, input, output an
 	return assign(output, &sdk.CacheViewInvalidation{ReportID: in.ReportID, VersionNo: in.VersionNo, View: in.View, Generation: items[0].Generation})
 }
 
-func (t *Transport) runReaderBuilder(ctx context.Context, reportID string, version *sdk.ReportVersion, operation readerbuilder.Operation) (*readerbuilder.Response, error) {
+type readerBuilderEditor struct {
+	raw               json.RawMessage
+	markAuthorization bool
+}
+
+func (t *Transport) runReaderBuilder(ctx context.Context, reportID string, version *sdk.ReportVersion, operation readerbuilder.Operation, editors ...readerBuilderEditor) (*readerbuilder.Response, error) {
 	report, err := t.getReportValue(ctx, reportID)
 	if err != nil {
 		return nil, err
@@ -2244,16 +2228,37 @@ func (t *Transport) runReaderBuilder(ctx context.Context, reportID string, versi
 		AvailableConnectors: connectors,
 		AvailableCaches:     readerinspection.AvailableCacheNames(t.ReaderCaches),
 	})
-	if wholeValueInputEdit(operation) {
-		candidate, editErr := editWholeValueInput(versionDQL(version), operation.Field)
-		response := compileFieldEdit(ctx, service, versionDQL(version), candidate, editErr)
+	source := versionDQL(version)
+	var response readerbuilder.Response
+	switch {
+	case wholeValueInputEdit(operation):
+		candidate, err := editWholeValueInput(source, operation.Field)
+		response = compileFieldEdit(ctx, service, source, candidate, err)
+	case operation.Type == "updateOutputField" || operation.Type == "removeOutputField":
+		response = applyOutputField(ctx, service, source, operation)
+	default:
+		response = service.Apply(ctx, readerbuilder.Request{DQL: source, Operation: operation})
+	}
+	if len(editors) == 0 || !response.Applied || operation.Type == readerbuilder.OperationInspect {
 		return &response, nil
 	}
-	if operation.Type == "updateOutputField" || operation.Type == "removeOutputField" {
-		response := applyOutputField(ctx, service, versionDQL(version), operation)
-		return &response, nil
+	if err := checkAuthorizationCompositionEdit(operation, response.DQL, response.Structure); err != nil {
+		return nil, invalid(err)
 	}
-	response := service.Apply(ctx, readerbuilder.Request{DQL: versionDQL(version), Operation: operation})
+	candidate, err := editInputErrors(response.DQL, editors[0].raw)
+	if err != nil {
+		return nil, invalid(err)
+	}
+	if editors[0].markAuthorization {
+		candidate, err = markReaderAuthorization(candidate, operation, response.Structure, t.Predicates)
+		if err != nil {
+			return nil, invalid(err)
+		}
+	}
+	if candidate != response.DQL {
+		response = service.Apply(ctx, readerbuilder.Request{DQL: candidate, Operation: readerbuilder.Operation{Type: readerbuilder.OperationInspect}})
+		response.Applied = len(response.Diagnostics) == 0 && response.Structure != nil && response.Structure.Status == "complete"
+	}
 	return &response, nil
 }
 
@@ -2293,7 +2298,7 @@ func versionDQL(version *sdk.ReportVersion) string {
 }
 
 func readerInspection(version *sdk.ReportVersion, response *readerbuilder.Response, capabilities sdk.ReportCapabilities) *sdk.ReaderInspection {
-	return readerinspection.Project(version, response, capabilities)
+	return readerinspection.Project(version, response, capabilities, nil)
 }
 
 func redactVersionDQL(version *sdk.ReportVersion, allowed bool) *sdk.ReportVersion {

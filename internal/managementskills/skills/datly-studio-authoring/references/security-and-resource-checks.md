@@ -181,3 +181,49 @@ absent-input activation, trusted binding and runtime authorization remain distin
 When requirement enforcement is disabled, do not enable it as a side effect of
 authoring. Existing enabled namespaces must have their saved definitions audited
 and migrated to explicit markers before deploying stricter validation.
+
+## Author built-in, linked, and authorization predicates
+
+In Reader Builder, **Add predicate** offers native operators, **Linked filter**,
+and **Authorization**. Use `versions.inspect` to discover equivalent metadata for
+an editable version. Read `structure.availablePredicates` for operators and
+`structure.linkedFilters` for ordinary linked handlers. Authorization uses active
+templates whose handler appears in
+`authorization_predicates.types(namespaceId=...)`.
+
+### Date range on a BigQuery view
+
+Choose Date range when `linkedFilters` advertises it. Its input is a JSON object
+with `from` and `to`, for example
+`{"window":{"from":"2026-01-01","to":"2026-01-07"}}`. Select a typed input or
+create one in the predicate editor. Calendar dates include both endpoints.
+
+```sql
+#define($_ = $Window<*github.com/viant/datly/runtime/predicate.DateRangeInput>(body/window).Required()
+    .WithPredicate(1, 'handler', 'github.com/viant/datly/runtime/predicate.DateRange',
+        'Alias', 'r', 'DateColumn', 'event_date'))
+```
+
+Replace the alias and date column with the target view's verified identifiers.
+For local timestamps, use the handler's documented `TimeColumn` and precision.
+Consult the advertised configuration before using UTC mode or an event-date
+partition. A fully qualified type or handler name works without a DQL import.
+When using an alias such as `ranges`, declare it with
+`#import('ranges','github.com/viant/datly/runtime/predicate')`.
+
+### Attach required authorization
+
+Choose an active linked authorization template approved for the namespace and
+bind its documented trusted input. In the structured editor the authorization
+action saves an `addFieldPredicate` with `auth: true` on the predicate,
+`applyWhenAbsent: true`, and both grouping operators set to `AND`. Use the
+first regular WHERE builder group on the target view, or group `0` when that
+view has no predicate builder yet.
+Studio renders it as `ApplyWhenAbsentAuthPredicate` using the selected handler's
+fully qualified identity. For raw DQL, use that option explicitly. Group 99
+alone does not mark a predicate as authorization.
+
+After saving, inspect the new source revision. Verify that the authorization
+occurrence is marked and AND-connected to the full optional filter expression.
+Validate that revision and test access with and without optional filters,
+including an identity that must be denied.

@@ -25,22 +25,6 @@ window:
                 - selector: locked
                   equals: true
             fields:
-              - id: field
-                dataField: field
-                label: Input
-                type: select
-                optionsDataSourceRef: predicate_inputs
-                optionValueField: name
-                optionLabelField: name
-                properties:
-                  filterable: true
-                  menuProps:
-                    style:
-                      maxHeight: 300
-                      overflowY: auto
-                readOnlyWhen:
-                  selector: editing
-                  equals: true
               - id: predicateName
                 label: Predicate
                 dataField: predicateName
@@ -59,6 +43,53 @@ window:
                       overflowY: auto
                   inputProps:
                     aria-label: Find predicate
+              - id: field
+                dataField: field
+                label: Input
+                type: select
+                optionsDataSourceRef: predicate_inputs
+                optionValueField: name
+                optionLabelField: label
+                properties:
+                  filterable: true
+                  menuProps:
+                    style:
+                      maxHeight: 300
+                      overflowY: auto
+                readOnlyWhen:
+                  selector: editing
+                  equals: true
+              - id: newInputName
+                dataField: newInputName
+                label: Input name
+                type: text
+                visibleWhen:
+                  selector: field
+                  equals: __new_filter_input__
+              - id: newInputSource
+                dataField: newInputSource
+                label: JSON body field
+                type: text
+                visibleWhen:
+                  selector: field
+                  equals: __new_filter_input__
+              - id: securityName
+                dataField: securityName
+                label: Security predicate
+                type: select
+                optionsDataSourceRef: predicate_security
+                optionValueField: name
+                optionLabelField: label
+                optionsFetchMode: never
+                visibleWhen:
+                  selector: predicateName
+                  equals: authorization
+                properties:
+                  filterable: true
+                  menuProps:
+                    style:
+                      maxHeight: 300
+                      overflowY: auto
               - id: predicateView
                 label: Target view
                 dataField: predicateView
@@ -168,6 +199,7 @@ window:
                           - is_null
                           - is_not_null
                           - handler
+                          - authorization
               - id: predicateHandler
                 label: Custom predicate
                 dataField: predicateHandler
@@ -175,6 +207,9 @@ window:
                 optionsDataSourceRef: predicate_handlers
                 optionValueField: name
                 optionLabelField: label
+                on:
+                  - event: onChange
+                    handler: management.changeHandler
                 visibleWhen:
                   selector: predicateName
                   equals: handler
@@ -186,6 +221,19 @@ window:
                       overflowY: auto
                   inputProps:
                     aria-label: Find custom predicate
+              - id: predicateHelp
+                label: Filter options
+                dataField: predicateHelp
+                type: textarea
+                readOnly: true
+                visibleWhen:
+                  all:
+                    - selector: predicateName
+                      equals: handler
+                    - selector: predicateHelp
+                      notEquals: ""
+                properties:
+                  rows: 2
               - id: predicateHandlerArgs
                 label: Handler arguments (JSON array)
                 dataField: predicateHandlerArgs
@@ -194,8 +242,8 @@ window:
                   any:
                     - selector: predicateName
                       equals: handler
-                    - selector: securityName
-                      notEquals: ""
+                    - selector: predicateName
+                      equals: authorization
                 properties:
                   placeholder: '["alias", "p", "enabled", true, "limit", 7, "fallback", null]'
                   rows: 3
@@ -204,8 +252,11 @@ window:
                 dataField: predicateGroup
                 type: number
                 visibleWhen:
-                  selector: predicateName
-                  notEquals: ""
+                  all:
+                    - selector: predicateName
+                      notEquals: ""
+                    - selector: predicateName
+                      notEquals: authorization
               - id: predicateOperator
                 label: Within-group operator
                 dataField: predicateOperator
@@ -216,8 +267,11 @@ window:
                   - value: OR
                     label: OR
                 visibleWhen:
-                  selector: predicateName
-                  notEquals: ""
+                  all:
+                    - selector: predicateName
+                      notEquals: ""
+                    - selector: predicateName
+                      notEquals: authorization
                 readOnlyWhen:
                   selector: editing
                   equals: true
@@ -226,29 +280,11 @@ window:
                 dataField: predicateAbsent
                 type: checkbox
                 visibleWhen:
-                  selector: predicateName
-                  notEquals: ""
-            sections:
-              - id: authorization
-                label: Authorization options
-                visibleWhen:
-                  selector: editing
-                  notEquals: true
-                fields:
-                  - id: securityName
-                    dataField: securityName
-                    label: Security predicate
-                    type: select
-                    optionsDataSourceRef: predicate_security
-                    optionValueField: name
-                    optionLabelField: label
-                    optionsFetchMode: never
-                    properties:
-                      filterable: true
-                      menuProps:
-                        style:
-                          maxHeight: 300
-                          overflowY: auto
+                  all:
+                    - selector: predicateName
+                      notEquals: ""
+                    - selector: predicateName
+                      notEquals: authorization
         - id: predicate-outcome
           dataSourceRef: predicate_editor_draft
           fetchData: false

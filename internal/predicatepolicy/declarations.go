@@ -1,6 +1,7 @@
 package predicatepolicy
 
 import (
+	"github.com/viant/datly-studio/studio/predicatecatalog"
 	"github.com/viant/datly-studio/studio/settings"
 	"github.com/viant/datly/spec"
 	"path"
@@ -15,14 +16,14 @@ func (*RequiredError) Error() string {
 
 // ValidateDeclarations uses Datly's compiled parameter and import metadata.
 // Optional source validation may additionally inspect application in effective SQL.
-func ValidateDeclarations(component *spec.Component, policy *settings.Namespace) error {
+func ValidateDeclarations(component *spec.Component, policy *settings.Namespace, catalogs ...*predicatecatalog.Catalog) error {
 	if err := ValidateInternalComponents(component, policy); err != nil {
 		return err
 	}
 	if policy == nil || policy.Security == nil || !policy.Security.RequireSecurityPredicate {
 		return nil
 	}
-	declared := RequiredPackages(component)
+	declared := RequiredPackages(component, catalogs...)
 	for _, pkg := range policy.Security.PredicatePackages {
 		if declared[pkg] {
 			return nil
@@ -32,7 +33,7 @@ func ValidateDeclarations(component *spec.Component, policy *settings.Namespace)
 }
 
 // RequiredPackages resolves security declarations once from compiled metadata.
-func RequiredPackages(component *spec.Component) map[string]bool {
+func RequiredPackages(component *spec.Component, catalogs ...*predicatecatalog.Catalog) map[string]bool {
 	result := map[string]bool{}
 	if component == nil {
 		return result
@@ -65,6 +66,9 @@ func RequiredPackages(component *spec.Component) map[string]bool {
 						break
 					}
 				}
+			}
+			if len(catalogs) != 0 && catalogs[0] != nil && !catalogs[0].Contains(pkg, identity[at+1:]) {
+				continue
 			}
 			result[pkg] = true
 		}

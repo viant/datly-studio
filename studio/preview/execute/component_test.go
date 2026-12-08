@@ -305,4 +305,48 @@ SELECT records.*,type(records,'Record') FROM (SELECT * FROM records) records`
 	t.Run("indexed replay", func(t *testing.T) {
 		checkIndexedReplay(t, db, httpHandler, jwt.Bearer(t, "owner"), source)
 	})
+	t.Run("derived cube HTTP input", func(t *testing.T) {
+		cube := `#package('github.com/viant/datly-studio/proof/records')
+#setting($_ = $connector('main'))
+#setting($_ = $route('/records','GET'))
+#setting($_ = $case_format('lc'))
+#setting($_ = $cube())
+#define($_ = $RecordIDs<[]int>(query/record_ids).Required().WithPredicate(0,'in','r','id'))
+#define($_ = $Rows<[]*Record>(output/view))
+SELECT records.*,type(records,'Record'),grouping_enabled(records),
+ CAST(records.total_count AS int),tag(records.total_count,'groupable:"false"')
+FROM (SELECT r.id AS record_id,COUNT(*) AS total_count FROM records r
+${predicate.Builder().CombineAnd($predicate.FilterGroup(0,"AND")).Build("WHERE")}
+GROUP BY r.id) records`
+		if _, err := db.ExecContext(ctx, "UPDATE component_versions SET authored_dql=?,generated_dql=? WHERE report_id='reader'", cube, cube); err != nil {
+			t.Fatal(err)
+		}
+		run := func(dimension string) *httptest.ResponseRecorder {
+			raw, err := json.Marshal(map[string]any{
+				"reportId": "reader", "versionNo": 1,
+				"input": map[string]any{"cube": true, "input": map[string]any{
+					"dimensions": map[string]bool{dimension: true}, "measures": map[string]bool{"totalCount": true},
+					"filters": map[string][]int{"recordIds": {1}},
+				}},
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			req := httptest.NewRequestWithContext(ctx, "POST", "/v1/studio/sdk/preview.execute", bytes.NewReader(raw))
+			req.Header.Set("Content-Type", "application/json")
+			req.Header.Set("Authorization", jwt.Bearer(t, "owner"))
+			response := httptest.NewRecorder()
+			httpHandler.ServeHTTP(response, req)
+			return response
+		}
+		valid := run("recordId")
+		if valid.Code != http.StatusOK || !strings.Contains(valid.Body.String(), `"totalCount":1`) {
+			t.Fatalf("cube integer filter: %d %s", valid.Code, valid.Body.String())
+		}
+		invalid := run("record_id")
+		if invalid.Code != http.StatusBadRequest || !strings.Contains(invalid.Body.String(), "cube_input_contract_mismatch") ||
+			strings.Contains(invalid.Body.String(), "unknown field") {
+			t.Fatalf("safe cube diagnostic: %d %s", invalid.Code, invalid.Body.String())
+		}
+	})
 }

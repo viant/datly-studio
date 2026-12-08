@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -27,7 +28,7 @@ func TestCubeOuterDictionariesPreserveFactsAndSelectedGrain(t *testing.T) {
 		return db
 	}
 	facts, labels, studio := open("facts"), open("labels"), open("studio")
-	if _, err := facts.Exec(`CREATE TABLE fact(event_date TEXT,account_id INTEGER,product_id INTEGER,units INTEGER,amount REAL); INSERT INTO fact VALUES('2026-10-01',10,1,2,20),('2026-10-01',10,1,3,30),('2026-10-01',10,2,7,70)`); err != nil {
+	if _, err := facts.Exec(`CREATE TABLE fact(event_date TEXT,account_id INTEGER,product_id INTEGER,units INTEGER,amount REAL); INSERT INTO fact VALUES('2026-10-01',10,1,2,20),('2026-10-01',10,1,3,30),('2026-10-01',10,2,7,70),('2026-10-01',20,1,50,500)`); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := labels.Exec(`CREATE TABLE product(ID INTEGER PRIMARY KEY,NAME TEXT); INSERT INTO product VALUES(1,'Product One'); CREATE TABLE account(ID INTEGER PRIMARY KEY,NAME TEXT); INSERT INTO account VALUES(10,'Account Ten')`); err != nil {
@@ -51,7 +52,7 @@ func TestCubeOuterDictionariesPreserveFactsAndSelectedGrain(t *testing.T) {
 #setting($_ = $case_format('lc'))
 #setting($_ = $cube())
 #define($_ = $Dates<[]string>(query/dates).Required().WithPredicate(0,'in','f','event_date'))
-#define($_ = $AccountIds<[]int>(query/accountIds).Required().WithPredicate(0,'in','f','account_id'))
+#define($_ = $AccountIDs<[]int>(query/accountIds).Required().WithPredicate(0,'in','f','account_id'))
 #define($_ = $Rows<[]*FactRow>(output/view))
 SELECT fact.*,type(fact,'FactRow'),CAST(fact.units AS int),CAST(fact.amount AS float64),tag(fact.units,'groupable:"false"'),tag(fact.amount,'groupable:"false"'),
  product.*,type(product,'Product'),account.*,type(account,'Account'),
@@ -66,8 +67,11 @@ LEFT JOIN (SELECT ID AS account_id,NAME AS account_name FROM account) account ON
 	if _, err := studio.Exec(`INSERT INTO component_versions(report_id,version_no,state,authoring_mode,authored_dql,generated_dql,component_spec_json,spec_format_version,spec_hash,type_manifest_json,compile_status,datly_version,compiler_version,source_revision,created_by,created_at) VALUES('dictionary-cube',1,'draft','dql',?,?,'{}','studio.v1','hash','{}','pending','v1','studio.v1',1,'owner',?)`, dql, dql, now); err != nil {
 		t.Fatal(err)
 	}
-	execute := func(dimensions map[string]bool) []map[string]any {
-		input, _ := json.Marshal(map[string]any{"dimensions": dimensions, "measures": map[string]bool{"units": true, "amount": true}, "filters": map[string]any{"dates": []string{"2026-10-01"}, "accountIds": []int{10}}, "limit": 10})
+	execute := func(dimensions map[string]bool, accountIDs ...int) []map[string]any {
+		if len(accountIDs) == 0 {
+			accountIDs = []int{10}
+		}
+		input, _ := json.Marshal(map[string]any{"dimensions": dimensions, "measures": map[string]bool{"units": true, "amount": true}, "filters": map[string]any{"dates": []string{"2026-10-01"}, "accountIds": accountIDs}, "limit": 10})
 		result, err := (Dynamic{StudioDB: studio, ModulePath: "example.com/app"}).Execute(ctx, "dictionary-cube", 1, sdk.PreviewInput{Cube: true, Input: input, Limit: 10})
 		if err != nil {
 			t.Fatal(err)
@@ -101,6 +105,40 @@ LEFT JOIN (SELECT ID AS account_id,NAME AS account_name FROM account) account ON
 	reduced := execute(map[string]bool{"eventDate": true})
 	if len(reduced) != 1 || reduced[0]["units"] != float64(12) || reduced[0]["amount"] != float64(120) || reduced[0]["product"] != nil || reduced[0]["account"] != nil {
 		t.Fatalf("reduced grain acquired keys/labels or wrong totals: %+v", reduced)
+	}
+	// Compare the native reader with the cube at its source grain. A row
+	// from a different account must be excluded before both projections.
+	dynamic := Dynamic{StudioDB: studio, ModulePath: "example.com/app"}
+	regular, err := dynamic.Execute(ctx, "dictionary-cube", 1, sdk.PreviewInput{
+		Input: json.RawMessage(`{"dates":["2026-10-01"],"accountIdS":[10]}`), Limit: 10,
+	})
+	if err != nil {
+		t.Fatalf("regular typed list preview: %v", err)
+	}
+	var regularRows struct {
+		Rows []map[string]any `json:"rows"`
+	}
+	if err := json.Unmarshal(regular.Data, &regularRows); err != nil || len(regularRows.Rows) != len(rows) {
+		t.Fatalf("regular preview did not preserve the typed list filter: %s (%v)", regular.Data, err)
+	}
+	for _, row := range regularRows.Rows {
+		if row["account_id"] != float64(10) && row["accountId"] != float64(10) {
+			t.Fatalf("regular preview returned a row outside the integer list: %s", regular.Data)
+		}
+	}
+	multiple := execute(map[string]bool{"eventDate": true}, 10, 20)
+	if len(multiple) != 1 || multiple[0]["units"] != float64(62) {
+		t.Fatalf("cube did not apply both integer IDs before aggregation: %+v", multiple)
+	}
+	// Reader column spelling and the derived cube selector contract differ.
+	_, wrongSelector := dynamic.Execute(ctx, "dictionary-cube", 1, sdk.PreviewInput{
+		Cube: true, Input: json.RawMessage(`{"dimensions":{"event_date":true},"measures":{"units":true},"filters":{"dates":["2026-10-01"],"accountIds":[10]}}`), Limit: 10,
+	})
+	var wrongInput *sdk.Error
+	if !errors.As(wrongSelector, &wrongInput) || wrongInput.Code != sdk.ErrorInvalidArgument ||
+		len(wrongInput.Diagnostics) != 1 || wrongInput.Diagnostics[0].Code != "cube_input_contract_mismatch" ||
+		!strings.Contains(wrongInput.Error(), `unknown field "event_date"`) {
+		t.Fatalf("expected a cube selector contract diagnostic, got %v", wrongSelector)
 	}
 	for _, filters := range []map[string]any{{}, {"dates": []string{"2026-10-01"}}} {
 		input, _ := json.Marshal(map[string]any{"dimensions": map[string]bool{"eventDate": true}, "measures": map[string]bool{"units": true}, "filters": filters, "limit": 10})
@@ -137,7 +175,7 @@ FROM (SELECT event_date,account_id,units,amount FROM fact) fact`
 	if _, err := studio.Exec("UPDATE component_versions SET authored_dql=?,generated_dql=? WHERE report_id='dictionary-cube'", ungrouped, ungrouped); err != nil {
 		t.Fatal(err)
 	}
-	_, err := (Dynamic{StudioDB: studio, ModulePath: "example.com/app"}).Execute(ctx, "dictionary-cube", 1, sdk.PreviewInput{Cube: true, Input: json.RawMessage(`{"filters":{"dates":["2026-10-01"],"accountIds":[10]}}`), Limit: 10})
+	_, err = (Dynamic{StudioDB: studio, ModulePath: "example.com/app"}).Execute(ctx, "dictionary-cube", 1, sdk.PreviewInput{Cube: true, Input: json.RawMessage(`{"filters":{"dates":["2026-10-01"],"accountIds":[10]}}`), Limit: 10})
 	var contractError *sdk.Error
 	if !errors.As(err, &contractError) || contractError.Code != sdk.ErrorInvalidArgument || len(contractError.Diagnostics) != 1 || contractError.Diagnostics[0].Code != "cube_source_not_eligible" {
 		t.Fatalf("non-groupable cube source error is not actionable: %v", err)

@@ -216,6 +216,9 @@ window:
                     optionsDataSourceRef: input_handlers
                     optionValueField: name
                     optionLabelField: label
+                    on:
+                      - event: onChange
+                        handler: management.changeHandler
                     visibleWhen:
                       selector: predicateName
                       equals: handler
@@ -227,6 +230,19 @@ window:
                           overflowY: auto
                       inputProps:
                         aria-label: Find custom predicate
+                  - id: predicateHelp
+                    label: Filter options
+                    dataField: predicateHelp
+                    type: textarea
+                    readOnly: true
+                    visibleWhen:
+                      all:
+                        - selector: predicateName
+                          equals: handler
+                        - selector: predicateHelp
+                          notEquals: ""
+                    properties:
+                      rows: 2
                   - id: predicateHandlerArgs
                     label: Handler arguments (JSON array)
                     dataField: predicateHandlerArgs
@@ -631,6 +647,9 @@ window:
               optionsDataSourceRef: input_handlers
               optionValueField: name
               optionLabelField: label
+              on:
+                - event: onChange
+                  handler: management.changeHandler
               visibleWhen:
                 selector: predicateName
                 equals: handler
@@ -642,6 +661,19 @@ window:
                     overflowY: auto
                 inputProps:
                   aria-label: Find custom predicate
+            - id: predicateHelp
+              label: Filter options
+              dataField: predicateHelp
+              type: textarea
+              readOnly: true
+              visibleWhen:
+                all:
+                  - selector: predicateName
+                    equals: handler
+                  - selector: predicateHelp
+                    notEquals: ""
+              properties:
+                rows: 2
             - id: predicateHandlerArgs
               label: Handler arguments (JSON array)
               dataField: predicateHandlerArgs

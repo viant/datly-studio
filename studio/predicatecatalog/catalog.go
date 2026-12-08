@@ -1,9 +1,9 @@
-// Package predicatecatalog defines the explicit authorization-predicate link
-// boundary used by Studio and embedding applications.
+// Package predicatecatalog describes executable predicates linked by Studio hosts.
 package predicatecatalog
 
 import (
 	"fmt"
+	rangefilter "github.com/viant/datly/runtime/predicate"
 	"github.com/viant/datly/typecatalog"
 	x "github.com/viant/x"
 	xpredicate "github.com/viant/xdatly/predicate"
@@ -36,8 +36,17 @@ type Descriptor struct {
 	TypeName    string
 }
 
+// FilterDescriptor describes a linked, ordinary Go predicate in Reader Builder.
+type FilterDescriptor struct {
+	Handler     string `json:"handler"`
+	Label       string `json:"label"`
+	Description string `json:"description,omitempty"`
+	InputType   string `json:"inputType,omitempty"`
+}
+
 type Catalog struct {
 	entries     map[string]Descriptor
+	filters     []FilterDescriptor
 	runtimeOnly map[string]bool
 	types       *typecatalog.Catalog
 }
@@ -84,7 +93,7 @@ func New(packages ...Package) (*Catalog, error) {
 				return nil, fmt.Errorf("predicate package %s contains an unnamed type", path)
 			}
 			key := path + "#" + typ.Name()
-			if _, exists := result.entries[key]; exists {
+			if _, exists := result.entries[key]; exists || result.runtimeOnly[key] {
 				return nil, fmt.Errorf("duplicate predicate link %s.%s", path, typ.Name())
 			}
 			if authorizationTypes == nil || authorizationTypes[typ.Name()] {
@@ -92,6 +101,16 @@ func New(packages ...Package) (*Catalog, error) {
 				delete(authorizationTypes, typ.Name())
 			} else {
 				result.runtimeOnly[key] = true
+				if isHandler(typ) {
+					filter := FilterDescriptor{Handler: path + "." + typ.Name(), Label: typ.Name(), Description: description(typ)}
+					if typ == reflect.TypeFor[rangefilter.DateRange]() {
+						filter.Label = "Date range"
+						input := reflect.TypeFor[rangefilter.DateRangeInput]()
+						filter.InputType = "*" + input.PkgPath() + "." + input.Name()
+						filter.Description = "Use DateColumn for dates or TimeColumn for timestamps. Optional arguments are Alias, PartitionColumn, Mode, MaxDuration, and TimeZone."
+					}
+					result.filters = append(result.filters, filter)
+				}
 			}
 			if err := result.types.Register(typecatalog.TypeOriginPackage, x.NewType(typ, x.WithPkgPath(path))); err != nil {
 				return nil, err
@@ -101,15 +120,33 @@ func New(packages ...Package) (*Catalog, error) {
 			return nil, fmt.Errorf("authorization predicate %s.%s is not linked", path, name)
 		}
 	}
+	sort.Slice(result.filters, func(i, j int) bool {
+		return result.filters[i].Handler < result.filters[j].Handler
+	})
 	return result, nil
+}
+
+// Filters returns ordinary handler metadata prepared at startup.
+func (c *Catalog) Filters() []FilterDescriptor {
+	if c == nil {
+		return nil
+	}
+	return append([]FilterDescriptor(nil), c.filters...)
+}
+
+func isHandler(typ reflect.Type) bool {
+	if typ.Kind() == reflect.Interface {
+		return false
+	}
+	pointer := reflect.PointerTo(typ)
+	return pointer.Implements(reflect.TypeFor[xpredicate.Handler]()) ||
+		pointer.Implements(reflect.TypeFor[xpredicate.VariadicHandler]())
 }
 
 // linkedPredicateTypes selects already-linked implementations from one trusted
 // package path. Package discovery/linking remains an explicit AST/build step;
 // this never registers a type or makes source-only declarations executable.
 func linkedPredicateTypes(packagePath string) []reflect.Type {
-	handler := reflect.TypeFor[xpredicate.Handler]()
-	variadicHandler := reflect.TypeFor[xpredicate.VariadicHandler]()
 	seen := map[reflect.Type]bool{}
 	var result []reflect.Type
 	for _, typ := range xunsafe.PackageTypes(packagePath) {
@@ -119,7 +156,7 @@ func linkedPredicateTypes(packagePath string) []reflect.Type {
 		if typ == nil || typ.PkgPath() != packagePath || typ.Name() == "" || seen[typ] {
 			continue
 		}
-		if pointer := reflect.PointerTo(typ); !pointer.Implements(handler) && !pointer.Implements(variadicHandler) {
+		if !isHandler(typ) {
 			continue
 		}
 		seen[typ] = true

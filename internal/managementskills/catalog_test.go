@@ -48,6 +48,9 @@ func TestPublishedBuilderOperationSchemaMatchesLinkedTypes(t *testing.T) {
 						required = append(required, key)
 					}
 				}
+				if typ == reflect.TypeFor[readerbuilder.PredicateMutation]() {
+					props["auth"] = map[string]any{"type": "boolean", "description": "Studio authorization marker for a top-level addFieldPredicate with a linked handler, the first WHERE group, applyWhenAbsent, and AND grouping."}
+				}
 				defs[name] = map[string]any{"type": "object", "properties": props, "required": required, "additionalProperties": false}
 			}
 			return map[string]any{"$ref": "#/$defs/" + name}

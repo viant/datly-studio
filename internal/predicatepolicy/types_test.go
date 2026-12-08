@@ -94,4 +94,6 @@ func TestRuntimeOnlyDateRangeSurvivesWithoutAuthorizingRows(t *testing.T) {
 	required := true
 	spoofed := &spec.Component{Parameters: []*spec.Parameter{{Required: &required, Predicates: []*spec.Predicate{{Auth: true, Name: "handler", Args: []string{"github.com/viant/datly/runtime/predicate.DateRange"}}}}}}
 	require.Error(t, predicatepolicy.ValidateDeclarations(spoofed, policy), "date filter cannot satisfy the selected authorization package requirement")
+	policy.Security.PredicatePackages = []string{"github.com/viant/datly/runtime/predicate"}
+	require.Error(t, predicatepolicy.ValidateDeclarations(spoofed, policy, catalog), "ordinary linked handlers do not become authorization just because their package is selected")
 }

@@ -9,6 +9,7 @@
  const call=async(ref,input={})=>record(await ds(ref).fetchRecords({parameters:input}));
  const rows=(ref,items)=>ds(ref).setCollection((items||[]).map((item,index)=>({id:item.id??item.name??String(index),...item})));
  let inspection=null,busy=false;
+ const linkedFilters=new Map();
  const run=async(action,ref='input_draft')=>{
   if(busy)return false;
   busy=true;host().setBusy?.(true);set('input_draft',{saving:true});set(ref,{outcome:''});
@@ -53,9 +54,9 @@
   const group=Number(form.predicateGroup);
   if(!Number.isInteger(group)||group<0||group===99)throw new Error('Choose a non-negative filter group. Required authorization uses the privileged workflow.');
   const handlerArgs=name==='handler'?handlerArguments(form):undefined;
-  return {field,occurrence,name,args,...(handlerArgs!==undefined?{handlerArgs}:{}),view:form.predicateView,expansionViews:form.expansionViews,group,groupOperator:form.predicateOperator||'AND',applyWhenAbsent:form.predicateAbsent===true};
+  return {field,occurrence,name,args,...(handlerArgs!==undefined?{handlerArgs}:{}),view:form.predicateView,expansionViews:form.expansionViews,group,combineOperator:form.editing?undefined:'AND',groupOperator:form.predicateOperator||'AND',applyWhenAbsent:form.predicateAbsent===true};
  };
- const predicateDefaults=()=>({predicateName:'',predicateView:views()[0]?.name||'',predicateAlias:'',predicateDimension:'',predicateArgs:'',predicateHandler:'',predicateHandlerArgs:'',predicateHadHandlerArgs:false,predicateGroup:1,predicateOperator:'AND',predicateAbsent:false});
+ const predicateDefaults=()=>({predicateName:'',predicateView:views()[0]?.name||'',predicateAlias:'',predicateDimension:'',predicateArgs:'',predicateHandler:'',predicateHandlerArgs:'',predicateHadHandlerArgs:false,predicateHelp:'',predicateGroup:1,predicateOperator:'AND',predicateAbsent:false});
  const initialize=async()=>{
   set('input_draft',{loading:true,outcome:''});
   try{
@@ -74,7 +75,19 @@
    const results=await Promise.allSettled([call('input_codec_types'),call('input_handler_types',{namespaceId:params().namespaceId})]);
    const warnings=[];
    if(results[0].status==='fulfilled')rows('input_codecs',[{id:'none',name:'',label:'No codec'},...(results[0].value.items||[]).map(item=>({...item,label:item.name}))]);else warnings.push('Codec discovery: '+results[0].reason.message);
-   if(results[1].status==='fulfilled')rows('input_handlers',(results[1].value.items||[]).map(item=>({name:`${item.packagePath}.${item.typeName}`,label:`${item.typeName} — ${item.packagePath}`})));else warnings.push('Predicate discovery: '+results[1].reason.message);
+   linkedFilters.clear();
+   for (const filter of value.structure?.linkedFilters || []) linkedFilters.set(filter.handler,filter);
+   const handlers=[...linkedFilters.values()].map(filter=>({name:filter.handler,label:filter.label}));
+   if(results[1].status==='fulfilled'){
+    for(const item of results[1].value.items||[]) handlers.push({name:`${item.packagePath}.${item.typeName}`,label:`${item.typeName} — ${item.packagePath}`});
+   }else warnings.push('Predicate discovery: '+results[1].reason.message);
+   for(const declaration of value.structure?.declarations||[]){
+    for(const item of declaration.predicates||[]){
+     const current=item.predicate?.name==='handler'&&item.predicate.args?.[0];
+     if(current&&!handlers.some(handler=>handler.name===current))handlers.push({name:current,label:current});
+    }
+   }
+   rows('input_handlers',handlers);
    if(warnings.length)set('input_draft',{outcome:warnings.join('\n')});
   }catch(error){set('input_draft',{loading:false,canEdit:false,outcome:error.message});}
  };
@@ -88,6 +101,15 @@
   changeKind:()=>{if(draft().kind==='const'&&!draft().source)set('input_draft',{source:draft().name});},
   changeCodec:()=>{const p=draft();if(p.codec==='JwtClaim')set('input_draft',{type:'string,*github.com/viant/scy/auth/jwt.Claims',kind:'header',source:'Authorization',required:true,errorCode:401,errorMessage:'Unauthorized',codecArgs:'',codecAllowsArgs:false});else set('input_draft',{codecAllowsArgs:true});},
   changePredicate:()=>true,
+  changeHandler:props=>{
+   const ref=activePredicateContext(props);
+   const form=get(ref);
+   const filter=linkedFilters.get(form.predicateHandler);
+   set(ref,{predicateHelp:filter?.description||''});
+   if(ref==='input_draft'&&!form.editing&&filter?.inputType){
+    set(ref,{type:filter.inputType,kind:'body'});
+   }
+  },
   changeView:props=>{const ref=activePredicateContext(props);dimensions(get(ref).predicateView);set(ref,{predicateDimension:'',predicateArgs:''});},
   changeDimension:props=>{const ref=activePredicateContext(props),p=get(ref);const qualified=/^([A-Za-z_][\w]*)\.([A-Za-z_][\w]*)$/.exec(p.predicateDimension||'');set(ref,{predicateAlias:qualified?.[1]||p.predicateAlias,predicateArgs:qualified?`${qualified[1]}, ${qualified[2]}`:`${p.predicateAlias||''}, ${p.predicateDimension||''}`});},
   save:()=>run(async()=>{
@@ -105,9 +127,9 @@
   confirmRemove:()=>{set('input_draft',{confirmName:''});popup('remove-input');},
   remove:()=>run(async()=>{if(draft().confirmName!==draft().existingName)throw new Error('Type the exact input name to confirm removal.');const result=await apply({type:'removeField',field:{existingName:draft().existingName}});await host().complete({result,close:true});}),
   newPredicate:()=>{ds('predicate_draft').setFormData({values:{...predicateDefaults(),predicateName:'equal',outcome:'',editing:false,locked:false}});dimensions(views()[0]?.name);popup('predicate');},
-  editPredicate:()=>{const row=ds('input_attached').peekSelection()?.selected;if(!row)return;const p=row.predicate;ds('predicate_draft').setFormData({values:{editing:true,occurrence:row.occurrence,locked:p.group===99,predicateName:p.name,predicateView:row.views?.[0]||views()[0]?.name,predicateArgs:(p.args||[]).join(', '),predicateAlias:p.args?.[0]||'',predicateDimension:p.args?.[1]||'',predicateHandler:p.name==='handler'?p.args?.[0]||'':'',...handlerDefaults(p),predicateGroup:p.group,predicateOperator:'AND',predicateAbsent:p.applyWhenAbsent===true,expansionViews:row.views,outcome:''}});dimensions(get('predicate_draft').predicateView);popup('predicate');},
+  editPredicate:()=>{const row=ds('input_attached').peekSelection()?.selected;if(!row)return;const p=row.predicate;ds('predicate_draft').setFormData({values:{editing:true,occurrence:row.occurrence,locked:p.auth===true||p.group===99,predicateName:p.name,predicateView:row.views?.[0]||views()[0]?.name,predicateArgs:(p.args||[]).join(', '),predicateAlias:p.args?.[0]||'',predicateDimension:p.args?.[1]||'',predicateHandler:p.name==='handler'?p.args?.[0]||'':'',predicateHelp:linkedFilters.get(p.args?.[0])?.description||'',...handlerDefaults(p),predicateGroup:p.group,predicateOperator:'AND',predicateAbsent:p.applyWhenAbsent===true,expansionViews:row.views,outcome:''}});dimensions(get('predicate_draft').predicateView);popup('predicate');},
   savePredicate:()=>run(async()=>{const p=get('predicate_draft');if(p.locked)throw new Error('Required authorization predicates cannot be changed here.');const result=await apply({type:p.editing?'updateFieldPredicate':'addFieldPredicate',predicate:predicate(p,draft().existingName,p.occurrence||0)});await host().complete({result,close:false});},'predicate_draft'),
-  confirmPredicateRemove:()=>{const row=ds('input_attached').peekSelection()?.selected;if(!row)return;if(row.group===99){set('input_draft',{outcome:'Required authorization predicates cannot be removed here.'});return;}popup('remove-predicate');},
-  removePredicate:()=>run(async()=>{const row=ds('input_attached').peekSelection()?.selected;if(!row)throw new Error('Select a predicate.');if(row.group===99)throw new Error('Required authorization predicates cannot be removed here.');const result=await apply({type:'removeFieldPredicate',predicate:{field:draft().existingName,occurrence:row.occurrence}});await host().complete({result,close:false});context.handlers.window.closeDialog({dialogId:'predicate'});})
+  confirmPredicateRemove:()=>{const row=ds('input_attached').peekSelection()?.selected;if(!row)return;if(row.predicate?.auth===true||row.group===99){set('input_draft',{outcome:'Required authorization predicates cannot be removed here.'});return;}popup('remove-predicate');},
+  removePredicate:()=>run(async()=>{const row=ds('input_attached').peekSelection()?.selected;if(!row)throw new Error('Select a predicate.');if(row.predicate?.auth===true||row.group===99)throw new Error('Required authorization predicates cannot be removed here.');const result=await apply({type:'removeFieldPredicate',predicate:{field:draft().existingName,occurrence:row.occurrence}});await host().complete({result,close:false});context.handlers.window.closeDialog({dialogId:'predicate'});})
  };
 })()

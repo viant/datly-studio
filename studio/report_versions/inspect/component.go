@@ -209,7 +209,7 @@ func (*inspectHandler) Exec(ctx context.Context, session xhandler.Session, input
 			readerinspection.HydrateColumns(inspected.Structure.Component.RootView, resolved.RootView)
 		}
 	}
-	projected := readerinspection.Project(version, &inspected, permissions)
+	projected := readerinspection.Project(version, &inspected, permissions, authoring.PredicateCatalog())
 	wantInput := (input.IncludePreviewInput == nil || *input.IncludePreviewInput) && permissions.CanRun
 	wantWarmup := false
 	metadataCtx := ctx

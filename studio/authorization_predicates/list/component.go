@@ -72,10 +72,11 @@ func (*handler) Exec(ctx context.Context, session xhandler.Session, input *Input
 	if err != nil {
 		return err
 	}
-	catalog, err := (host.Config{}).PredicateCatalog()
+	authoring, err := host.AuthoringFromContext(ctx)
 	if err != nil {
 		return err
 	}
+	catalog := authoring.PredicateCatalog()
 	output.Items = make([]*sdk.AuthorizationPredicate, 0, len(rows))
 	for _, row := range rows {
 		item, projectionErr := predicateprojection.FromRow(row, catalog)

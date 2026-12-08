@@ -7,8 +7,8 @@ import {SettingProvider} from 'forge/settings';
 import 'forge/packs/blueprint';
 import {managementWindowFixture} from './managementWindowFixture.js';
 let serial=0;
-function mount(inputName='',predicate=null,inspectionReady=Promise.resolve(),apply){
- const inspection={version:{versionNo:1,sourceRevision:7,state:'draft'},capabilities:{canEdit:true},structure:{availablePredicates:['equal','in','expr','handler'],component:{rootView:{name:'reader',namespace:'records',columns:[{name:'ID',source:'c.id'}],relations:[]}},declarations:inputName?[{parameter:{name:inputName,typeExpr:'int',source:{kind:'query',name:'limit'},required:false,errorStatusCode:422,errorMessage:'Invalid limit'},...(predicate?{predicates:[{ordinal:0,predicate}]}:{})}]:[],predicateExpansions:predicate?[{group:predicate.group,view:'records',operator:'AND'}]:[]}};
+function mount(inputName='',predicate=null,inspectionReady=Promise.resolve(),apply, linkedFilters=[]){
+ const inspection={version:{versionNo:1,sourceRevision:7,state:'draft'},capabilities:{canEdit:true},structure:{linkedFilters,availablePredicates:['equal','in','expr','handler'],component:{rootView:{name:'reader',namespace:'records',columns:[{name:'ID',source:'c.id'}],relations:[]}},declarations:inputName?[{parameter:{name:inputName,typeExpr:'int',source:{kind:'query',name:'limit'},required:false,errorStatusCode:422,errorMessage:'Invalid limit'},...(predicate?{predicates:[{ordinal:0,predicate}]}:{})}]:[],predicateExpansions:predicate?[{group:predicate.group,view:'records',operator:'AND'}]:[]}};
  const calls=[],complete=vi.fn(),close=vi.fn();
  const transport=vi.fn(async request=>{
   calls.push(request);const id=request.dataSourceRef;
@@ -147,4 +147,23 @@ test.each([{args:undefined},{args:['alias','p','enabled',true,'offset',0,'fallba
  await user.click(screen.getByRole('button',{name:'Save input',exact:true}));await waitFor(()=>expect(complete).toHaveBeenCalled());
  const mutation=calls.find(item=>item.dataSourceRef==='input_apply').options.inputParameters.command.operation.operations[1].predicate;
  expect(mutation.args).toEqual(['example.com/filters.Scope']);if(args)expect(mutation.handlerArgs).toEqual(args);else expect(mutation).not.toHaveProperty('handlerArgs');
+});
+
+test('Date range fills the linked input shape in Add input without requiring a DQL import',async()=>{
+ const user=userEvent.setup(),handler='github.com/viant/datly/runtime/predicate.DateRange',inputType='*'+handler+'Input';
+ const {calls,complete}=mount('',null,Promise.resolve(),undefined,[{handler,inputType,label:'Date range',description:'Use DateColumn for dates.'}]);
+ await user.type(await screen.findByLabelText('Input name',{exact:true}),'Window');
+ await user.click(screen.getByText('Predicate',{selector:'summary'}));
+ await choose(user,'Predicate','Custom Go predicate');
+ await choose(user,'Custom predicate','Date range');
+ expect(screen.getByLabelText('Type expression',{exact:true}).value).toBe(inputType);
+ expect(screen.getByLabelText('Filter options').value).toBe('Use DateColumn for dates.');
+ await user.type(screen.getByLabelText('Kind source',{exact:true}),'window');
+ fireEvent.change(screen.getByLabelText('Handler arguments (JSON array)',{exact:true}),{target:{value:'["DateColumn","event_date"]'}});
+ await user.click(screen.getByRole('button',{name:'Save input',exact:true}));
+ await waitFor(()=>expect(complete).toHaveBeenCalled());
+ expect(calls.find(item=>item.dataSourceRef==='input_apply').options.inputParameters.command.operation).toMatchObject({type:'batch',operations:[
+  {type:'addField',field:{name:'Window',type:inputType,sourceKind:'body',sourceName:'window'}},
+  {type:'addFieldPredicate',predicate:{args:[handler],handlerArgs:['DateColumn','event_date']}},
+ ]});
 });
