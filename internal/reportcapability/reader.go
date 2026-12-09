@@ -6,16 +6,20 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
-	"github.com/viant/datly-studio/internal/namespacevisibility"
 	"reflect"
+	"strings"
 
+	"github.com/viant/authz/oauth"
 	"github.com/viant/bindly/resource"
+	"github.com/viant/datly-studio/internal/namespacevisibility"
 	"github.com/viant/datly-studio/internal/readercomponent"
 	stored "github.com/viant/datly-studio/studio/reports/store_capabilities"
 	dexec "github.com/viant/datly/exec"
 	druntime "github.com/viant/datly/runtime"
 	"github.com/viant/datly/runtime/registry"
+	"github.com/viant/datly/spec"
 	dsql "github.com/viant/datly/sql"
+	xhandler "github.com/viant/xdatly/handler"
 )
 
 type Reader struct {
@@ -51,30 +55,68 @@ func (reader *Reader) Read(ctx context.Context, reportID, subject string) (*stor
 	if reader == nil || reader.runtime == nil {
 		return nil, fmt.Errorf("report capability reader is unavailable")
 	}
-	input := &stored.Input{ReportId: reportID, Subject: subject,
-		Has: &stored.InputHas{ReportId: true, Subject: true}}
-	value, err := reader.runtime.InvokeComponent(ctx, dexec.ComponentRequest{Target: reader.target, Input: input})
+	row, err := read(ctx, reader.runtime, reader.target, reportID, subject, "")
+	if err != nil {
+		return nil, err
+	}
+	applyNamespaceManager(ctx, subject, row)
+	return row, nil
+}
+
+// ReadAuthoring uses the private capability reader within an existing Datly invocation.
+func ReadAuthoring(ctx context.Context, session xhandler.Session, invoker dexec.ComponentInvoker, reportID, subject, owner string) (*stored.ReportCapability, error) {
+	row, err := read(ctx, invoker, dexec.ComponentTarget{
+		Component: spec.Key{Kind: spec.KindComponent, Scope: reflect.TypeFor[stored.CapabilityComponent]().PkgPath(), Name: "capability"},
+		Route:     spec.RouteRef{Method: "GET", Path: "/_studio/report-capabilities"},
+	}, reportID, subject, owner)
+	if err != nil {
+		if err == sql.ErrNoRows {
+			return nil, fmt.Errorf("report capability reader returned no matching report: %w", err)
+		}
+		return nil, err
+	}
+	if row.NamespaceRoles == nil || row.OwnerId == subject {
+		return row, nil
+	}
+	if oauth.Bearer(ctx) == "" {
+		var header struct {
+			Authorization string `bind:"kind=header,in=Authorization"`
+		}
+		if err := session.Binder().Bind(ctx, &header); err != nil {
+			return nil, err
+		}
+		ctx = oauth.WithBearer(ctx, strings.TrimPrefix(header.Authorization, "Bearer "))
+	}
+	applyNamespaceManager(ctx, subject, row)
+	return row, nil
+}
+
+func read(ctx context.Context, invoker dexec.ComponentInvoker, target dexec.ComponentTarget, reportID, subject, owner string) (*stored.ReportCapability, error) {
+	input := &stored.Input{}
+	input.SetReportId(reportID)
+	input.SetSubject(subject)
+	value, err := invoker.InvokeComponent(ctx, dexec.ComponentRequest{Target: target, Input: input})
 	if err != nil {
 		return nil, err
 	}
 	output, ok := value.(*stored.Output)
-	if !ok {
+	if !ok || output == nil {
 		return nil, fmt.Errorf("report capability reader returned %T", value)
 	}
 	if len(output.Capabilities) == 0 {
 		return nil, sql.ErrNoRows
 	}
-	if len(output.Capabilities) != 1 || output.Capabilities[0] == nil || output.Capabilities[0].ReportId != reportID {
+	if len(output.Capabilities) != 1 || output.Capabilities[0] == nil || output.Capabilities[0].ReportId != reportID ||
+		(owner != "" && output.Capabilities[0].OwnerId != owner) {
 		return nil, fmt.Errorf("report capability reader returned an ambiguous or mismatched report")
 	}
-	row := output.Capabilities[0]
-	ApplyNamespaceManager(ctx, subject, row)
-	return row, nil
+	row := *output.Capabilities[0]
+	return &row, nil
 }
 
-// ApplyNamespaceManager applies the stored component namespace's management
+// applyNamespaceManager applies the stored component namespace's management
 // grant to an already identity-checked capability row.
-func ApplyNamespaceManager(ctx context.Context, subject string, row *stored.ReportCapability) {
+func applyNamespaceManager(ctx context.Context, subject string, row *stored.ReportCapability) {
 	if namespacevisibility.IsManager(ctx, subject, row.NamespaceRoles) {
 		row.CanView, row.CanRun, row.CanEdit, row.CanPublish, row.CanUseDql = true, true, true, true, true
 	}

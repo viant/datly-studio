@@ -10,13 +10,13 @@ import (
 	"time"
 
 	"github.com/viant/datly-studio/internal/namespaceaccess"
+	"github.com/viant/datly-studio/internal/reportcapability"
 	"github.com/viant/datly-studio/internal/versionidentity"
 	studioauth "github.com/viant/datly-studio/studio/auth/reader"
 	head "github.com/viant/datly-studio/studio/report_versions/store_head"
 	stored "github.com/viant/datly-studio/studio/report_versions/store_insert"
 	guard "github.com/viant/datly-studio/studio/reports/edit_guard"
 	reports "github.com/viant/datly-studio/studio/reports/get"
-	capabilities "github.com/viant/datly-studio/studio/reports/store_capabilities"
 	"github.com/viant/datly/exec"
 	rhandler "github.com/viant/datly/runtime/handler"
 	"github.com/viant/datly/runtime/handler/custom"
@@ -144,22 +144,14 @@ func (*createHandler) Exec(ctx context.Context, session xhandler.Session, input 
 		return err
 	}
 	report, ok := value.(*reports.ReportGetOutput)
-	if !ok || report == nil || report.Item == nil || report.Item.Id != input.ReportId {
+	if !ok || report == nil || report.Item == nil || report.Item.Id != input.ReportId || report.Item.OwnerId == "" {
 		return publicError(404, "report not found")
 	}
-	capInput := &capabilities.Input{}
-	capInput.SetReportId(input.ReportId)
-	capInput.SetSubject(input.Jwt.Subject)
-	value, err = invoker.InvokeComponent(ctx, exec.ComponentRequest{Target: target(reflect.TypeFor[capabilities.CapabilityComponent](), "capability", "GET", "/_studio/report-capabilities"), Input: capInput})
+	capability, err := reportcapability.ReadAuthoring(ctx, session, invoker, input.ReportId, input.Jwt.Subject, report.Item.OwnerId)
 	if err != nil {
 		return err
 	}
-	caps, ok := value.(*capabilities.Output)
-	if !ok || caps == nil || len(caps.Capabilities) != 1 || caps.Capabilities[0] == nil ||
-		caps.Capabilities[0].ReportId != input.ReportId || caps.Capabilities[0].OwnerId != report.Item.OwnerId {
-		return fmt.Errorf("report capability reader returned %T without one matching row", value)
-	}
-	canUseDQL := report.Item.OwnerId == input.Jwt.Subject || caps.Capabilities[0].CanUseDql
+	canUseDQL := capability.OwnerId == input.Jwt.Subject || capability.CanUseDql
 	start, present, err := session.Binder().Lookup(ctx, xhandler.TransactionStarterKey)
 	if err != nil {
 		return err

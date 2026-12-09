@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"github.com/viant/bindly/locator"
 	"github.com/viant/datly-studio/internal/readercomponent"
+	"github.com/viant/datly-studio/internal/reportcapability"
 	"reflect"
 	"strings"
 	"time"
@@ -22,7 +23,6 @@ import (
 	catalog "github.com/viant/datly-studio/studio/report_versions/store_catalog"
 	stored "github.com/viant/datly-studio/studio/report_versions/store_validation"
 	guard "github.com/viant/datly-studio/studio/reports/edit_guard"
-	capabilities "github.com/viant/datly-studio/studio/reports/store_capabilities"
 	"github.com/viant/datly/exec"
 	rhandler "github.com/viant/datly/runtime/handler"
 	"github.com/viant/datly/runtime/handler/custom"
@@ -120,18 +120,11 @@ func (*handler) Exec(ctx context.Context, session xhandler.Session, input *Input
 	if version.SourceRevision != input.ExpectedSourceRevision {
 		return publisherguard.PublicError(409, "version source revision does not match")
 	}
-	capInput := &capabilities.Input{}
-	capInput.SetReportId(input.ReportID)
-	capInput.SetSubject(input.Jwt.Subject)
-	value, err = invoker.InvokeComponent(ctx, exec.ComponentRequest{Target: target(reflect.TypeFor[capabilities.CapabilityComponent](), "capability", "GET", "/_studio/report-capabilities"), Input: capInput})
+	capability, err := reportcapability.ReadAuthoring(ctx, session, invoker, input.ReportID, input.Jwt.Subject, "")
 	if err != nil {
 		return err
 	}
-	caps, ok := value.(*capabilities.Output)
-	if !ok || caps == nil || len(caps.Capabilities) != 1 || caps.Capabilities[0] == nil || caps.Capabilities[0].ReportId != input.ReportID {
-		return fmt.Errorf("report capability reader returned %T without matching row", value)
-	}
-	canUseDQL := caps.Capabilities[0].OwnerId == input.Jwt.Subject || caps.Capabilities[0].CanUseDql
+	canUseDQL := capability.OwnerId == input.Jwt.Subject || capability.CanUseDql
 	valid := strings.TrimSpace(version.AuthoredDQL) != "" || strings.TrimSpace(version.AuthoredSQL) != ""
 	var diagnostics []sdk.Diagnostic
 	if !valid {

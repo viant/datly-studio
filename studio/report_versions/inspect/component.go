@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"github.com/viant/authz/oauth"
 	"github.com/viant/bindly/locator"
 	"github.com/viant/datly-studio/internal/readercomponent"
 	"reflect"
@@ -28,7 +27,6 @@ import (
 	catalog "github.com/viant/datly-studio/studio/report_versions/store_catalog"
 	reports "github.com/viant/datly-studio/studio/reports/get"
 	publishguard "github.com/viant/datly-studio/studio/reports/publish_guard"
-	capabilities "github.com/viant/datly-studio/studio/reports/store_capabilities"
 	"github.com/viant/datly/authoring/readerbuilder"
 	"github.com/viant/datly/exec"
 	rhandler "github.com/viant/datly/runtime/handler"
@@ -142,31 +140,9 @@ func (*inspectHandler) Exec(ctx context.Context, session xhandler.Session, input
 	if !ok || report == nil || report.Item == nil || report.Item.Id != input.ReportId || report.Item.OwnerId == "" {
 		return fmt.Errorf("report metadata reader returned %T without one matching row", value)
 	}
-	capInput := &capabilities.Input{}
-	capInput.SetReportId(input.ReportId)
-	capInput.SetSubject(input.Jwt.Subject)
-	value, err = invoker.InvokeComponent(ctx, exec.ComponentRequest{Target: target(reflect.TypeFor[capabilities.CapabilityComponent](), "capability", "GET", "/_studio/report-capabilities"), Input: capInput})
+	capability, err := reportcapability.ReadAuthoring(ctx, session, invoker, input.ReportId, input.Jwt.Subject, report.Item.OwnerId)
 	if err != nil {
 		return err
-	}
-	caps, ok := value.(*capabilities.Output)
-	if !ok || caps == nil || len(caps.Capabilities) != 1 || caps.Capabilities[0] == nil ||
-		caps.Capabilities[0].ReportId != input.ReportId || caps.Capabilities[0].OwnerId != report.Item.OwnerId {
-		return fmt.Errorf("report capability reader returned %T without one matching row", value)
-	}
-	capability := caps.Capabilities[0]
-	if capability.NamespaceRoles != nil && report.Item.OwnerId != input.Jwt.Subject {
-		roleCtx := ctx
-		if oauth.Bearer(roleCtx) == "" {
-			var header struct {
-				Authorization string `bind:"kind=header,in=Authorization"`
-			}
-			if err := session.Binder().Bind(ctx, &header); err != nil {
-				return err
-			}
-			roleCtx = oauth.WithBearer(ctx, strings.TrimPrefix(header.Authorization, "Bearer "))
-		}
-		reportcapability.ApplyNamespaceManager(roleCtx, input.Jwt.Subject, capability)
 	}
 	permissions := sdk.ReportCapabilities{CanView: capability.CanView,
 		CanRun: capability.CanRun, CanEdit: capability.CanEdit,

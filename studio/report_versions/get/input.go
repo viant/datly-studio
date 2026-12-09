@@ -11,7 +11,7 @@ import (
 type VersionGetInput struct {
 	NamespaceId *string             `json:"namespaceId,omitempty" parameter:"NamespaceId,kind=header,in=X-Studio-Namespace,dataType=*string,required=false"`
 	Jwt         *jwt.Claims         `codec:"JwtClaim" parameter:"Jwt,kind=header,in=Authorization,dataType=string,errorCode=401,required=true"`
-	Auth        *studioauth.Output  `parameter:"Auth,kind=component,in=GET:/v1/studio/auth/context,dataType=*github.com/viant/datly-studio/studio/auth/reader.Output,required=true" predicate:"handler,group=3,github.com/viant/datly-studio/studio/authorization.ReportVersionMetadataRead"`
+	Auth        *studioauth.Output  `parameter:"Auth,kind=component,in=GET:/v1/studio/auth/context,dataType=*github.com/viant/datly-studio/studio/auth/reader.Output,required=true" predicate:"handler,group=3,github.com/viant/datly-studio/studio/authorization.ReportVersionMetadataRead" predicate:"handler,group=4,github.com/viant/datly-studio/studio/authorization.ReportVersionRead"`
 	ReportId    string              `json:"reportId" parameter:"ReportId,kind=body,in=reportId,dataType=string,required=true" predicate:"equal,group=2,v,report_id"`
 	VersionNo   int                 `json:"versionNo" parameter:"VersionNo,kind=body,in=versionNo,dataType=int,required=true" predicate:"equal,group=2,v,version_no"`
 	Has         *VersionGetInputHas `json:"-" setMarker:"true" sqlx:"-" typeName:"VersionGetInputHas"`

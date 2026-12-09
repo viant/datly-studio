@@ -306,6 +306,9 @@ SELECT records.*,type(records,'Record') FROM (SELECT * FROM records) records`
 		checkIndexedReplay(t, db, httpHandler, jwt.Bearer(t, "owner"), source)
 	})
 	t.Run("derived cube HTTP input", func(t *testing.T) {
+		if _, err := business.ExecContext(ctx, "INSERT INTO records(id,name) VALUES(2,'second'),(3,'excluded')"); err != nil {
+			t.Fatal(err)
+		}
 		cube := `#package('github.com/viant/datly-studio/proof/records')
 #setting($_ = $connector('main'))
 #setting($_ = $route('/records','GET'))
@@ -321,12 +324,12 @@ GROUP BY r.id) records`
 		if _, err := db.ExecContext(ctx, "UPDATE component_versions SET authored_dql=?,generated_dql=? WHERE report_id='reader'", cube, cube); err != nil {
 			t.Fatal(err)
 		}
-		run := func(dimension string) *httptest.ResponseRecorder {
+		run := func(dimension string, recordIDs ...int) *httptest.ResponseRecorder {
 			raw, err := json.Marshal(map[string]any{
 				"reportId": "reader", "versionNo": 1,
 				"input": map[string]any{"cube": true, "input": map[string]any{
 					"dimensions": map[string]bool{dimension: true}, "measures": map[string]bool{"totalCount": true},
-					"filters": map[string][]int{"recordIds": {1}},
+					"filters": map[string][]int{"recordIds": recordIDs},
 				}},
 			})
 			if err != nil {
@@ -339,11 +342,26 @@ GROUP BY r.id) records`
 			httpHandler.ServeHTTP(response, req)
 			return response
 		}
-		valid := run("recordId")
-		if valid.Code != http.StatusOK || !strings.Contains(valid.Body.String(), `"totalCount":1`) {
-			t.Fatalf("cube integer filter: %d %s", valid.Code, valid.Body.String())
+		valid := run("recordId", 1, 2, 2)
+		var result struct {
+			Data struct {
+				Rows []struct {
+					RecordID int `json:"recordId"`
+					Total    int `json:"totalCount"`
+				} `json:"rows"`
+			} `json:"data"`
 		}
-		invalid := run("record_id")
+		if err := json.Unmarshal(valid.Body.Bytes(), &result); valid.Code != http.StatusOK || err != nil || len(result.Data.Rows) != 2 {
+			t.Fatalf("cube integer filter: %d %s (%v)", valid.Code, valid.Body.String(), err)
+		}
+		found := make(map[int]int)
+		for _, row := range result.Data.Rows {
+			found[row.RecordID] += row.Total
+		}
+		if found[1] != 1 || found[2] != 1 {
+			t.Fatalf("repeated IDs did not preserve the selected rows and counts: %s", valid.Body.String())
+		}
+		invalid := run("record_id", 1)
 		if invalid.Code != http.StatusBadRequest || !strings.Contains(invalid.Body.String(), "cube_input_contract_mismatch") ||
 			strings.Contains(invalid.Body.String(), "unknown field") {
 			t.Fatalf("safe cube diagnostic: %d %s", invalid.Code, invalid.Body.String())

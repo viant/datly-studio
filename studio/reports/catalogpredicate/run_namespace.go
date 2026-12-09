@@ -2,15 +2,15 @@ package catalogpredicate
 
 import (
 	"context"
+	"strings"
+
 	"github.com/viant/authz/oauth"
 	"github.com/viant/datly-studio/internal/namespacevisibility"
 	"github.com/viant/xdatly/connector"
 	xpredicate "github.com/viant/xdatly/predicate"
-	"strings"
 )
 
-// RunNamespaceRead adds namespace visibility to the private run-access reader.
-// The existing run permission remains independent of metadata view permission.
+// RunNamespaceRead checks run access and the selected authoring namespace.
 type RunNamespaceRead struct {
 	Input         any                `bind:"kind=input,required"`
 	NamespaceID   *string            `bind:"kind=header,in=X-Studio-Namespace"`
@@ -22,12 +22,34 @@ func (p *RunNamespaceRead) Compute(ctx context.Context, _ any) (*xpredicate.Crit
 	if err := ctx.Err(); err != nil {
 		return nil, err
 	}
-	if p.NamespaceID == nil {
-		return &xpredicate.Criteria{Expression: "1=1"}, nil
-	}
 	input, ok := p.Input.(interface{ NamespaceRunSubject() string })
 	if !ok {
 		return nil, forbidden("namespace run scope is unavailable")
 	}
-	return namespacevisibility.ComponentCriteria(oauth.WithBearer(ctx, strings.TrimPrefix(p.Authorization, "Bearer ")), p.Connectors, input.NamespaceRunSubject(), p.NamespaceID, "r.id")
+	subject := input.NamespaceRunSubject()
+	criteria := &xpredicate.Criteria{Expression: `(r.owner_id = ? OR EXISTS (
+    SELECT 1 FROM component_acl acl
+    WHERE acl.report_id = r.id
+      AND acl.subject_type = 'user'
+      AND acl.subject_id = ?
+      AND acl.can_run = TRUE
+  ))`, Placeholders: []any{subject, subject}}
+	// The published runtime's unscoped fallback keeps its direct run grants.
+	if p.NamespaceID == nil {
+		return criteria, nil
+	}
+	if p.Authorization != "" {
+		ctx = oauth.WithBearer(ctx, strings.TrimPrefix(p.Authorization, "Bearer "))
+	}
+	scope, err := namespacevisibility.ComponentCriteria(ctx, p.Connectors, subject, p.NamespaceID, "r.id")
+	if err != nil {
+		return nil, err
+	}
+	criteria, err = namespacevisibility.AddComponentManagers(ctx, p.Connectors, subject, "r.id", criteria)
+	if err != nil {
+		return nil, err
+	}
+	criteria.Expression = "(" + criteria.Expression + ") AND (" + scope.Expression + ")"
+	criteria.Placeholders = append(criteria.Placeholders, scope.Placeholders...)
+	return criteria, nil
 }

@@ -16,7 +16,7 @@
 
 #define($_ = $NamespaceId<*string>(header/X-Studio-Namespace).Optional())
 #define($_ = $Jwt<string,*jwt.Claims>(header/Authorization).Required().WithCodec(JwtClaim).WithStatusCode(401))
-#define($_ = $Auth<*studioauth.Output>(component/GET:/v1/studio/auth/context).Required().WithPredicate(3, 'handler', 'studioauthorization.ReportVersionMetadataRead'))
+#define($_ = $Auth<*studioauth.Output>(component/GET:/v1/studio/auth/context).Required().WithPredicate(3, 'handler', 'studioauthorization.ReportVersionMetadataRead').WithPredicate(4, 'handler', 'studioauthorization.ReportVersionRead'))
 #define($_ = $ReportId<string>(body/reportId).WithTag('json:"reportId"').Required())
 #define($_ = $Input<listoptions.Options>(body/input).WithTag('json:"input"').Optional())
 #define($_ = $Limit<int>(body/limit).WithTag('json:"-"').Optional().QuerySelector('version'))
