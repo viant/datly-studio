@@ -144,9 +144,10 @@ ETag. Driver and secret errors are returned as bounded failure evidence; the
 generic SDK fallback now applies the same redaction. SQLite and Docker MySQL
 signed HTTP/direct/BFF MCP checks pass, including denied editors and failed
 probe responses.
-Native `connectors.test_sql` finishes the connector SDK family. It requires
-verified edit access and an active connector, then compiles browser SQL as a
-bounded transient Datly reader. Its source-free runtime materialization uses
+Native `connectors.test_sql` runs a bounded, read-only Datly query against an
+active global connector. Explorer sends the selected namespace. Its owner or
+manager can run SQL there, and Studio administrators and existing connector
+editors retain their SQL access. Its source-free runtime materialization uses
 an explicit module authority, so a deployed binary does not need `go.mod`.
 SQLite and Docker MySQL signed HTTP/direct/BFF MCP tests pass, including
 invalid SQL and denied/draft connector cases. Driver details and DSNs are not

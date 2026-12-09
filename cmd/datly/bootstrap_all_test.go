@@ -688,6 +688,43 @@ SELECT wide.*, type(wide,'Row') FROM (SELECT * FROM STUDIO_WIDE_60) wide`
 	if bobSQL.Code != http.StatusForbidden {
 		t.Fatalf("non-editor SQL test status=%d body=%s", bobSQL.Code, bobSQL.Body.String())
 	}
+	t.Run("Explorer SQL accepts the selected namespace's manager", func(t *testing.T) {
+		create := func(body string) string {
+			t.Helper()
+			res := httptest.NewRecorder()
+			server.ServeHTTP(res, request("/v1/studio/sdk/namespaces.create", body))
+			var namespace struct{ NamespaceID string }
+			if res.Code != http.StatusOK || json.Unmarshal(res.Body.Bytes(), &namespace) != nil || namespace.NamespaceID == "" {
+				t.Fatalf("create query namespace status=%d body=%s", res.Code, res.Body.String())
+			}
+			return namespace.NamespaceID
+		}
+		managed := create(`{"name":"query.managed","title":"Managed queries","managerRoles":["QUERY_MANAGER"],"allowedRoles":["QUERY_VIEWER"]}`)
+		other := create(`{"name":"query.viewed","title":"Viewed queries","allowedRoles":["QUERY_MANAGER"]}`)
+		for _, tc := range []struct {
+			name, namespace, role, connector string
+			want                             int
+		}{
+			{"manager", managed, "QUERY_MANAGER", "main", http.StatusOK},
+			{"viewer", managed, "QUERY_VIEWER", "main", http.StatusForbidden},
+			{"other namespace", other, "QUERY_MANAGER", "main", http.StatusForbidden},
+			{"invalid selection", "query-managed", "QUERY_MANAGER", "main", http.StatusBadRequest},
+			{"namespace-private key", managed, "QUERY_MANAGER", "scoped:" + other + ":main", http.StatusNotFound},
+		} {
+			t.Run(tc.name, func(t *testing.T) {
+				body := fmt.Sprintf(`{"name":%q,"input":{"sql":"SELECT 42 AS result"}}`, tc.connector)
+				req := request("/v1/studio/sdk/connectors.test_sql", body)
+				req.Header.Set("Authorization", "Bearer "+bobToken)
+				req.Header.Set("X-Studio-Namespace", tc.namespace)
+				provider := namespaceAdminProvider{facts: resourceaccess.Facts{Subject: "bob", Issuer: "https://idp.viantinc.com", Tenant: "test", Roles: []string{tc.role}, ValidUntil: time.Now().Add(time.Minute)}}
+				res := httptest.NewRecorder()
+				server.ServeHTTP(res, req.WithContext(accessprovider.WithProvider(req.Context(), provider)))
+				if res.Code != tc.want || (tc.want == http.StatusOK && !strings.Contains(res.Body.String(), `"result":42`)) || strings.Contains(res.Body.String(), dsn) {
+					t.Fatalf("SQL status=%d, want %d, body=%s", res.Code, tc.want, res.Body.String())
+				}
+			})
+		}
+	})
 	t.Run("verified Studio administrator can run SQL across connector ownership", func(t *testing.T) {
 		t.Setenv("STUDIO_NAMESPACE_ADMIN_ROLE", "ROLE_DATASTUDIO_ADMIN")
 		const sqlPath = "/v1/studio/sdk/connectors.test_sql"
@@ -1796,7 +1833,7 @@ FROM (SELECT status,COUNT(*) AS product_count FROM components GROUP BY status) s
 			t.Fatalf("internal report create child %s %s became public", child.method, child.path)
 		}
 	}
-	mcpCall := func(endpoint, bearer string, cookie *http.Cookie, method, name string, arguments map[string]any) (int, []byte) {
+	mcpCall := func(endpoint, bearer string, cookie *http.Cookie, method, name string, arguments map[string]any, namespace ...string) (int, []byte) {
 		t.Helper()
 		params := map[string]any{"_meta": map[string]any{
 			"io.modelcontextprotocol/protocolVersion":    mcpschema.LatestProtocolVersion,
@@ -1832,6 +1869,9 @@ FROM (SELECT status,COUNT(*) AS product_count FROM components GROUP BY status) s
 		}
 		if cookie != nil {
 			req.AddCookie(cookie)
+		}
+		if len(namespace) > 0 {
+			req.Header.Set("X-Studio-Namespace", namespace[0])
 		}
 		req.Header.Set("Mcp-Protocol-Version", mcpschema.LatestProtocolVersion)
 		req.Header.Set("Mcp-Method", method)
@@ -2491,6 +2531,26 @@ FROM (SELECT status,COUNT(*) AS product_count FROM components GROUP BY status) s
 	}
 	bff := httptest.NewServer(proxy)
 	defer bff.Close()
+	t.Run("browser Explorer SQL uses the signed-in namespace owner", func(t *testing.T) {
+		create := request("/v1/studio/sdk/namespaces.create", `{"name":"query.browser","title":"Browser queries"}`)
+		create.Header.Set("Authorization", "Bearer "+bobToken)
+		res := httptest.NewRecorder()
+		server.ServeHTTP(res, create)
+		var namespace struct{ NamespaceID string }
+		if res.Code != http.StatusOK || json.Unmarshal(res.Body.Bytes(), &namespace) != nil || namespace.NamespaceID == "" {
+			t.Fatalf("create browser query namespace status=%d body=%s", res.Code, res.Body.String())
+		}
+		browserSession, _, _, err := sessions.Exchange(ctx, bobToken)
+		if err != nil {
+			t.Fatal(err)
+		}
+		cookie := &http.Cookie{Name: bffauth.DefaultCookieName, Value: browserSession}
+		input := map[string]any{"name": "main", "namespaceId": namespace.NamespaceID, "input": map[string]any{"sql": "SELECT 42 AS result"}}
+		status, body := mcpCall(bff.URL+"/v1/studio/sdk-mcp/mcp", "", cookie, "tools/call", "studio.sdk.connectors.test_sql", input, namespace.NamespaceID)
+		if status != http.StatusOK || bytes.Contains(body, []byte(`"isError":true`)) || !bytes.Contains(body, []byte(`"result":42`)) {
+			t.Fatalf("browser query status=%d body=%s", status, body)
+		}
+	})
 	status, body = mcpCall(bff.URL+"/v1/studio/sdk-mcp/mcp", "", &http.Cookie{Name: bffauth.DefaultCookieName, Value: id}, "tools/list", "", nil)
 	if status != http.StatusOK {
 		t.Fatalf("BFF-proxied static MCP tools/list status=%d body=%s", status, body)

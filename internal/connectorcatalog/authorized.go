@@ -8,6 +8,7 @@ import (
 
 	"github.com/viant/authz/oauth"
 	"github.com/viant/datly-studio/internal/connectorkey"
+	"github.com/viant/datly-studio/internal/namespaceaccess"
 	"github.com/viant/datly-studio/internal/namespacevisibility"
 	"github.com/viant/datly-studio/internal/publisherguard"
 	"github.com/viant/datly-studio/sdk"
@@ -15,6 +16,7 @@ import (
 	connectorget "github.com/viant/datly-studio/studio/connectors/get"
 	access "github.com/viant/datly-studio/studio/connectors/store_access"
 	stored "github.com/viant/datly-studio/studio/connectors/store_catalog"
+	namespaces "github.com/viant/datly-studio/studio/namespaces/store_read"
 	"github.com/viant/datly/exec"
 	"github.com/viant/datly/spec"
 	"github.com/viant/scy/auth/jwt"
@@ -33,22 +35,22 @@ const (
 // public connector read authorizes the verified principal. The private
 // catalog is independently scoped to that principal.
 func Authorized(ctx context.Context, session xhandler.Session, claims *jwt.Claims, auth *studioauth.Output, name string) (*sdk.Connector, error) {
-	return resolve(ctx, session, claims, auth, name, browseSchema)
+	return resolve(ctx, session, claims, auth, name, browseSchema, nil)
 }
 
 // ForProbe additionally requires connector edit permission and permits draft
 // connectors so a successful test can precede activation.
 func ForProbe(ctx context.Context, session xhandler.Session, claims *jwt.Claims, auth *studioauth.Output, name string) (*sdk.Connector, error) {
-	return resolve(ctx, session, claims, auth, name, testConnectivity)
+	return resolve(ctx, session, claims, auth, name, testConnectivity, nil)
 }
 
-// ForSQL admits verified Studio administrators and callers with the existing
-// connector edit grant. A component run grant applies to that component only.
-func ForSQL(ctx context.Context, session xhandler.Session, claims *jwt.Claims, auth *studioauth.Output, name string) (*sdk.Connector, error) {
-	return resolve(ctx, session, claims, auth, name, executeSQL)
+// ForSQL authorizes a global connector for the selected namespace's managers,
+// Studio administrators, or callers with the existing connector edit grant.
+func ForSQL(ctx context.Context, session xhandler.Session, claims *jwt.Claims, auth *studioauth.Output, name string, namespaceID *string) (*sdk.Connector, error) {
+	return resolve(ctx, session, claims, auth, name, executeSQL, namespaceID)
 }
 
-func resolve(ctx context.Context, session xhandler.Session, claims *jwt.Claims, auth *studioauth.Output, name string, operation connectorOperation) (*sdk.Connector, error) {
+func resolve(ctx context.Context, session xhandler.Session, claims *jwt.Claims, auth *studioauth.Output, name string, operation connectorOperation, namespaceID *string) (*sdk.Connector, error) {
 	if claims == nil || auth == nil || auth.Auth == nil || claims.Subject == "" || auth.Auth.Subject != claims.Subject {
 		return nil, publisherguard.PublicError(403, "verified Studio principal is required")
 	}
@@ -66,15 +68,25 @@ func resolve(ctx context.Context, session xhandler.Session, claims *jwt.Claims, 
 	if !found || !ok {
 		return nil, fmt.Errorf("Datly component invoker is unavailable")
 	}
-	sqlAdmin := false
+	allowGlobalSQL := false
 	if operation == executeSQL {
+		if namespaceID != nil && namespaceaccess.ValidateResourceOwnership(*namespaceID, "") != nil {
+			return nil, publisherguard.PublicError(400, "A valid namespace selection is required")
+		}
 		ctx, err = withBearer(ctx, session)
 		if err != nil {
 			return nil, err
 		}
-		sqlAdmin = namespacevisibility.IsAdministrator(ctx, claims.Subject)
+		allowGlobalSQL = namespacevisibility.IsAdministrator(ctx, claims.Subject)
+		if !allowGlobalSQL && namespaceID != nil {
+			row, err := namespaces.VisibleActive(ctx, invoker, claims.Subject, *namespaceID)
+			if err != nil {
+				return nil, err
+			}
+			allowGlobalSQL = row != nil && namespacevisibility.CanManage(ctx, claims.Subject, row.OwnerId, row.AllowedRolesJson)
+		}
 	}
-	if operation == testConnectivity || (operation == executeSQL && !sqlAdmin) {
+	if operation == testConnectivity || (operation == executeSQL && !allowGlobalSQL) {
 		guard := &access.Input{}
 		guard.SetName(name)
 		guard.SetSubject(claims.Subject)
@@ -89,7 +101,7 @@ func resolve(ctx context.Context, session xhandler.Session, claims *jwt.Claims, 
 		}
 	}
 	var visible *connectorget.Connector
-	if sqlAdmin {
+	if allowGlobalSQL {
 		if connectorkey.ValidateName(name) != nil {
 			return nil, publisherguard.PublicError(404, "connector not found")
 		}
@@ -122,9 +134,8 @@ func resolve(ctx context.Context, session xhandler.Session, claims *jwt.Claims, 
 	read.SetOwnerId("")
 	read.SetDriver("")
 	read.SetSubject(claims.Subject)
-	// The verified administrator decision admits this exact global binding.
-	// Other callers still resolve the same connector through its own grant.
-	read.SetScoped(!sqlAdmin)
+	// A SQL grant applies to the exact global binding only.
+	read.SetScoped(!allowGlobalSQL)
 	read.SetPageLimit(2)
 	read.SetPageOffset(0)
 	value, err = invoker.InvokeComponent(ctx, exec.ComponentRequest{Target: target(reflect.TypeFor[stored.ConnectorComponent](), "connector", "GET", "/_studio/connector-store/catalog"), Input: read})
@@ -132,14 +143,14 @@ func resolve(ctx context.Context, session xhandler.Session, claims *jwt.Claims, 
 		return nil, err
 	}
 	page, ok := value.(*stored.Output)
-	if sqlAdmin && ok && page != nil && len(page.Connectors) == 0 {
+	if allowGlobalSQL && ok && page != nil && len(page.Connectors) == 0 {
 		return nil, publisherguard.PublicError(404, "connector not found")
 	}
 	if !ok || page == nil || len(page.Connectors) != 1 || page.Connectors[0] == nil {
 		return nil, fmt.Errorf("connector private catalog returned %T without one matching row", value)
 	}
 	row := page.Connectors[0]
-	if row.Name != name || (visible != nil && (row.OwnerId != visible.OwnerId || row.Driver != visible.Driver || row.Status != visible.Status)) {
+	if row.ScopeId != "" || row.Name != name || (visible != nil && (row.OwnerId != visible.OwnerId || row.Driver != visible.Driver || row.Status != visible.Status)) {
 		return nil, fmt.Errorf("connector private catalog identity changed")
 	}
 	connector := &sdk.Connector{Name: row.Name, Driver: row.Driver, OwnerID: row.OwnerId, Status: row.Status,

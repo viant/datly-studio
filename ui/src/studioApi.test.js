@@ -984,6 +984,23 @@ test('connector SQL errors retain native provider details over HTTP and MCP',asy
  await assert.rejects(mcp.fetchMCPDataSource({backend:{kind:'mcp_tool',method:'studio.sdk.connectors.test_sql'}},{name:'metadata',input:{sql:'SELECT * FROM missing_table'}}),error=>{assert.equal(error.message,payload.message);assert.deepEqual(error.providerError,detail);return true;});
 });
 
+test('Explorer SQL sends the selected namespace without scoping global connector discovery', async () => {
+ const selected = 'a'.repeat(64);
+ const calls = [];
+ const api = new StudioAPI({ mode: 'authenticated', apiBaseURL: 'https://studio.example', authentication: { mode: 'bff' } }, {
+  nativeCallTool: async (name, args, options) => {
+   calls.push({ name, args, headers: options.headers });
+   return {};
+  },
+ });
+ api.setNamespace(selected);
+ await api.fetchMCPDataSource({ backend: { kind: 'mcp_tool', method: 'studio.sdk.connectors.list' } }, { status: 'active' });
+ await api.fetchMCPDataSource({ backend: { kind: 'mcp_tool', method: 'studio.sdk.connectors.test_sql' } }, { name: 'warehouse', input: { sql: 'SELECT 1' } });
+ assert.equal(calls[0].headers['X-Studio-Namespace'], undefined);
+ assert.equal(calls[1].headers['X-Studio-Namespace'], selected);
+ assert.equal(calls[1].args.namespaceId, selected);
+});
+
 test('predicate handler lookup carries the selected namespace and supports unscoped recovery',async()=>{
  const calls=[];
  const api=new StudioAPI({mode:'authenticated',apiBaseURL:'https://studio.example',authentication:{mode:'bff'}},{nativeCallTool:async()=>({}),fetcher:async()=>new Response('{}')});
