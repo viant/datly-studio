@@ -25,6 +25,7 @@ import (
 	"github.com/viant/datly-studio/app/hostconfig"
 	"github.com/viant/datly-studio/app/studioapi"
 	"github.com/viant/datly-studio/audit"
+	"github.com/viant/datly-studio/internal/namespaceroles"
 	"github.com/viant/datly-studio/internal/runtimeadmin"
 	"github.com/viant/datly-studio/runtime/accessprovider"
 	studiocodecs "github.com/viant/datly-studio/runtime/codecs"
@@ -168,13 +169,18 @@ func Serve(parent context.Context, config *hostconfig.Config, options Options) e
 		return errors.New("Studio host identity provider is required")
 	}
 	viewerRole := "AUDIT_VIEWER"
-	if config.Audit != nil && config.Audit.ViewerRole != "" {
-		viewerRole = config.Audit.ViewerRole
+	var additionalViewerRoles []string
+	if config.Audit != nil {
+		if config.Audit.ViewerRole != "" {
+			viewerRole = config.Audit.ViewerRole
+		}
+		additionalViewerRoles = config.Audit.AdditionalViewerRoles
 	}
-	if viewerRole == "*" || strings.TrimSpace(viewerRole) != viewerRole {
-		return errors.New("Audit.ViewerRole must be an exact role name")
+	viewerRoles := append([]string{viewerRole}, additionalViewerRoles...)
+	if err := (namespaceroles.Grants{Manage: viewerRoles}).Validate(); err != nil {
+		return fmt.Errorf("Audit viewer roles must be distinct, exact nonempty role names: %w", err)
 	}
-	auditService := &audit.Service{DB: db, Provider: provider, ViewerRole: viewerRole}
+	auditService := &audit.Service{DB: db, Provider: provider, ViewerRole: viewerRole, AdditionalViewerRoles: additionalViewerRoles}
 	defer auditService.Close(context.Background())
 	auditService.Logger = audit.New(audit.Config{Enabled: true, Sanitize: audit.RedactJSON, Identity: auditService.Identity, Policy: auditService.Policy,
 		OnError: func(error) { fmt.Fprintln(options.Diagnostics, "MCP audit persistence failed") }, OnDrop: func() { fmt.Fprintln(options.Diagnostics, "MCP audit queue full") }}, &audit.SQLSink{DB: db})

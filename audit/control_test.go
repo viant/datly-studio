@@ -45,7 +45,7 @@ func TestScopedAuditControls(t *testing.T) {
 		}
 	}
 	p := &syntheticProvider{subject: "manager", roles: []string{"E2E_MANAGER"}}
-	s := &Service{DB: db, Provider: p, ViewerRole: "E2E_AUDIT_VIEWER"}
+	s := &Service{DB: db, Provider: p, ViewerRole: "E2E_AUDIT_VIEWER", AdditionalViewerRoles: []string{"E2E_OPERATIONS_ADMIN"}}
 	ctx := context.Background()
 	scope := Scope{NamespaceID: "ns"}
 	status, e := s.Configure(ctx, scope, false)
@@ -69,6 +69,17 @@ func TestScopedAuditControls(t *testing.T) {
 	}
 	if _, e = s.List(ctx, Filter{NamespaceID: "other"}); !errors.Is(e, ErrForbidden) {
 		t.Fatal("cross-namespace audit disclosure", e)
+	}
+	p.roles = []string{"E2E_OPERATIONS_ADMIN"}
+	if _, e = s.List(ctx, Filter{NamespaceID: "ns"}); !errors.Is(e, ErrForbidden) {
+		t.Fatal("additional audit role bypassed namespace visibility", e)
+	}
+	p.roles = append(p.roles, "E2E_VIEWER")
+	if _, e = s.List(ctx, Filter{NamespaceID: "ns"}); e != nil {
+		t.Fatal("additional audit role could not view audit events", e)
+	}
+	if _, e = s.Configure(ctx, scope, false); !errors.Is(e, ErrForbidden) {
+		t.Fatal("additional audit role changed capture settings", e)
 	}
 	p.subject = "tool-manager"
 	p.roles = []string{"E2E_TOOL_MANAGER"}

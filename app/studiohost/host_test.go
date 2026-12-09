@@ -86,7 +86,7 @@ func TestOneProcessHost(t *testing.T) {
 	document["JWTClaims"].(map[string]any)["SkipAudienceCheck"] = skipAudience
 	// Connection export must never decrypt or read its SCY reference. This
 	// deliberately absent file is unrelated to the browser's login client.
-	document["Audit"] = map[string]any{"ViewerRole": "E2E_AUDIT_VIEWER"}
+	document["Audit"] = map[string]any{"ViewerRole": "E2E_AUDIT_VIEWER", "AdditionalViewerRoles": []string{"E2E_OPERATIONS_ADMIN"}}
 	document["WarmupOperationTimeout"] = "15m"
 	document["Caches"] = map[string]any{"shared-storage": map[string]any{"Enabled": true, "Location": filepath.Join(dir, "cache"), "TTL": "1m"}}
 	document["Logging"] = map[string]any{"EnableAudit": true, "EnableTracing": true, "IncludeSQL": false}
@@ -565,6 +565,14 @@ func TestOneProcessHost(t *testing.T) {
 	csvResult := callNative("tools/call", map[string]any{"name": "studio.sdk.audit.export", "arguments": map[string]any{"namespaceId": strings.Repeat("a", 64), "filter": map[string]any{"toolName": "audit.configuration"}}})
 	if bytes.Contains(csvResult, []byte(`"isError":true`)) || !bytes.Contains(csvResult, []byte(`"mediaType":"text/csv; charset=utf-8"`)) || !bytes.Contains(csvResult, []byte(`"archive":`)) {
 		t.Fatalf("CSV export MCP: %s", csvResult)
+	}
+	bearer, err = jwtlib.NewWithClaims(jwtlib.SigningMethodRS256, jwtlib.MapClaims{"iss": "https://synthetic.example", "aud": "studio", "sub": "synthetic-owner", "exp": time.Now().Add(time.Minute).Unix(), "tenant": "studio", "user_id": 1, "roles": []string{"E2E_OPERATIONS_ADMIN"}}).SignedString(private)
+	if err != nil {
+		t.Fatal(err)
+	}
+	auditResult := callNative("tools/call", map[string]any{"name": "studio.sdk.audit.list", "arguments": map[string]any{"namespaceId": strings.Repeat("a", 64), "filter": map[string]any{"toolName": "audit.configuration"}}})
+	if bytes.Contains(auditResult, []byte(`"isError":true`)) || !bytes.Contains(auditResult, []byte(`"toolName":"audit.configuration"`)) {
+		t.Fatalf("additional audit viewer role could not read the namespace audit over MCP: %s", auditResult)
 	}
 	bearer = ownerBearer
 	deniedCSV := callNative("tools/call", map[string]any{"name": "studio.sdk.audit.export", "arguments": map[string]any{"namespaceId": strings.Repeat("a", 64)}})

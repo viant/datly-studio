@@ -25,8 +25,9 @@ not silently alter them.
   spreadsheet formula cells. Exports cap at
   10,000 rows / 8 MiB and return `truncated` plus `nextId` for continuation.
   The Audit window’s **Export CSV** button downloads the returned file.
-- `studio.sdk.audit.list` requires the independent exact role configured as
-  `Audit.ViewerRole`, default `AUDIT_VIEWER`, plus access to the selected namespace.
+- `studio.sdk.audit.list` requires an exact match to `Audit.ViewerRole`, which
+  defaults to `AUDIT_VIEWER`, or an entry in `Audit.AdditionalViewerRoles`.
+  The caller also needs access to the selected namespace.
   Management alone does not grant payload access. Audit viewing alone does not
   grant permission to change capture. An unscoped request reads only unscoped
   admin events, never other namespaces.

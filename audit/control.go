@@ -25,14 +25,15 @@ import (
 // Service owns the audit infrastructure and its trusted identity provider.
 // No global toggle is exposed: management is always scoped to a resource.
 type Service struct {
-	DB         *sql.DB
-	Provider   authz.Provider
-	ViewerRole string
-	Logger     *Logger
-	mu         sync.Mutex
-	queryOnce  sync.Once
-	queryStore *auditstore.Store
-	queryErr   error
+	DB                    *sql.DB
+	Provider              authz.Provider
+	ViewerRole            string
+	AdditionalViewerRoles []string
+	Logger                *Logger
+	mu                    sync.Mutex
+	queryOnce             sync.Once
+	queryStore            *auditstore.Store
+	queryErr              error
 }
 type serviceKey struct{}
 
@@ -101,7 +102,15 @@ func (s *Service) facts(ctx context.Context) (authz.Facts, error) {
 	return facts, nil
 }
 func (s *Service) viewer(f authz.Facts) bool {
-	return s.ViewerRole != "" && s.ViewerRole != "*" && namespaceroles.Matches([]string{s.ViewerRole}, f.Roles)
+	if s.ViewerRole != "*" && namespaceroles.Matches([]string{s.ViewerRole}, f.Roles) {
+		return true
+	}
+	for _, role := range s.AdditionalViewerRoles {
+		if role != "*" && namespaceroles.Matches([]string{role}, f.Roles) {
+			return true
+		}
+	}
+	return false
 }
 
 // Identity uses verified provider facts, never unverified JWT payloads.
@@ -153,7 +162,11 @@ func (s *Service) control(ctx context.Context, scope Scope) (*controlread.AuditS
 }
 
 func (s *Service) setting(ctx context.Context, scope Scope, facts authz.Facts) (Setting, error) {
-	result := Setting{Scope: scope, Enabled: true, Effective: true, ViewerRole: s.ViewerRole, CanView: s.viewer(facts)}
+	viewerRole := s.ViewerRole
+	if len(s.AdditionalViewerRoles) != 0 {
+		viewerRole = strings.Join(append([]string{viewerRole}, s.AdditionalViewerRoles...), " or ")
+	}
+	result := Setting{Scope: scope, Enabled: true, Effective: true, ViewerRole: viewerRole, CanView: s.viewer(facts)}
 	if scope.NamespaceID == "" || len(scope.ToolName) > 255 || len(scope.ComponentID) > 64 {
 		return result, ErrInvalid
 	}

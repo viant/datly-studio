@@ -33,7 +33,8 @@ type Login struct {
 }
 
 type Audit struct {
-	ViewerRole string
+	ViewerRole            string
+	AdditionalViewerRoles []string
 }
 
 type Config struct {
