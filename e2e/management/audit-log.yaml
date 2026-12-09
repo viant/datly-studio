@@ -34,7 +34,7 @@ pipeline:
       - expect(page.getByLabel("Namespace audit enabled")).toBeEnabled(15000)
       - expect(page.getByText("Reading audit events requires the E2E_AUDIT_VIEWER role.")).toBeVisible(15000)
       - expect(page.getByText("No audit events")).toHaveCount(0,15000)
-      - page.locator("label[for='enabled']").click()
+      - page.getByLabel("Namespace audit enabled").uncheck()
       - page.getByRole("button", "Save audit setting").click()
       - expect(page.getByText("Audit setting saved.")).toBeVisible(15000)
   disabledPersisted:
@@ -50,7 +50,7 @@ pipeline:
     browser: chrome
     failureArtifacts: {directory: '${runDir}/artifacts/audit'}
     commands:
-      - page.locator("label[for='enabled']").click()
+      - page.getByLabel("Namespace audit enabled").check()
       - page.getByRole("button", "Save audit setting").click()
       - expect(page.getByText("Audit setting saved.")).toBeVisible(15000)
   componentFlagInUI:
@@ -63,7 +63,7 @@ pipeline:
       - page.locator("xpath://aside[contains(@class,'studio-sidebar')]//button[normalize-space(.)='Components']").click()
       - page.getByRole("button", "Component audit settings").click()
       - expect(page.getByLabel("Audit enabled")).toBeEnabled(15000)
-      - page.locator("label[for='enabled']").click()
+      - page.getByLabel("Audit enabled").uncheck()
       - page.getByRole("button", "Save audit setting").click()
       - expect(page.getByLabel("Outcome")).toHaveValue("Auditing disabled for this component or namespace.",15000)
       - page.locator("xpath://div[contains(@class,'bp6-dialog-footer')]//button[normalize-space(.)='Close']").click()
@@ -97,7 +97,7 @@ pipeline:
       - page.getByRole("button", "Sign in").click()
       - page.getByLabel("Current namespace").selectOption("${namespace.StructuredContent.namespaceId}")
       - page.locator("xpath://aside[contains(@class,'studio-sidebar')]//button[normalize-space(.)='Audit log']").click()
-      - expect(page.getByLabel("Namespace audit enabled")).toHaveAttribute("disabled","true",15000)
+      - expect(page.getByLabel("Namespace audit enabled")).toBeDisabled(15000)
       - page.getByLabel("From").fill("${auditDate} 00:00")
       - page.getByLabel("To").fill("${auditDate} 23:59")
       - page.getByLabel("Tool name").fill("audit.configuration")
