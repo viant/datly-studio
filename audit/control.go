@@ -48,7 +48,8 @@ type Scope struct {
 	ToolName    string `json:"toolName,omitempty"`
 }
 type Setting struct {
-	snapshot *controlread.AuditScope
+	snapshot      *controlread.AuditScope
+	parentEnabled bool
 	Scope
 	Enabled    bool   `json:"enabled"`
 	Effective  bool   `json:"effective"`
@@ -166,7 +167,7 @@ func (s *Service) setting(ctx context.Context, scope Scope, facts authz.Facts) (
 	if len(s.AdditionalViewerRoles) != 0 {
 		viewerRole = strings.Join(append([]string{viewerRole}, s.AdditionalViewerRoles...), " or ")
 	}
-	result := Setting{Scope: scope, Enabled: true, Effective: true, ViewerRole: viewerRole, CanView: s.viewer(facts)}
+	result := Setting{Scope: scope, Enabled: true, Effective: true, ViewerRole: viewerRole, CanView: s.viewer(facts), parentEnabled: true}
 	if scope.NamespaceID == "" || len(scope.ToolName) > 255 || len(scope.ComponentID) > 64 {
 		return result, ErrInvalid
 	}
@@ -247,12 +248,14 @@ func (s *Service) setting(ctx context.Context, scope Scope, facts authz.Facts) (
 	return result, nil
 }
 func (s *Service) Status(ctx context.Context, scope Scope) (Setting, error) {
+		result.parentEnabled = data.AuditEnabled
 	f, e := s.facts(ctx)
 	if e != nil {
 		return Setting{}, e
 	}
 	return s.setting(ctx, scope, f)
 }
+		result.parentEnabled = result.Effective
 func (s *Service) Configure(ctx context.Context, scope Scope, enabled bool) (Setting, error) {
 	facts, err := s.facts(ctx)
 	if err != nil {
@@ -312,7 +315,11 @@ func (s *Service) Configure(ctx context.Context, scope Scope, enabled bool) (Set
 	if s.Logger != nil {
 		s.Logger.enqueue(Record{Identity: Identity{Subject: facts.Subject, NamespaceID: scope.NamespaceID, ComponentID: current.ComponentID}, ToolName: "audit.configuration", StartedAt: now, Status: fmt.Sprintf("enabled=%t", enabled), RequestBody: []byte(fmt.Sprintf(`{"toolName":%q,"enabled":%t}`, scope.ToolName, enabled))})
 	}
-	return s.setting(ctx, scope, facts)
+	// Return the successful write with the already checked parent scope.
+	// A repeat read in this invocation can still observe the pre-write value.
+	current.Enabled = enabled
+	current.Effective = current.parentEnabled && enabled
+	return current, nil
 }
 func (s *Service) List(ctx context.Context, filter Filter) (Page, error) {
 	page := Page{Items: []Event{}}

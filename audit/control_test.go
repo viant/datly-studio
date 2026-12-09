@@ -55,9 +55,13 @@ func TestScopedAuditControls(t *testing.T) {
 	if _, e = s.List(ctx, Filter{NamespaceID: "ns"}); !errors.Is(e, ErrForbidden) {
 		t.Fatal("manager must not read audit", e)
 	}
-	_, e = s.Configure(ctx, scope, true)
-	if e != nil {
-		t.Fatal(e)
+	status, e = s.Configure(ctx, Scope{NamespaceID: "ns", ComponentID: "component"}, true)
+	if e != nil || !status.Enabled || status.Effective {
+		t.Fatalf("component enable under disabled namespace: %+v %v", status, e)
+	}
+	status, e = s.Configure(ctx, scope, true)
+	if e != nil || !status.Enabled || !status.Effective {
+		t.Fatalf("namespace enable receipt: %+v %v", status, e)
 	}
 	p.subject = "viewer"
 	p.roles = []string{"E2E_VIEWER", "E2E_AUDIT_VIEWER"}
@@ -83,14 +87,20 @@ func TestScopedAuditControls(t *testing.T) {
 	}
 	p.subject = "tool-manager"
 	p.roles = []string{"E2E_TOOL_MANAGER"}
-	if _, e = s.Configure(ctx, Scope{NamespaceID: "ns", ComponentID: "component"}, false); e != nil {
-		t.Fatal("tool manager", e)
+	status, e = s.Configure(ctx, Scope{NamespaceID: "ns", ComponentID: "component"}, false)
+	if e != nil || status.Enabled || status.Effective {
+		t.Fatalf("component disable receipt: %+v %v", status, e)
 	}
 	request := httptest.NewRequest("POST", "/mcp", nil)
 	request.Header.Set("X-Studio-Namespace", "ns")
 	identity := Identity{}
 	if s.Policy(request, "example.read", &identity) || identity.ComponentID != "component" {
 		t.Fatal("component opt out was ignored", identity)
+	}
+	toolScope := Scope{NamespaceID: "ns", ToolName: "example.read"}
+	status, e = s.Configure(ctx, toolScope, true)
+	if e != nil || !status.Enabled || status.Effective {
+		t.Fatalf("tool enable under disabled component: %+v %v", status, e)
 	}
 	if _, e = s.Configure(ctx, scope, false); !errors.Is(e, ErrForbidden) {
 		t.Fatal("tool manager changed namespace", e)
@@ -99,10 +109,9 @@ func TestScopedAuditControls(t *testing.T) {
 	if e != nil {
 		t.Fatal(e)
 	}
-	toolScope := Scope{NamespaceID: "ns", ToolName: "example.read"}
-	_, e = s.Configure(ctx, toolScope, false)
-	if e != nil {
-		t.Fatal(e)
+	status, e = s.Configure(ctx, toolScope, false)
+	if e != nil || status.Enabled || status.Effective {
+		t.Fatalf("tool disable receipt: %+v %v", status, e)
 	}
 	if s.Policy(request, "example.read", &Identity{}) {
 		t.Fatal("tool opt out was ignored")
