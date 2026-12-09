@@ -93,11 +93,23 @@ var ErrForbidden = errors.New("audit access denied")
 var ErrInvalid = errors.New("invalid audit scope or filter")
 
 func (s *Service) facts(ctx context.Context) (authz.Facts, error) {
+	if err := ctx.Err(); err != nil {
+		return authz.Facts{}, err
+	}
 	if s.Provider == nil {
-		return authz.Facts{}, ErrForbidden
+		return authz.Facts{}, authz.ErrUnavailable
 	}
 	facts, err := s.Provider.Resolve(ctx)
-	if err != nil || facts.Subject == "" || facts.Issuer == "" || !facts.ValidUntil.After(time.Now()) {
+	if ctxErr := ctx.Err(); ctxErr != nil {
+		return authz.Facts{}, ctxErr
+	}
+	if err != nil {
+		if errors.Is(err, authz.ErrDenied) {
+			return authz.Facts{}, errors.Join(ErrForbidden, err)
+		}
+		return authz.Facts{}, err
+	}
+	if facts.Subject == "" || facts.Issuer == "" || !facts.ValidUntil.After(time.Now()) {
 		return authz.Facts{}, ErrForbidden
 	}
 	return facts, nil
@@ -236,26 +248,26 @@ func (s *Service) setting(ctx context.Context, scope Scope, facts authz.Facts) (
 			}
 		}
 		result.Enabled = selected.AuditEnabled
+		result.parentEnabled = data.AuditEnabled
 		result.Effective = result.Effective && selected.AuditEnabled
 	}
 	if !visible && !result.CanManage {
 		return result, ErrForbidden
 	}
 	if scope.ToolName != "" {
+		result.parentEnabled = result.Effective
 		result.Enabled = data.ToolSetting == nil || data.ToolSetting.Enabled
 		result.Effective = result.Effective && result.Enabled
 	}
 	return result, nil
 }
 func (s *Service) Status(ctx context.Context, scope Scope) (Setting, error) {
-		result.parentEnabled = data.AuditEnabled
 	f, e := s.facts(ctx)
 	if e != nil {
 		return Setting{}, e
 	}
 	return s.setting(ctx, scope, f)
 }
-		result.parentEnabled = result.Effective
 func (s *Service) Configure(ctx context.Context, scope Scope, enabled bool) (Setting, error) {
 	facts, err := s.facts(ctx)
 	if err != nil {
@@ -324,7 +336,10 @@ func (s *Service) Configure(ctx context.Context, scope Scope, enabled bool) (Set
 func (s *Service) List(ctx context.Context, filter Filter) (Page, error) {
 	page := Page{Items: []Event{}}
 	facts, err := s.facts(ctx)
-	if err != nil || !s.viewer(facts) {
+	if err != nil {
+		return page, err
+	}
+	if !s.viewer(facts) {
 		return page, ErrForbidden
 	}
 	if filter.NamespaceID != "" {

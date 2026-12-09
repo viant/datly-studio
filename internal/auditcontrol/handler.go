@@ -97,13 +97,19 @@ func (h *Handler) Exec(ctx context.Context, session xhandler.Session, input *Inp
 		result.Failed = page.Failed
 	}
 	if errors.Is(err, audit.ErrForbidden) {
-		return publisherguard.PublicError(403, "Audit permission is required")
+		return publisherguard.PublicError(403, "Audit permission is required", err)
 	}
 	if errors.Is(err, audit.ErrInvalid) {
-		return publisherguard.PublicError(400, "Invalid audit scope or filter")
+		return publisherguard.PublicError(400, "Invalid audit scope or filter", err)
+	}
+	if errors.Is(err, context.Canceled) {
+		return publisherguard.PublicError(499, "Audit operation was canceled", err)
+	}
+	if errors.Is(err, context.DeadlineExceeded) {
+		return publisherguard.PublicError(504, "Audit operation timed out", err)
 	}
 	if err != nil {
-		return publisherguard.PublicError(503, "Audit operation is unavailable")
+		return publisherguard.PublicError(503, "Audit operation is unavailable", err)
 	}
 	output.Response = result
 	return nil
