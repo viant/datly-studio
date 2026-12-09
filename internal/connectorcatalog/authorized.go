@@ -3,10 +3,12 @@ package connectorcatalog
 import (
 	"context"
 	"fmt"
-	"github.com/viant/authz/oauth"
 	"reflect"
 	"strings"
 
+	"github.com/viant/authz/oauth"
+	"github.com/viant/datly-studio/internal/connectorkey"
+	"github.com/viant/datly-studio/internal/namespacevisibility"
 	"github.com/viant/datly-studio/internal/publisherguard"
 	"github.com/viant/datly-studio/sdk"
 	studioauth "github.com/viant/datly-studio/studio/auth/reader"
@@ -19,20 +21,34 @@ import (
 	xhandler "github.com/viant/xdatly/handler"
 )
 
+type connectorOperation uint8
+
+const (
+	browseSchema connectorOperation = iota
+	testConnectivity
+	executeSQL
+)
+
 // Authorized loads server-only connection material only after the exact
 // public connector read authorizes the verified principal. The private
 // catalog is independently scoped to that principal.
 func Authorized(ctx context.Context, session xhandler.Session, claims *jwt.Claims, auth *studioauth.Output, name string) (*sdk.Connector, error) {
-	return resolve(ctx, session, claims, auth, name, false)
+	return resolve(ctx, session, claims, auth, name, browseSchema)
 }
 
 // ForProbe additionally requires connector edit permission and permits draft
 // connectors so a successful test can precede activation.
 func ForProbe(ctx context.Context, session xhandler.Session, claims *jwt.Claims, auth *studioauth.Output, name string) (*sdk.Connector, error) {
-	return resolve(ctx, session, claims, auth, name, true)
+	return resolve(ctx, session, claims, auth, name, testConnectivity)
 }
 
-func resolve(ctx context.Context, session xhandler.Session, claims *jwt.Claims, auth *studioauth.Output, name string, probe bool) (*sdk.Connector, error) {
+// ForSQL admits verified Studio administrators and callers with the existing
+// connector edit grant. A component run grant applies to that component only.
+func ForSQL(ctx context.Context, session xhandler.Session, claims *jwt.Claims, auth *studioauth.Output, name string) (*sdk.Connector, error) {
+	return resolve(ctx, session, claims, auth, name, executeSQL)
+}
+
+func resolve(ctx context.Context, session xhandler.Session, claims *jwt.Claims, auth *studioauth.Output, name string, operation connectorOperation) (*sdk.Connector, error) {
 	if claims == nil || auth == nil || auth.Auth == nil || claims.Subject == "" || auth.Auth.Subject != claims.Subject {
 		return nil, publisherguard.PublicError(403, "verified Studio principal is required")
 	}
@@ -50,7 +66,15 @@ func resolve(ctx context.Context, session xhandler.Session, claims *jwt.Claims, 
 	if !found || !ok {
 		return nil, fmt.Errorf("Datly component invoker is unavailable")
 	}
-	if probe {
+	sqlAdmin := false
+	if operation == executeSQL {
+		ctx, err = withBearer(ctx, session)
+		if err != nil {
+			return nil, err
+		}
+		sqlAdmin = namespacevisibility.IsAdministrator(ctx, claims.Subject)
+	}
+	if operation == testConnectivity || (operation == executeSQL && !sqlAdmin) {
 		guard := &access.Input{}
 		guard.SetName(name)
 		guard.SetSubject(claims.Subject)
@@ -64,33 +88,43 @@ func resolve(ctx context.Context, session xhandler.Session, claims *jwt.Claims, 
 			return nil, publisherguard.PublicError(403, "Studio authorization denied")
 		}
 	}
-	access := &connectorget.ConnectorGetInput{}
-	access.SetJwt(claims)
-	access.SetAuth(auth)
-	access.SetName(name)
-	value, err = invoker.InvokeComponent(ctx, exec.ComponentRequest{Target: target(reflect.TypeFor[connectorget.ConnectorComponent](), "connector", "POST", "/v1/studio/sdk/connectors.get"), Input: access})
-	if err != nil {
-		return nil, err
-	}
-	visible, ok := value.(*connectorget.ConnectorGetOutput)
-	if !ok || visible == nil || visible.Item == nil || visible.Item.Name != name {
-		return nil, fmt.Errorf("connector access reader returned %T without matching row", value)
-	}
-	if !probe && visible.Item.Status != "active" {
-		return nil, publisherguard.PublicError(400, "connector must be active before browsing schema")
+	var visible *connectorget.Connector
+	if sqlAdmin {
+		if connectorkey.ValidateName(name) != nil {
+			return nil, publisherguard.PublicError(404, "connector not found")
+		}
+	} else {
+		read := &connectorget.ConnectorGetInput{}
+		read.SetJwt(claims)
+		read.SetAuth(auth)
+		read.SetName(name)
+		value, err = invoker.InvokeComponent(ctx, exec.ComponentRequest{Target: target(reflect.TypeFor[connectorget.ConnectorComponent](), "connector", "POST", "/v1/studio/sdk/connectors.get"), Input: read})
+		if err != nil {
+			return nil, err
+		}
+		output, ok := value.(*connectorget.ConnectorGetOutput)
+		if !ok || output == nil || output.Item == nil || output.Item.Name != name {
+			return nil, fmt.Errorf("connector access reader returned %T without matching row", value)
+		}
+		visible = output.Item
+		if operation == browseSchema && visible.Status != "active" {
+			return nil, publisherguard.PublicError(400, "connector must be active before browsing schema")
+		}
 	}
 	read := &stored.Input{}
 	read.SetName(name)
 	read.SetQuery("")
-	if probe {
-		read.SetStatus("")
-	} else {
+	if operation == browseSchema {
 		read.SetStatus("active")
+	} else {
+		read.SetStatus("")
 	}
 	read.SetOwnerId("")
 	read.SetDriver("")
 	read.SetSubject(claims.Subject)
-	read.SetScoped(true)
+	// The verified administrator decision admits this exact global binding.
+	// Other callers still resolve the same connector through its own grant.
+	read.SetScoped(!sqlAdmin)
 	read.SetPageLimit(2)
 	read.SetPageOffset(0)
 	value, err = invoker.InvokeComponent(ctx, exec.ComponentRequest{Target: target(reflect.TypeFor[stored.ConnectorComponent](), "connector", "GET", "/_studio/connector-store/catalog"), Input: read})
@@ -98,11 +132,14 @@ func resolve(ctx context.Context, session xhandler.Session, claims *jwt.Claims, 
 		return nil, err
 	}
 	page, ok := value.(*stored.Output)
+	if sqlAdmin && ok && page != nil && len(page.Connectors) == 0 {
+		return nil, publisherguard.PublicError(404, "connector not found")
+	}
 	if !ok || page == nil || len(page.Connectors) != 1 || page.Connectors[0] == nil {
 		return nil, fmt.Errorf("connector private catalog returned %T without one matching row", value)
 	}
 	row := page.Connectors[0]
-	if row.Name != name || row.OwnerId != visible.Item.OwnerId || row.Driver != visible.Item.Driver || row.Status != visible.Item.Status {
+	if row.Name != name || (visible != nil && (row.OwnerId != visible.OwnerId || row.Driver != visible.Driver || row.Status != visible.Status)) {
 		return nil, fmt.Errorf("connector private catalog identity changed")
 	}
 	connector := &sdk.Connector{Name: row.Name, Driver: row.Driver, OwnerID: row.OwnerId, Status: row.Status,
@@ -124,6 +161,10 @@ func ScopedContext(ctx context.Context, session xhandler.Session, scope string) 
 	if scope == "" {
 		return ctx, publisherguard.PublicError(400, "local connector scopeId is required")
 	}
+	return withBearer(ctx, session)
+}
+
+func withBearer(ctx context.Context, session xhandler.Session) (context.Context, error) {
 	var headers struct {
 		Authorization string `bind:"kind=header,in=Authorization"`
 	}

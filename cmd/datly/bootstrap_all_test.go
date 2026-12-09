@@ -688,6 +688,42 @@ SELECT wide.*, type(wide,'Row') FROM (SELECT * FROM STUDIO_WIDE_60) wide`
 	if bobSQL.Code != http.StatusForbidden {
 		t.Fatalf("non-editor SQL test status=%d body=%s", bobSQL.Code, bobSQL.Body.String())
 	}
+	t.Run("verified Studio administrator can run SQL across connector ownership", func(t *testing.T) {
+		t.Setenv("STUDIO_NAMESPACE_ADMIN_ROLE", "ROLE_DATASTUDIO_ADMIN")
+		const sqlPath = "/v1/studio/sdk/connectors.test_sql"
+		const sqlInput = `{"name":"main","input":{"sql":"SELECT 42 AS result","limit":1}}`
+		admin := resourceaccess.Facts{Subject: "bob", Issuer: "https://idp.viantinc.com", Tenant: "test",
+			Roles: []string{"ROLE_DATASTUDIO_ADMIN"}, ValidUntil: time.Now().Add(time.Minute)}
+		call := func(path, body string, facts resourceaccess.Facts, want int) *httptest.ResponseRecorder {
+			t.Helper()
+			req := request(path, body)
+			req.Header.Set("Authorization", "Bearer "+bobToken)
+			req = req.WithContext(accessprovider.WithProvider(req.Context(), namespaceAdminProvider{facts: facts}))
+			response := httptest.NewRecorder()
+			server.ServeHTTP(response, req)
+			if response.Code != want {
+				t.Fatalf("%s status=%d, want %d, body=%s", path, response.Code, want, response.Body)
+			}
+			return response
+		}
+		result := call(sqlPath, sqlInput, admin, http.StatusOK)
+		if !strings.Contains(result.Body.String(), `"result":42`) || strings.Contains(result.Body.String(), dsn) {
+			t.Fatalf("administrator SQL returned unexpected results or connector settings: %s", result.Body)
+		}
+		call(sqlPath, `{"name":"probe_http","input":{"sql":"SELECT 1"}}`, admin, http.StatusBadRequest)
+		call(sqlPath, `{"name":"missing_connector","input":{"sql":"SELECT 1"}}`, admin, http.StatusNotFound)
+		call("/v1/studio/sdk/connectors.test", `{"name":"main"}`, admin, http.StatusForbidden)
+		call("/v1/studio/sdk/connectors.update", `{"name":"main","input":{"etag":1,"description":"denied"}}`, admin, http.StatusForbidden)
+		wrongRole := admin
+		wrongRole.Roles = []string{"role_datastudio_admin"}
+		call(sqlPath, sqlInput, wrongRole, http.StatusForbidden)
+		wrongSubject := admin
+		wrongSubject.Subject = "alice"
+		call(sqlPath, sqlInput, wrongSubject, http.StatusForbidden)
+		expired := admin
+		expired.ValidUntil = time.Now().Add(-time.Minute)
+		call(sqlPath, sqlInput, expired, http.StatusForbidden)
+	})
 	predicateTypes := httptest.NewRecorder()
 	server.ServeHTTP(predicateTypes, request("/v1/studio/sdk/authorization_predicates.types", `{}`))
 	if predicateTypes.Code != http.StatusOK || !strings.Contains(predicateTypes.Body.String(), `"typeName":"ReportRead"`) {

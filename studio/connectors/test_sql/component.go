@@ -74,7 +74,7 @@ func (*handler) Exec(ctx context.Context, session xhandler.Session, input *Input
 	if err != nil {
 		return err
 	}
-	connector, err := connectorcatalog.ForProbe(ctx, session, input.Jwt, input.Auth, input.Name)
+	connector, err := connectorcatalog.ForSQL(ctx, session, input.Jwt, input.Auth, input.Name)
 	if err != nil {
 		return err
 	}
