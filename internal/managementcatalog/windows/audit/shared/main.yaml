@@ -16,14 +16,10 @@ window:
             stateDataSourceRef: audit_state
             errorField: outcome
             actions:
-              - id: export
-                label: Export CSV
-                icon: download
-                handler: management.exportCSV
               - id: refresh
                 label: Refresh
                 icon: refresh
-                handler: management.search
+                handler: management.initialize
         - id: audit-settings
           dataSourceRef: audit_state
           fetchData: false
@@ -44,6 +40,7 @@ window:
         - id: audit-filters
           dataSourceRef: audit_filter
           fetchData: false
+          visibleWhen: {dataSourceRef: audit_state, selector: canView, equals: true}
           items:
             - {id: tool, label: Tool name, dataField: toolName, type: text}
             - {id: subject, label: Caller subject, dataField: subject, type: text}
@@ -79,6 +76,14 @@ window:
               on:
                 - event: onClick
                   handler: management.search
+            - id: export
+              label: Export CSV
+              icon: download
+              type: button
+              isStandalone: true
+              on:
+                - event: onClick
+                  handler: management.exportCSV
         - id: audit-events
           dataSourceRef: audit_rows
           fetchData: false
@@ -101,12 +106,18 @@ window:
                 on:
                   - event: onClick
                     handler: management.inspect
-            emptyState:
-              title: No audit events
-              body: Run an MCP tool or adjust the filters, then refresh.
+        - id: audit-empty
+          dataSourceRef: audit_state
+          fetchData: false
+          visibleWhen: {selector: resultsEmpty, equals: true}
+          workspaceSummary:
+            appearance: empty
+            title: No audit events
+            description: Run an MCP tool or adjust the filters, then refresh.
         - id: audit-paging
           dataSourceRef: audit_state
           fetchData: false
+          visibleWhen: {selector: resultsLoaded, equals: true}
           items:
             - id: older
               label: Older calls
