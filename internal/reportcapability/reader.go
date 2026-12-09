@@ -68,10 +68,16 @@ func (reader *Reader) Read(ctx context.Context, reportID, subject string) (*stor
 		return nil, fmt.Errorf("report capability reader returned an ambiguous or mismatched report")
 	}
 	row := output.Capabilities[0]
+	ApplyNamespaceManager(ctx, subject, row)
+	return row, nil
+}
+
+// ApplyNamespaceManager applies the stored component namespace's management
+// grant to an already identity-checked capability row.
+func ApplyNamespaceManager(ctx context.Context, subject string, row *stored.ReportCapability) {
 	if namespacevisibility.IsManager(ctx, subject, row.NamespaceRoles) {
 		row.CanView, row.CanRun, row.CanEdit, row.CanPublish, row.CanUseDql = true, true, true, true, true
 	}
-	return row, nil
 }
 
 func (reader *Reader) Close(ctx context.Context) error {

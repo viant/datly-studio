@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/viant/authz/oauth"
 	"github.com/viant/bindly/locator"
 	"github.com/viant/datly-studio/internal/readercomponent"
 	"reflect"
@@ -14,6 +15,7 @@ import (
 
 	"github.com/viant/datly-studio/internal/namespaceaccess"
 	"github.com/viant/datly-studio/internal/readerinspection"
+	"github.com/viant/datly-studio/internal/reportcapability"
 	"github.com/viant/datly-studio/internal/versionprojection"
 	"github.com/viant/datly-studio/internal/versionrun"
 	"github.com/viant/datly-studio/runtime/preview"
@@ -152,9 +154,23 @@ func (*inspectHandler) Exec(ctx context.Context, session xhandler.Session, input
 		caps.Capabilities[0].ReportId != input.ReportId || caps.Capabilities[0].OwnerId != report.Item.OwnerId {
 		return fmt.Errorf("report capability reader returned %T without one matching row", value)
 	}
-	permissions := sdk.ReportCapabilities{CanView: caps.Capabilities[0].CanView,
-		CanRun: caps.Capabilities[0].CanRun, CanEdit: caps.Capabilities[0].CanEdit,
-		CanPublish: caps.Capabilities[0].CanPublish, CanUseDQL: caps.Capabilities[0].CanUseDql}
+	capability := caps.Capabilities[0]
+	if capability.NamespaceRoles != nil && report.Item.OwnerId != input.Jwt.Subject {
+		roleCtx := ctx
+		if oauth.Bearer(roleCtx) == "" {
+			var header struct {
+				Authorization string `bind:"kind=header,in=Authorization"`
+			}
+			if err := session.Binder().Bind(ctx, &header); err != nil {
+				return err
+			}
+			roleCtx = oauth.WithBearer(ctx, strings.TrimPrefix(header.Authorization, "Bearer "))
+		}
+		reportcapability.ApplyNamespaceManager(roleCtx, input.Jwt.Subject, capability)
+	}
+	permissions := sdk.ReportCapabilities{CanView: capability.CanView,
+		CanRun: capability.CanRun, CanEdit: capability.CanEdit,
+		CanPublish: capability.CanPublish, CanUseDQL: capability.CanUseDql}
 	if report.Item.OwnerId == input.Jwt.Subject {
 		permissions = sdk.ReportCapabilities{CanView: true, CanRun: true, CanEdit: true, CanPublish: true, CanUseDQL: true}
 	}

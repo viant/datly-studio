@@ -3489,6 +3489,18 @@ SELECT records.*,type(records,'Row') FROM (SELECT 1 AS ID) records`
 			t.Fatalf("manager changed namespace ownership: %s", managedCreate.Body.String())
 		}
 		call("/v1/studio/sdk/components.get", map[string]any{"id": component.ID}, "COMPONENT_MANAGER", 200)
+		const managedSource = "SELECT 17 AS namespace_manager_source"
+		version := ownerCall("/v1/studio/sdk/versions.create", map[string]any{"reportId": component.ID, "input": map[string]any{"authoringMode": "dql", "authoredDql": managedSource}})
+		if version.Code != http.StatusOK {
+			t.Fatalf("create managed component version: %d %s", version.Code, version.Body.String())
+		}
+		inspectionInput := map[string]any{"reportId": component.ID, "versionNo": 1, "discoverColumns": false, "includePreviewInput": false, "includeEffectiveWarmup": false}
+		inspection := call("/v1/studio/sdk/versions.inspect", inspectionInput, "COMPONENT_MANAGER", http.StatusOK)
+		var opened sdk.ReaderInspection
+		if err := json.Unmarshal(inspection.Body.Bytes(), &opened); err != nil || !opened.Capabilities.CanUseDQL || !opened.Capabilities.CanEdit || !strings.Contains(opened.DQL, managedSource) {
+			t.Fatalf("manager did not receive the source or its capabilities: %v %s", err, inspection.Body.String())
+		}
+		call("/v1/studio/sdk/versions.inspect", inspectionInput, "OTHER_MANAGER", http.StatusNotFound)
 		call("/v1/studio/sdk/components.update", map[string]any{"id": component.ID, "input": map[string]any{"title": "Managed edit", "etag": component.ETag}}, "COMPONENT_MANAGER", 200)
 		call("/v1/studio/sdk/acl.upsert", map[string]any{"reportId": component.ID, "subjectType": "user", "subjectId": "manager-reader", "canView": true}, "COMPONENT_MANAGER", 200)
 		call("/v1/studio/sdk/acl.list", map[string]any{"reportId": component.ID}, "COMPONENT_MANAGER", 200)
