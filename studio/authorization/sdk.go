@@ -103,8 +103,14 @@ func (a SDKAuthorizer) Authorize(ctx context.Context, request sqltransport.Autho
 	}
 	// Scoped reads check binding visibility in the catalog. Scoped mutations
 	// also check edit and namespace management authority in the native writer.
-	if request.ConnectorScopeID != "" && (request.Operation == sdk.OperationConnectorTest || request.Operation == sdk.OperationConnectorActivate || request.Operation == sdk.OperationConnectorDisable || request.Operation == sdk.OperationConnectorDelete || request.Operation == sdk.OperationConnectorGet || request.Operation == sdk.OperationConnectorUpdate) {
-		return nil
+	if request.ConnectorScopeID != "" {
+		switch request.Operation {
+		case sdk.OperationConnectorTest, sdk.OperationConnectorActivate, sdk.OperationConnectorDisable,
+			sdk.OperationConnectorDelete, sdk.OperationConnectorGet, sdk.OperationConnectorUpdate,
+			sdk.OperationConnectorSearch, sdk.OperationConnectorDiscover, sdk.OperationConnectorSchemas,
+			sdk.OperationConnectorTables, sdk.OperationConnectorTable, sdk.OperationConnectorTestSQL:
+			return nil
+		}
 	}
 	if request.ConnectorName != "" {
 		return a.connector(ctx, principal.Subject, request.ConnectorName, request.Permission)

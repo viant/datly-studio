@@ -21,10 +21,11 @@ import (
 )
 
 type Input struct {
-	Jwt   *jwt.Claims           `parameter:"Jwt,kind=header,in=Authorization,dataType=string,errorCode=401,required=true" codec:"JwtClaim"`
-	Auth  *studioauth.Output    `parameter:"Auth,kind=component,in=GET:/v1/studio/auth/context,dataType=*studioauth.Output,required=true"`
-	Name  string                `parameter:"Name,kind=body,in=name,dataType=string,required=true" json:"name"`
-	Input sdk.SchemaSearchInput `parameter:"Input,kind=body,in=input,dataType=sdk.SchemaSearchInput,required=false" json:"input"`
+	ScopeID *string               `parameter:"ScopeID,kind=body,in=scopeId,dataType=*string" json:"scopeId,omitempty"`
+	Jwt     *jwt.Claims           `parameter:"Jwt,kind=header,in=Authorization,dataType=string,errorCode=401,required=true" codec:"JwtClaim"`
+	Auth    *studioauth.Output    `parameter:"Auth,kind=component,in=GET:/v1/studio/auth/context,dataType=*studioauth.Output,required=true"`
+	Name    string                `parameter:"Name,kind=body,in=name,dataType=string,required=true" json:"name"`
+	Input   sdk.SchemaSearchInput `parameter:"Input,kind=body,in=input,dataType=sdk.SchemaSearchInput,required=false" json:"input"`
 }
 
 type Output struct {
@@ -59,7 +60,7 @@ func (*handler) Exec(ctx context.Context, session xhandler.Session, input *Input
 	if input == nil || output == nil {
 		return fmt.Errorf("connector search input and output are required")
 	}
-	connector, err := connectorcatalog.Authorized(ctx, session, input.Jwt, input.Auth, input.Name)
+	connector, err := connectorcatalog.Authorized(ctx, session, input.Jwt, input.Auth, input.Name, input.ScopeID)
 	if err != nil {
 		return err
 	}

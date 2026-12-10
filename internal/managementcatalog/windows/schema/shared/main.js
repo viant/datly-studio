@@ -3,7 +3,8 @@
  const get=id=>ds(id).getFormData()||{};
  const set=(id,values)=>ds(id).setFormData({values:{...get(id),...values}});
  const state=()=>get('schema_state');
- const sqlKey=form=>JSON.stringify([form.connectorName,form.catalogName||'',form.schemaName||'']);
+ const binding=form=>({name:form.connectorName,...(form.connectorScopeId?{scopeId:form.connectorScopeId}:{})});
+ const sqlKey=form=>JSON.stringify([form.connectorName,form.connectorScopeId||'',form.catalogName||'',form.schemaName||'']);
  const rememberSQL=()=>{const form=get('schema_query_draft');if(form.connectorName)set('schema_state',{sqlDrafts:{...(state().sqlDrafts||{}),[sqlKey(form)]:form.sql||''}});};
  const rows=(id,values)=>ds(id).setCollection((values||[]).map((value,index)=>({id:value.id??value.name??String(index),...value})));
  const record=result=>{if(result&&Object.prototype.hasOwnProperty.call(result,'duration'))return result;const value=result?.rows??result?.data??result;return Array.isArray(value)?value[0]:value;};
@@ -14,15 +15,29 @@
   let timer;try{return record(await Promise.race([request,new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error('Database discovery timed out. Select a project/schema and retry.')),35000);})]));}finally{clearTimeout(timer);}
  };
  const host=()=>context.services?.hostWindow||{};
+ const listConnectors=()=>{
+  const namespace=context.windowState?.parameters?.currentNamespace;
+  const input={status:'active',limit:100};
+  if(namespace?.namespaceId&&namespace.canCreateConnector)input.effectiveForNamespaceId=namespace.namespaceId;
+  return call('schema_connector_list',input);
+ };
+ const connectorRows=result=>(result?.items||[]).map(item=>({...item,label:item.scopeId?item.name+' · Namespace':item.name}));
  let unsubscribeOperations;
  let connectorRefresh = 0;
  let disposed = false;
  const refreshConnectors = async () => {
   const request = ++connectorRefresh;
   try {
-   const result = await call('schema_connector_list', {status:'active',limit:100});
+   const result = await listConnectors();
    if (disposed || request !== connectorRefresh) return;
-   rows('schema_connectors', (result?.items||[]).map(item=>({...item,label:item.name})));
+   const previous=connection();
+   const connectors=connectorRows(result);
+   rows('schema_connectors',connectors);
+   const selected=connectors.find(item=>item.name===state().connectorName);
+   if(!selected||selected.scopeId!==previous.scopeId){
+    set('schema_state',{connectorName:selected?.name||connectors[0]?.name||'',catalogName:'',schemaName:'',productVersion:''});
+    cancelDiscovery();localChoices();clearObjects();
+   }
   } catch(error) { if (!disposed && request === connectorRefresh) set('schema_state',{outcome:error.message}); }
  };
  const subscribeConnectors = () => {
@@ -46,6 +61,7 @@
  const findView=(view,name)=>{if(!view)return null;if(view.name===name||view.namespace===name)return view;for(const relation of view.relations||[]){const found=findView(relation.view,name);if(found)return found;}return null;};
  const terminal=value=>String(value||'').replaceAll('`','').toLowerCase().split('.').at(-1);
  const connection=()=>ds('schema_connectors').getCollection().find(item=>item.name===state().connectorName)||{};
+ const selectedBinding=()=>({...state(),connectorScopeId:connection().scopeId});
  const scope=()=>state().catalogName?{catalog:state().catalogName}:{};
  const unique=(values,key)=>[...new Map(values.map(item=>[key(item),item])).values()];
  const catalogChoices=discovered=>{
@@ -68,11 +84,11 @@
  };
  const cancelDiscovery=()=>{++discoveryEpoch;set('schema_state',{metadataLoading:false,loadStatus:'Choose a scope and click Load schemas.',outcome:''});};
  const discovery=async()=>{
-  const form={...state()};if(!form.connectorName)return false;
+  const form=selectedBinding();if(!form.connectorName)return false;
   const epoch=++discoveryEpoch;
   set('schema_state',{metadataLoading:true,loadStatus:'Loading database and schemas…',outcome:''});
   try{
-   const result=await call('schema_discover',{name:form.connectorName,input:form.catalogName?{catalog:form.catalogName}:{}});
+   const result=await call('schema_discover',{...binding(form),input:form.catalogName?{catalog:form.catalogName}:{}});
    if(epoch!==discoveryEpoch)return false;
    catalogChoices(result?.catalogs);
    const catalogs=ds('schema_catalogs').getCollection();
@@ -85,8 +101,10 @@
   finally{if(epoch===discoveryEpoch)set('schema_state',{metadataLoading:false});}
  };
  const tables=async offset=>{
-  const form=state();if(!form.connectorName)return;
-  const result=await call('schema_table_list',{name:form.connectorName,input:{...scope(),schema:form.schemaName||'',query:(form.query||'').trim(),limit:201,offset}});
+  const form=selectedBinding();if(!form.connectorName)return;
+  const epoch=discoveryEpoch;
+  const result=await call('schema_table_list',{...binding(form),input:{...scope(),schema:form.schemaName||'',query:(form.query||'').trim(),limit:201,offset}});
+  if(epoch!==discoveryEpoch)return;
   rows('schema_tables',(result?.items||[]).slice(0,200));set('schema_state',{tableOffset:offset,hasMore:(result?.items||[]).length>200});
  };
  const inspectComponent=async()=>{
@@ -108,8 +126,8 @@
   finally{if(get('schema_child_draft').loadEpoch===epoch)set('schema_child_draft',{loading:false});}
  };
  return {
-  workbenchState:()=>({...state(),driver:connection().driver||''}),
-  executeWorkbench:props=>call('schema_test',{name:props.value.connectorName,input:{sql:props.value.sql,limit:props.value.limit||50,offset:props.value.offset||0,timeoutSeconds:props.value.timeoutSeconds}}),
+  workbenchState:()=>({...selectedBinding(),driver:connection().driver||''}),
+  executeWorkbench:props=>call('schema_test',{...binding(props.value),input:{sql:props.value.sql,limit:props.value.limit||50,offset:props.value.offset||0,timeoutSeconds:props.value.timeoutSeconds}}),
   componentFromWorkbench:props=>{
    const source=props.value;if(!source?.connectorName||!source.sql?.trim())return false;
    const table=source.detail?.table;
@@ -118,8 +136,8 @@
   subviewFromWorkbench:props=>{set('schema_state',{...props.value,selected:true});return context.lookupHandler?.('management.newChild')?.({context});},
   openSQL:()=>run('schema_state',async()=>{
    if(state().useWorkbench){set('schema_state',{sqlRequest:(state().sqlRequest||0)+1});return;}
-   const current=state();if(!current.connectorName)throw new Error('Select a connector first.');
-   const source={connectorName:current.connectorName,driver:connection().driver||'',catalogName:current.catalogName||'',schemaName:current.schemaName||''};
+   const current=selectedBinding();if(!current.connectorName)throw new Error('Select a connector first.');
+   const source={connectorName:current.connectorName,connectorScopeId:current.connectorScopeId,driver:connection().driver||'',catalogName:current.catalogName||'',schemaName:current.schemaName||''};
    ds('schema_query_draft').setFormData({values:{...source,sql:(current.sqlDrafts||{})[sqlKey(source)]??current.sql??'',extension:'sql',timeoutSeconds:60,contextLabel:[source.connectorName,source.driver,source.catalogName,source.schemaName].filter(Boolean).join(' · '),saving:false,outcome:''}});
    ds('schema_query_result').setFormData({values:{data:null}});open('schema-query');
   }),
@@ -128,7 +146,7 @@
    const form=get('schema_query_draft');if(!form.connectorName||!form.sql?.trim())throw new Error('Enter SQL to run.');
    const timeoutSeconds=Number(form.timeoutSeconds);if(!Number.isInteger(timeoutSeconds)||timeoutSeconds<0)throw new Error('Timeout must be a nonnegative whole number of seconds; 0 disables the Studio timeout.');
    ds('schema_query_result').setFormData({values:{data:null}});
-   const result=await call('schema_test',{name:form.connectorName,input:{sql:form.sql.trim(),limit:50,timeoutSeconds}});
+   const result=await call('schema_test',{...binding(form),input:{sql:form.sql.trim(),limit:50,timeoutSeconds}});
    ds('schema_query_result').setFormData({values:result});
   }),
   closeQuery:()=>{rememberSQL();host().setDirty?.(false);return true;},
@@ -139,38 +157,38 @@
   },
   invalidateSQL:()=>ds('schema_test_result').setFormData({values:{data:null}}),
   dispose:()=>{disposed=true;connectorRefresh++;unsubscribeOperations?.();unsubscribeOperations=null;},
-  initialize:()=>run('schema_state',async()=>{subscribeConnectors();const before=state(),result=await call('schema_connector_list',{status:'active',limit:100});const connectors=result?.items||[];rows('schema_connectors',connectors.map(item=>({...item,label:item.name})));set('schema_state',{useWorkbench:context.windowState?.parameters?.hasSQLWorkbench===true,connectorName:connectors.some(item=>item.name===before.connectorName)?before.connectorName:(connectors[0]?.name||''),catalogName:before.catalogName||'',schemaName:before.schemaName||'',query:'',selected:false,sql:'',timeoutSeconds:before.timeoutSeconds??60,extension:'sql',tableOffset:0,hasMore:false});cancelDiscovery();localChoices();clearObjects();}),
+  initialize:()=>run('schema_state',async()=>{subscribeConnectors();const before=state(),connectors=connectorRows(await listConnectors());rows('schema_connectors',connectors);set('schema_state',{useWorkbench:context.windowState?.parameters?.hasSQLWorkbench===true,connectorName:connectors.some(item=>item.name===before.connectorName)?before.connectorName:(connectors[0]?.name||''),catalogName:before.catalogName||'',schemaName:before.schemaName||'',query:'',selected:false,sql:'',timeoutSeconds:before.timeoutSeconds??60,extension:'sql',tableOffset:0,hasMore:false});cancelDiscovery();localChoices();clearObjects();}),
   changeConnector:()=>{cancelDiscovery();set('schema_state',{catalogName:'',schemaName:'',productVersion:''});localChoices();clearObjects();},
   changeCatalog:()=>{cancelDiscovery();set('schema_state',{schemaName:''});schemaChoices([]);clearObjects();},
   loadSchemas:discovery,
   cancelDiscovery,
   editLookups:()=>run('schema_state',async()=>{
-   const current=await call('schema_connector_get',{name:state().connectorName}),saved=current.options?.discovery||{};
+   const current=await call('schema_connector_get',binding(selectedBinding())),saved=current.options?.discovery||{};
    const catalogs=saved.catalogs||(ds('schema_catalogs').getCollection().map(item=>item.name).filter(Boolean));
    const schemas=saved.schemas||(ds('schema_names').getCollection().filter(item=>item.name).map(item=>({catalog:state().catalogName||'',name:item.name})));
-   ds('schema_lookup_draft').setFormData({values:{connectorName:current.name,etag:current.etag,options:current.options||{},catalogRows:catalogs.map(name=>({name})),schemaRows:schemas.map(item=>({...item})),outcome:''}});
+   ds('schema_lookup_draft').setFormData({values:{connectorName:current.name,connectorScopeId:current.scopeId,etag:current.etag,options:current.options||{},catalogRows:catalogs.map(name=>({name})),schemaRows:schemas.map(item=>({...item})),outcome:''}});
    open('schema-lookups');
   }),
   discoverLookups:()=>run('schema_lookup_draft',async()=>{
-   const form=get('schema_lookup_draft'),result=await call('schema_discover',{name:form.connectorName,input:scope()});
+   const form=get('schema_lookup_draft'),result=await call('schema_discover',{...binding(form),input:scope()});
    set('schema_lookup_draft',{catalogRows:unique([...(form.catalogRows||[]),...(result?.catalogs||[]).map(item=>({name:item.name}))],item=>item.name),schemaRows:unique([...(form.schemaRows||[]),...(result?.schemas||[]).map(item=>({catalog:item.catalog||state().catalogName||'',name:item.name}))],item=>item.catalog+'\n'+item.name),outcome:(result?.warnings||[]).join(' ')});
   }),
   saveLookups:()=>run('schema_lookup_draft',async()=>{
    const form=get('schema_lookup_draft'),catalogs=form.catalogRows||[],schemas=form.schemaRows||[];
    if(catalogs.some(item=>!item.name?.trim())||schemas.some(item=>!item.name?.trim()))throw new Error('Enter a name for each lookup entry or remove its empty row.');
    const options={...form.options,discovery:{catalogs:[...new Set(catalogs.map(item=>item.name.trim()))],schemas:unique(schemas.map(item=>({catalog:(item.catalog||'').trim(),name:item.name.trim()})),item=>item.catalog+'\n'+item.name)}};
-   const updated=await call('schema_connector_update',{name:form.connectorName,input:{options,etag:form.etag}});
-   rows('schema_connectors',ds('schema_connectors').getCollection().map(item=>item.name===form.connectorName?{...item,...updated,options}:item));
+   const updated=await call('schema_connector_update',{...binding(form),input:{options,etag:form.etag}});
+   rows('schema_connectors',ds('schema_connectors').getCollection().map(item=>item.name===form.connectorName&&(item.scopeId||'')===(form.connectorScopeId||'')?{...item,...updated,options}:item));
    catalogChoices([]);const choices=ds('schema_catalogs').getCollection();set('schema_state',{catalogName:choices.some(item=>item.name===state().catalogName)?state().catalogName:(choices.find(item=>item.name)?.name||''),schemaName:''});cancelDiscovery();localChoices();clearObjects();
   }),
   changeSchema:()=>{cancelDiscovery();clearObjects();},
   searchTables:()=>run('schema_state',()=>tables(0)),
   previousTables:()=>run('schema_state',()=>tables(Math.max(0,(state().tableOffset||0)-200))),
   nextTables:()=>state().hasMore?run('schema_state',()=>tables((state().tableOffset||0)+200)):false,
-  inspectTable:props=>run('schema_state',async()=>{const table=props.row||ds('schema_tables').peekSelection()?.selected;if(!table)return;const detail=await call('schema_table',{name:state().connectorName,input:{...scope(),schema:table.schema||state().schemaName||'',table:table.name}});set('schema_state',{tableRequest:(state().tableRequest||0)+1,detail,tableName:detail.table.name,selected:true,sql:'SELECT *\nFROM '+(connection().driver==='bigquery'?'`'+[detail.table.catalog||state().catalogName,detail.table.schema,detail.table.name].filter(Boolean).join('.')+'`':[detail.table.schema,detail.table.name].filter(Boolean).join('.')),extension:'sql'});rows('schema_columns',(detail.columns||[]).map(column=>({...column,constraints:[column.primaryKey?'PK':'',column.unique?'unique':'',column.nullable?'nullable':'required'].filter(Boolean).join(' · '),reference:column.referenceTable?column.referenceTable+'.'+column.referenceColumn:''})));ds('schema_test_result').setFormData({values:{data:null}});selectTab('schema-sql');}),
+  inspectTable:props=>run('schema_state',async()=>{const table=props.row||ds('schema_tables').peekSelection()?.selected;if(!table)return;const epoch=discoveryEpoch;const detail=await call('schema_table',{...binding(selectedBinding()),input:{...scope(),schema:table.schema||state().schemaName||'',table:table.name}});if(epoch!==discoveryEpoch)return;set('schema_state',{tableRequest:(state().tableRequest||0)+1,detail,tableName:detail.table.name,selected:true,sql:'SELECT *\nFROM '+(connection().driver==='bigquery'?'`'+[detail.table.catalog||state().catalogName,detail.table.schema,detail.table.name].filter(Boolean).join('.')+'`':[detail.table.schema,detail.table.name].filter(Boolean).join('.')),extension:'sql'});rows('schema_columns',(detail.columns||[]).map(column=>({...column,constraints:[column.primaryKey?'PK':'',column.unique?'unique':'',column.nullable?'nullable':'required'].filter(Boolean).join(' · '),reference:column.referenceTable?column.referenceTable+'.'+column.referenceColumn:''})));ds('schema_test_result').setFormData({values:{data:null}});selectTab('schema-sql');}),
   closeTable:()=>{set('schema_state',{selected:false,detail:null,sql:''});ds('schema_test_result').setFormData({values:{data:null}});},
-  testSQL:()=>run('schema_state',async()=>{if(!state().sql?.trim())throw new Error('Enter SQL to test.');const result=await call('schema_test',{name:state().connectorName,input:{sql:state().sql.trim(),limit:50,timeoutSeconds:Number(state().timeoutSeconds??60)}});ds('schema_test_result').setFormData({values:result});selectTab('schema-result');}),
-  newRoot:()=>{const table=state().detail?.table;if(!table)return false;ds('schema_root_draft').setFormData({values:{title:titleCase(table.name),slug:words(table.name).map(word=>word.toLowerCase()).join('-'),viewName:identifier(table.name),source:{...state()},saving:false,outcome:''}});open('schema-root');},
+  testSQL:()=>run('schema_state',async()=>{if(!state().sql?.trim())throw new Error('Enter SQL to test.');const result=await call('schema_test',{...binding(selectedBinding()),input:{sql:state().sql.trim(),limit:50,timeoutSeconds:Number(state().timeoutSeconds??60)}});ds('schema_test_result').setFormData({values:result});selectTab('schema-result');}),
+  newRoot:()=>{const table=state().detail?.table;if(!table)return false;ds('schema_root_draft').setFormData({values:{title:titleCase(table.name),slug:words(table.name).map(word=>word.toLowerCase()).join('-'),viewName:identifier(table.name),source:selectedBinding(),saving:false,outcome:''}});open('schema-root');},
   validateRootSlug:({value})=>rootSlugError(value),
   createRoot:()=>run('schema_root_draft',async()=>{
    const form=get('schema_root_draft'),source=form.source||state();
@@ -179,6 +197,8 @@
    if(!form.title?.trim())throw new Error('Enter a component title.');
    if(!/^[a-z][a-z0-9_]*$/.test(form.viewName))throw new Error('Start the root view identifier with a lowercase letter, then use lowercase letters, numbers, or underscores.');
    if(!source.sql?.trim())throw new Error('Enter SQL before creating a component.');
+   const resolved=ds('schema_connectors').getCollection().find(item=>item.name===source.connectorName);
+   if(!resolved||(resolved.scopeId||'')!==(source.connectorScopeId||''))throw new Error('The connector binding changed. Open a new SQL or table tab.');
    let report=form.createdReport,version=form.createdVersion;
    try{if(!report){report=await call('schema_component_create',{title:form.title.trim(),slug:form.slug,description:source.detail?.table?'Reader rooted at '+[source.detail.table.schema,source.detail.table.name].filter(Boolean).join('.')+'.':'Reader created from SQL.',defaultConnectorName:source.connectorName});set('schema_root_draft',{createdReport:report});}
     if(!version){version=await call('schema_version_create',{reportId:report.id,input:{authoringMode:'dql',notes:source.detail?.table?'Root view created from '+source.detail.table.name+'.':'Root view created from SQL.'}});set('schema_root_draft',{createdVersion:version});}

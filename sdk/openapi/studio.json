@@ -14464,6 +14464,10 @@
                   },
                   "name": {
                     "type": "string"
+                  },
+                  "scopeId": {
+                    "type": "string",
+                    "nullable": true
                   }
                 },
                 "required": [
@@ -14622,6 +14626,10 @@
                   },
                   "name": {
                     "type": "string"
+                  },
+                  "scopeId": {
+                    "type": "string",
+                    "nullable": true
                   }
                 },
                 "required": [
@@ -14665,6 +14673,10 @@
                   },
                   "name": {
                     "type": "string"
+                  },
+                  "scopeId": {
+                    "type": "string",
+                    "nullable": true
                   }
                 },
                 "required": [
@@ -14708,6 +14720,10 @@
                   },
                   "name": {
                     "type": "string"
+                  },
+                  "scopeId": {
+                    "type": "string",
+                    "nullable": true
                   }
                 },
                 "required": [
@@ -14752,6 +14768,10 @@
                   },
                   "name": {
                     "type": "string"
+                  },
+                  "scopeId": {
+                    "type": "string",
+                    "nullable": true
                   }
                 },
                 "required": [
@@ -14827,6 +14847,15 @@
     "/v1/studio/sdk/connectors.test_sql": {
       "post": {
         "operationId": "POST:/v1/studio/sdk/connectors.test_sql",
+        "parameters": [
+          {
+            "name": "X-Studio-Namespace",
+            "in": "header",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
         "requestBody": {
           "required": true,
           "content": {
@@ -14839,6 +14868,10 @@
                   },
                   "name": {
                     "type": "string"
+                  },
+                  "scopeId": {
+                    "type": "string",
+                    "nullable": true
                   }
                 },
                 "required": [

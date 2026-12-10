@@ -379,13 +379,34 @@ func (t *Transport) connectorCatalog(ctx context.Context, operation string, inpu
 		return &sdk.Error{Code: sdk.ErrorUnavailable, Message: "connector SQL tester is not configured"}
 	}
 	var envelope struct {
-		Name  string          `json:"name"`
-		Input json.RawMessage `json:"input"`
+		Name    string          `json:"name"`
+		ScopeID *string         `json:"scopeId"`
+		Input   json.RawMessage `json:"input"`
 	}
 	if err := decode(input, &envelope); err != nil {
 		return invalid(err)
 	}
-	connector, err := t.getConnectorValue(ctx, envelope.Name, "run")
+	var connector *connectorValue
+	var err error
+	if envelope.ScopeID == nil {
+		connector, err = t.getConnectorValue(ctx, envelope.Name, "run")
+	} else {
+		scopeID := *envelope.ScopeID
+		if scopeID == "" || strings.TrimSpace(envelope.Name) == "" {
+			return invalid(errors.New("local connector scopeId and name are required"))
+		}
+		if selected, exists := sdk.NamespaceSelectionFromContext(ctx); exists && selected != scopeID {
+			return &sdk.Error{Code: sdk.ErrorForbidden, Message: "Connector scope does not match the selected namespace"}
+		}
+		rows, readErr := t.readConnectorCatalog(ctx, connectorCatalogRequest{Name: envelope.Name, ReaderNamespace: scopeID, ScopeID: scopeID, Permission: "run", Limit: 2})
+		if readErr != nil {
+			return internal(readErr)
+		}
+		if len(rows) != 1 {
+			return &sdk.Error{Code: sdk.ErrorForbidden, Message: "Studio authorization denied"}
+		}
+		connector = &connectorValue{*rows[0]}
+	}
 	if err != nil {
 		return err
 	}

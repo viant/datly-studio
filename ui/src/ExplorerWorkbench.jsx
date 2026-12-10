@@ -43,7 +43,7 @@ export default function ExplorerWorkbench({getState,executeQuery,createComponent
   if(!source.connectorName){setNotice('Select an active connector first.');return;}
   const number=++sequence.current;
   append({windowId:`sql-${number}`,number,kind,label:kind==='table'?source.detail?.table?.name||`Table ${number}`:`SQL ${++counts.current.query}`,
-   connectorName:source.connectorName,driver:source.driver,catalogName:source.catalogName||'',schemaName:source.schemaName||'',
+   connectorName:source.connectorName,connectorScopeId:source.connectorScopeId,driver:source.driver,catalogName:source.catalogName||'',schemaName:source.schemaName||'',
    detail:kind==='table'?structuredClone(source.detail):null,sql:kind==='table'?source.sql||'':'',timeoutSeconds:60,status:'draft'});
   setNotice('');
  };
@@ -63,7 +63,7 @@ export default function ExplorerWorkbench({getState,executeQuery,createComponent
  const loadPage=async (source,offset,index,pageSize=source.pageSize)=>{
   update(source.windowId,{loadingPage:true,pageError:''});
   try{
-   const result=await executeQuery({connectorName:source.connectorName,sql:source.sql,timeoutSeconds:source.timeoutSeconds,limit:pageSize,offset});
+   const result=await executeQuery({connectorName:source.connectorName,connectorScopeId:source.connectorScopeId,sql:source.sql,timeoutSeconds:source.timeoutSeconds,limit:pageSize,offset});
    if(alive.current)setTabs(current=>current.map(tab=>{
     if(tab.windowId!==source.windowId)return tab;
     const pages=pageSize===tab.pageSize?[...(tab.pages||[])]:[];
@@ -85,7 +85,7 @@ export default function ExplorerWorkbench({getState,executeQuery,createComponent
   const snapshot={...source,windowId,number,label:`Run ${++counts.current.run}`,kind:'execution',status:'running',timeoutSeconds,data:undefined,error:'',providerError:null,pageError:'',pageProviderError:null,loadingPage:false,elapsed:0,pageSize:source.pageSize||50,pages:[],pageIndex:0};
   append(snapshot);setNotice('');
   try{
-   const result=await executeQuery({connectorName:snapshot.connectorName,sql:snapshot.sql,timeoutSeconds,limit:snapshot.pageSize,offset:0});
+   const result=await executeQuery({connectorName:snapshot.connectorName,connectorScopeId:snapshot.connectorScopeId,sql:snapshot.sql,timeoutSeconds,limit:snapshot.pageSize,offset:0});
    if(alive.current)update(windowId,{status:'complete',data:result?.data,pages:[{...result,offset:0}],elapsed:performance.now()-started});
   }catch(error){if(alive.current)update(windowId,{status:'failed',error:error.message||'Query execution failed.',providerError:error.providerError||null,elapsed:performance.now()-started});}
  };

@@ -4676,6 +4676,7 @@ export type PostV1StudioSdkConnectorsDiscoverData = {
     body: {
         input?: InputD13Baaa98E1E58D154B95568037Ffe8Fe73E5A0Dfa3D93B7F97D31535E8A8B10;
         name: string;
+        scopeId?: string | null;
     };
     path?: never;
     query?: never;
@@ -4741,6 +4742,7 @@ export type PostV1StudioSdkConnectorsSchemasData = {
     body: {
         input?: InputD2Fa4C9Bb7Cfdde0500D01F13469E3E914F15Fb6Eb841Dd0Cf0C53094Ae7E08a;
         name: string;
+        scopeId?: string | null;
     };
     path?: never;
     query?: never;
@@ -4760,6 +4762,7 @@ export type PostV1StudioSdkConnectorsSearchData = {
     body: {
         input?: InputF872De79731Bc1D102B5Adc2B4C7D56070E350Ad89954031D5753585B448295c;
         name: string;
+        scopeId?: string | null;
     };
     path?: never;
     query?: never;
@@ -4779,6 +4782,7 @@ export type PostV1StudioSdkConnectorsTableData = {
     body: {
         input: Input8A771218C929De9Ad6Df8D7F26A11916C0D2C478600A618560Aef8Cdaa883Cf6;
         name: string;
+        scopeId?: string | null;
     };
     path?: never;
     query?: never;
@@ -4798,6 +4802,7 @@ export type PostV1StudioSdkConnectorsTablesData = {
     body: {
         input?: InputCe48D096271799F6074437499F254F457869D225Dfbc7Ea54C0552Fa34341Dd8;
         name: string;
+        scopeId?: string | null;
     };
     path?: never;
     query?: never;
@@ -4836,6 +4841,10 @@ export type PostV1StudioSdkConnectorsTestSqlData = {
     body: {
         input: InputE14Cc58C4Ee74D7747F498Bcbd7C71A8Cb3028Eda5782588B9C5299Ed0Cf9C37;
         name: string;
+        scopeId?: string | null;
+    };
+    headers?: {
+        'X-Studio-Namespace'?: string;
     };
     path?: never;
     query?: never;

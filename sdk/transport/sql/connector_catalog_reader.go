@@ -58,7 +58,13 @@ func (t *Transport) readConnectorCatalog(ctx context.Context, request connectorC
 	}
 
 	if request.ReaderNamespace != "" && request.Name != "" {
-		row, err := stored.ReaderDefault(ctx, runtime, principal.Subject, scoped, request.ReaderNamespace, request.Name)
+		var row *stored.StoredConnector
+		var err error
+		if request.ScopeID != "" {
+			row, err = stored.LocalForExplorer(ctx, runtime, principal.Subject, request.ScopeID, request.Name)
+		} else {
+			row, err = stored.ReaderDefault(ctx, runtime, principal.Subject, scoped, request.ReaderNamespace, request.Name)
+		}
 		if err != nil || row == nil {
 			return nil, err
 		}

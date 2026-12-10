@@ -34,23 +34,22 @@ const (
 // Authorized loads server-only connection material only after the exact
 // public connector read authorizes the verified principal. The private
 // catalog is independently scoped to that principal.
-func Authorized(ctx context.Context, session xhandler.Session, claims *jwt.Claims, auth *studioauth.Output, name string) (*sdk.Connector, error) {
-	return resolve(ctx, session, claims, auth, name, browseSchema, nil)
+func Authorized(ctx context.Context, session xhandler.Session, claims *jwt.Claims, auth *studioauth.Output, name string, scopeID *string) (*sdk.Connector, error) {
+	return resolve(ctx, session, claims, auth, name, browseSchema, nil, scopeID)
 }
 
 // ForProbe additionally requires connector edit permission and permits draft
 // connectors so a successful test can precede activation.
 func ForProbe(ctx context.Context, session xhandler.Session, claims *jwt.Claims, auth *studioauth.Output, name string) (*sdk.Connector, error) {
-	return resolve(ctx, session, claims, auth, name, testConnectivity, nil)
+	return resolve(ctx, session, claims, auth, name, testConnectivity, nil, nil)
 }
 
-// ForSQL authorizes a global connector for the selected namespace's managers,
-// Studio administrators, or callers with the existing connector edit grant.
-func ForSQL(ctx context.Context, session xhandler.Session, claims *jwt.Claims, auth *studioauth.Output, name string, namespaceID *string) (*sdk.Connector, error) {
-	return resolve(ctx, session, claims, auth, name, executeSQL, namespaceID)
+// ForSQL uses the selected binding and the catalog's existing grants.
+func ForSQL(ctx context.Context, session xhandler.Session, claims *jwt.Claims, auth *studioauth.Output, name string, namespaceID, scopeID *string) (*sdk.Connector, error) {
+	return resolve(ctx, session, claims, auth, name, executeSQL, namespaceID, scopeID)
 }
 
-func resolve(ctx context.Context, session xhandler.Session, claims *jwt.Claims, auth *studioauth.Output, name string, operation connectorOperation, namespaceID *string) (*sdk.Connector, error) {
+func resolve(ctx context.Context, session xhandler.Session, claims *jwt.Claims, auth *studioauth.Output, name string, operation connectorOperation, namespaceID, scopeID *string) (*sdk.Connector, error) {
 	if claims == nil || auth == nil || auth.Auth == nil || claims.Subject == "" || auth.Auth.Subject != claims.Subject {
 		return nil, publisherguard.PublicError(403, "verified Studio principal is required")
 	}
@@ -67,6 +66,26 @@ func resolve(ctx context.Context, session xhandler.Session, claims *jwt.Claims, 
 	invoker, ok := value.(exec.ComponentInvoker)
 	if !found || !ok {
 		return nil, fmt.Errorf("Datly component invoker is unavailable")
+	}
+	if scopeID != nil {
+		if namespaceID != nil && *namespaceID != *scopeID {
+			return nil, publisherguard.PublicError(403, "Connector scope does not match the selected namespace")
+		}
+		ctx, err = ScopedContext(ctx, session, *scopeID)
+		if err != nil {
+			return nil, err
+		}
+		row, err := stored.LocalForExplorer(ctx, invoker, claims.Subject, *scopeID, name)
+		if err != nil {
+			return nil, err
+		}
+		if row == nil {
+			return nil, publisherguard.PublicError(403, "Studio authorization denied")
+		}
+		if row.Status != "active" {
+			return nil, publisherguard.PublicError(400, "Connector must be active before use")
+		}
+		return stored.Describe(row), nil
 	}
 	allowGlobalSQL := false
 	if operation == executeSQL {
