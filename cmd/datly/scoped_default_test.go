@@ -19,11 +19,12 @@ import (
 	"github.com/viant/datly-studio/internal/namespaceaccess"
 	"github.com/viant/datly-studio/runtime/accessprovider"
 	"github.com/viant/datly-studio/sdk"
+	"github.com/viant/datly-studio/sdk/connectivity"
 	transport "github.com/viant/datly-studio/sdk/transport/sql"
 	"github.com/viant/datly-studio/studio/authorization"
 )
 
-func checkManagerConnectorAccess(t *testing.T, server http.Handler, request func(string, string) *http.Request, db *sql.DB, token, dsn string) {
+func checkManagerConnectorAccess(t *testing.T, server http.Handler, request func(string, string) *http.Request, db *sql.DB, token, dsn string, callMCP func(string, map[string]any) (int, []byte)) {
 	t.Helper()
 	t.Setenv("STUDIO_NAMESPACE_ADMIN_ROLE", "")
 	ctx := t.Context()
@@ -38,6 +39,14 @@ func checkManagerConnectorAccess(t *testing.T, server http.Handler, request func
 		require.NoError(t, err)
 	}
 	const global, local, outside = "visibility-global", "visibility-local", "visibility-outside"
+	localDSN := filepath.Join(t.TempDir(), "explorer-local.db")
+	localDB, err := sql.Open("sqlite", localDSN)
+	require.NoError(t, err)
+	t.Cleanup(func() { require.NoError(t, localDB.Close()) })
+	_, err = localDB.ExecContext(ctx, "CREATE TABLE local_explorer_fixture (value INTEGER NOT NULL)")
+	require.NoError(t, err)
+	_, err = localDB.ExecContext(ctx, "INSERT INTO local_explorer_fixture (value) VALUES (731)")
+	require.NoError(t, err)
 	for _, binding := range []struct{ namespace, name string }{{"", global}, {managed, local}, {unmanaged, outside}} {
 		name := binding.name
 		if binding.namespace != "" {
@@ -45,8 +54,12 @@ func checkManagerConnectorAccess(t *testing.T, server http.Handler, request func
 			name, err = connectorkey.Local(binding.namespace, binding.name)
 			require.NoError(t, err)
 		}
+		connectorDSN := dsn
+		if binding.namespace == managed {
+			connectorDSN = localDSN
+		}
 		_, err := db.ExecContext(ctx, `INSERT INTO connectors(name,driver,dsn_template,owner_id,status,etag,created_at,updated_at)
-			VALUES(?,'sqlite',?,'alice','active',1,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)`, name, dsn)
+			VALUES(?,'sqlite',?,'alice','active',1,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)`, name, connectorDSN)
 		require.NoError(t, err)
 	}
 	withRole := func(req *http.Request, role string) *http.Request {
@@ -79,7 +92,8 @@ func checkManagerConnectorAccess(t *testing.T, server http.Handler, request func
 	authorizer, err := authorization.NewSDKAuthorizer(db)
 	require.NoError(t, err)
 	t.Cleanup(func() { require.NoError(t, authorizer.Close(context.WithoutCancel(ctx))) })
-	client, err := sdk.NewClient(&transport.Transport{DB: db, Authorizer: authorizer})
+	legacy := &transport.Transport{DB: db, Authorizer: authorizer, Catalog: connectivity.SQLCatalog{}}
+	client, err := sdk.NewClient(legacy)
 	require.NoError(t, err)
 	for _, tc := range []struct {
 		role, namespace string
@@ -108,6 +122,29 @@ func checkManagerConnectorAccess(t *testing.T, server http.Handler, request func
 		require.NoError(t, err)
 		checkNames(sdkPage, tc.want...)
 	}
+	_, err = db.ExecContext(ctx, `INSERT INTO connectors(name,driver,dsn_template,owner_id,status,etag,created_at,updated_at)
+		VALUES(?,'sqlite',?,'alice','active',1,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)`, local, dsn)
+	require.NoError(t, err)
+	browse := map[string]any{"name": local, "scopeId": managed, "input": map[string]any{"schema": "main", "limit": 25}}
+	require.Contains(t, string(call("connectors.tables", "TEAM_MANAGER", browse, 200)), "local_explorer_fixture")
+	call("connectors.tables", "READER", browse, 403)
+	run := map[string]any{"name": local, "scopeId": managed, "namespaceId": managed,
+		"input": map[string]any{"sql": "SELECT value FROM local_explorer_fixture", "limit": 1}}
+	require.Contains(t, string(call("connectors.test_sql", "TEAM_MANAGER", run, 200)), "731")
+	status, response := callMCP("studio.sdk.connectors.test_sql", run)
+	require.Equal(t, 200, status)
+	require.NotContains(t, string(response), `"isError":true`)
+	require.Contains(t, string(response), "731")
+	call("connectors.test_sql", "READER", run, 403)
+	trusted := withRole(httptest.NewRequest(http.MethodGet, "/", nil), "TEAM_MANAGER").Context()
+	trusted = sdk.WithVerifiedCredential(sdk.WithPrincipal(trusted, sdk.Principal{Subject: "bob"}), sdk.VerifiedCredential{Bearer: token})
+	var tables sdk.TableCatalog
+	require.NoError(t, legacy.Invoke(trusted, sdk.OperationConnectorTables, browse, &tables))
+	require.Len(t, tables.Items, 1)
+	require.Equal(t, "local_explorer_fixture", tables.Items[0].Name)
+	run["scopeId"], run["namespaceId"] = unmanaged, unmanaged
+	run["name"] = outside
+	call("connectors.test_sql", "TEAM_MANAGER", run, 403)
 	for _, connector := range []string{global, local} {
 		raw := call("components.create", "TEAM_MANAGER", map[string]any{
 			"namespaceId": managed, "namespace": "connector.managed", "slug": connector, "title": connector, "defaultConnectorName": connector,

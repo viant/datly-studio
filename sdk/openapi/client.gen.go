@@ -5723,8 +5723,9 @@ type POSTv1studiosdkconnectorsDisableJSONBody struct {
 
 // POSTv1studiosdkconnectorsDiscoverJSONBody defines parameters for POSTv1studiosdkconnectorsDiscover.
 type POSTv1studiosdkconnectorsDiscoverJSONBody struct {
-	Input *InputD13baaa98e1e58d154b95568037ffe8fe73e5a0dfa3d93b7f97d31535e8a8b10 `json:"input,omitempty"`
-	Name  string                                                                 `json:"name"`
+	Input   *InputD13baaa98e1e58d154b95568037ffe8fe73e5a0dfa3d93b7f97d31535e8a8b10 `json:"input,omitempty"`
+	Name    string                                                                 `json:"name"`
+	ScopeId *string                                                                `json:"scopeId,omitempty"`
 }
 
 // POSTv1studiosdkconnectorsGetJSONBody defines parameters for POSTv1studiosdkconnectorsGet.
@@ -5749,26 +5750,30 @@ type POSTv1studiosdkconnectorsListJSONBody struct {
 
 // POSTv1studiosdkconnectorsSchemasJSONBody defines parameters for POSTv1studiosdkconnectorsSchemas.
 type POSTv1studiosdkconnectorsSchemasJSONBody struct {
-	Input *InputD2fa4c9bb7cfdde0500d01f13469e3e914f15fb6eb841dd0cf0c53094ae7e08a `json:"input,omitempty"`
-	Name  string                                                                 `json:"name"`
+	Input   *InputD2fa4c9bb7cfdde0500d01f13469e3e914f15fb6eb841dd0cf0c53094ae7e08a `json:"input,omitempty"`
+	Name    string                                                                 `json:"name"`
+	ScopeId *string                                                                `json:"scopeId,omitempty"`
 }
 
 // POSTv1studiosdkconnectorsSearchJSONBody defines parameters for POSTv1studiosdkconnectorsSearch.
 type POSTv1studiosdkconnectorsSearchJSONBody struct {
-	Input *InputF872de79731bc1d102b5adc2b4c7d56070e350ad89954031d5753585b448295c `json:"input,omitempty"`
-	Name  string                                                                 `json:"name"`
+	Input   *InputF872de79731bc1d102b5adc2b4c7d56070e350ad89954031d5753585b448295c `json:"input,omitempty"`
+	Name    string                                                                 `json:"name"`
+	ScopeId *string                                                                `json:"scopeId,omitempty"`
 }
 
 // POSTv1studiosdkconnectorsTableJSONBody defines parameters for POSTv1studiosdkconnectorsTable.
 type POSTv1studiosdkconnectorsTableJSONBody struct {
-	Input Input8a771218c929de9ad6df8d7f26a11916c0d2c478600a618560aef8cdaa883cf6 `json:"input"`
-	Name  string                                                                `json:"name"`
+	Input   Input8a771218c929de9ad6df8d7f26a11916c0d2c478600a618560aef8cdaa883cf6 `json:"input"`
+	Name    string                                                                `json:"name"`
+	ScopeId *string                                                               `json:"scopeId,omitempty"`
 }
 
 // POSTv1studiosdkconnectorsTablesJSONBody defines parameters for POSTv1studiosdkconnectorsTables.
 type POSTv1studiosdkconnectorsTablesJSONBody struct {
-	Input *InputCe48d096271799f6074437499f254f457869d225dfbc7ea54c0552fa34341dd8 `json:"input,omitempty"`
-	Name  string                                                                 `json:"name"`
+	Input   *InputCe48d096271799f6074437499f254f457869d225dfbc7ea54c0552fa34341dd8 `json:"input,omitempty"`
+	Name    string                                                                 `json:"name"`
+	ScopeId *string                                                                `json:"scopeId,omitempty"`
 }
 
 // POSTv1studiosdkconnectorsTestJSONBody defines parameters for POSTv1studiosdkconnectorsTest.
@@ -5779,8 +5784,14 @@ type POSTv1studiosdkconnectorsTestJSONBody struct {
 
 // POSTv1studiosdkconnectorsTestSqlJSONBody defines parameters for POSTv1studiosdkconnectorsTestSql.
 type POSTv1studiosdkconnectorsTestSqlJSONBody struct {
-	Input InputE14cc58c4ee74d7747f498bcbd7c71a8cb3028eda5782588b9c5299ed0cf9c37 `json:"input"`
-	Name  string                                                                `json:"name"`
+	Input   InputE14cc58c4ee74d7747f498bcbd7c71a8cb3028eda5782588b9c5299ed0cf9c37 `json:"input"`
+	Name    string                                                                `json:"name"`
+	ScopeId *string                                                               `json:"scopeId,omitempty"`
+}
+
+// POSTv1studiosdkconnectorsTestSqlParams defines parameters for POSTv1studiosdkconnectorsTestSql.
+type POSTv1studiosdkconnectorsTestSqlParams struct {
+	XStudioNamespace *string `json:"X-Studio-Namespace,omitempty"`
 }
 
 // POSTv1studiosdkconnectorsUpdateJSONBody defines parameters for POSTv1studiosdkconnectorsUpdate.
@@ -15605,11 +15616,11 @@ type ClientInterface interface {
 
 	// POSTv1studiosdkconnectorsTestSqlWithBody performs a POST /v1/studio/sdk/connectors.test_sql (the `POSTv1studiosdkconnectorsTestSql` operationId) request,
 	// with any type of body and a specified content type.
-	POSTv1studiosdkconnectorsTestSqlWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+	POSTv1studiosdkconnectorsTestSqlWithBody(ctx context.Context, params *POSTv1studiosdkconnectorsTestSqlParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// POSTv1studiosdkconnectorsTestSql performs a POST /v1/studio/sdk/connectors.test_sql (the `POSTv1studiosdkconnectorsTestSql` operationId) request.
 	// Takes a body of the `application/json` content type.
-	POSTv1studiosdkconnectorsTestSql(ctx context.Context, body POSTv1studiosdkconnectorsTestSqlJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+	POSTv1studiosdkconnectorsTestSql(ctx context.Context, params *POSTv1studiosdkconnectorsTestSqlParams, body POSTv1studiosdkconnectorsTestSqlJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// POSTv1studiosdkconnectorsUpdateWithBody performs a POST /v1/studio/sdk/connectors.update (the `POSTv1studiosdkconnectorsUpdate` operationId) request,
 	// with any type of body and a specified content type.
@@ -17276,8 +17287,8 @@ func (c *Client) POSTv1studiosdkconnectorsTest(ctx context.Context, body POSTv1s
 
 // POSTv1studiosdkconnectorsTestSqlWithBody performs a POST /v1/studio/sdk/connectors.test_sql (the `POSTv1studiosdkconnectorsTestSql` operationId) request,
 // with any type of body and a specified content type.
-func (c *Client) POSTv1studiosdkconnectorsTestSqlWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewPOSTv1studiosdkconnectorsTestSqlRequestWithBody(c.Server, contentType, body)
+func (c *Client) POSTv1studiosdkconnectorsTestSqlWithBody(ctx context.Context, params *POSTv1studiosdkconnectorsTestSqlParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPOSTv1studiosdkconnectorsTestSqlRequestWithBody(c.Server, params, contentType, body)
 	if err != nil {
 		return nil, err
 	}
@@ -17290,8 +17301,8 @@ func (c *Client) POSTv1studiosdkconnectorsTestSqlWithBody(ctx context.Context, c
 
 // POSTv1studiosdkconnectorsTestSql performs a POST /v1/studio/sdk/connectors.test_sql (the `POSTv1studiosdkconnectorsTestSql` operationId) request.
 // Takes a body of the `application/json` content type.
-func (c *Client) POSTv1studiosdkconnectorsTestSql(ctx context.Context, body POSTv1studiosdkconnectorsTestSqlJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
-	req, err := NewPOSTv1studiosdkconnectorsTestSqlRequest(c.Server, body)
+func (c *Client) POSTv1studiosdkconnectorsTestSql(ctx context.Context, params *POSTv1studiosdkconnectorsTestSqlParams, body POSTv1studiosdkconnectorsTestSqlJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPOSTv1studiosdkconnectorsTestSqlRequest(c.Server, params, body)
 	if err != nil {
 		return nil, err
 	}
@@ -20860,18 +20871,18 @@ func NewPOSTv1studiosdkconnectorsTestRequestWithBody(server string, contentType 
 }
 
 // NewPOSTv1studiosdkconnectorsTestSqlRequest calls the generic POSTv1studiosdkconnectorsTestSql builder with application/json body
-func NewPOSTv1studiosdkconnectorsTestSqlRequest(server string, body POSTv1studiosdkconnectorsTestSqlJSONRequestBody) (*http.Request, error) {
+func NewPOSTv1studiosdkconnectorsTestSqlRequest(server string, params *POSTv1studiosdkconnectorsTestSqlParams, body POSTv1studiosdkconnectorsTestSqlJSONRequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
 	buf, err := json.Marshal(body)
 	if err != nil {
 		return nil, err
 	}
 	bodyReader = bytes.NewReader(buf)
-	return NewPOSTv1studiosdkconnectorsTestSqlRequestWithBody(server, "application/json", bodyReader)
+	return NewPOSTv1studiosdkconnectorsTestSqlRequestWithBody(server, params, "application/json", bodyReader)
 }
 
 // NewPOSTv1studiosdkconnectorsTestSqlRequestWithBody constructs an http.Request for the POSTv1studiosdkconnectorsTestSql method, with any body, and a specified content type
-func NewPOSTv1studiosdkconnectorsTestSqlRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+func NewPOSTv1studiosdkconnectorsTestSqlRequestWithBody(server string, params *POSTv1studiosdkconnectorsTestSqlParams, contentType string, body io.Reader) (*http.Request, error) {
 	var err error
 
 	serverURL, err := url.Parse(server)
@@ -20895,6 +20906,21 @@ func NewPOSTv1studiosdkconnectorsTestSqlRequestWithBody(server string, contentTy
 	}
 
 	req.Header.Add("Content-Type", contentType)
+
+	if params != nil {
+
+		if params.XStudioNamespace != nil {
+			var headerParam0 string
+
+			headerParam0, err = runtime.StyleParamWithOptions("simple", false, "X-Studio-Namespace", *params.XStudioNamespace, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationHeader, Type: "string", Format: ""})
+			if err != nil {
+				return nil, err
+			}
+
+			req.Header.Set("X-Studio-Namespace", headerParam0)
+		}
+
+	}
 
 	return req, nil
 }
@@ -24191,11 +24217,11 @@ type ClientWithResponsesInterface interface {
 	// with any type of body and a specified content type.
 	//
 	// Returns a wrapper object for the known response body format(s).
-	POSTv1studiosdkconnectorsTestSqlWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*POSTv1studiosdkconnectorsTestSqlResponse, error)
+	POSTv1studiosdkconnectorsTestSqlWithBodyWithResponse(ctx context.Context, params *POSTv1studiosdkconnectorsTestSqlParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*POSTv1studiosdkconnectorsTestSqlResponse, error)
 
 	// POSTv1studiosdkconnectorsTestSqlWithResponse performs a POST /v1/studio/sdk/connectors.test_sql (the `POSTv1studiosdkconnectorsTestSql` operationId) request.
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
-	POSTv1studiosdkconnectorsTestSqlWithResponse(ctx context.Context, body POSTv1studiosdkconnectorsTestSqlJSONRequestBody, reqEditors ...RequestEditorFn) (*POSTv1studiosdkconnectorsTestSqlResponse, error)
+	POSTv1studiosdkconnectorsTestSqlWithResponse(ctx context.Context, params *POSTv1studiosdkconnectorsTestSqlParams, body POSTv1studiosdkconnectorsTestSqlJSONRequestBody, reqEditors ...RequestEditorFn) (*POSTv1studiosdkconnectorsTestSqlResponse, error)
 
 	// POSTv1studiosdkconnectorsUpdateWithBodyWithResponse performs a POST /v1/studio/sdk/connectors.update (the `POSTv1studiosdkconnectorsUpdate` operationId) request,
 	// with any type of body and a specified content type.
@@ -29614,8 +29640,8 @@ func (c *ClientWithResponses) POSTv1studiosdkconnectorsTestWithResponse(ctx cont
 // with any type of body and a specified content type.
 //
 // Returns a wrapper object for the known response body format(s).
-func (c *ClientWithResponses) POSTv1studiosdkconnectorsTestSqlWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*POSTv1studiosdkconnectorsTestSqlResponse, error) {
-	rsp, err := c.POSTv1studiosdkconnectorsTestSqlWithBody(ctx, contentType, body, reqEditors...)
+func (c *ClientWithResponses) POSTv1studiosdkconnectorsTestSqlWithBodyWithResponse(ctx context.Context, params *POSTv1studiosdkconnectorsTestSqlParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*POSTv1studiosdkconnectorsTestSqlResponse, error) {
+	rsp, err := c.POSTv1studiosdkconnectorsTestSqlWithBody(ctx, params, contentType, body, reqEditors...)
 	if err != nil {
 		return nil, err
 	}
@@ -29624,8 +29650,8 @@ func (c *ClientWithResponses) POSTv1studiosdkconnectorsTestSqlWithBodyWithRespon
 
 // POSTv1studiosdkconnectorsTestSqlWithResponse performs a POST /v1/studio/sdk/connectors.test_sql (the `POSTv1studiosdkconnectorsTestSql` operationId) request.
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
-func (c *ClientWithResponses) POSTv1studiosdkconnectorsTestSqlWithResponse(ctx context.Context, body POSTv1studiosdkconnectorsTestSqlJSONRequestBody, reqEditors ...RequestEditorFn) (*POSTv1studiosdkconnectorsTestSqlResponse, error) {
-	rsp, err := c.POSTv1studiosdkconnectorsTestSql(ctx, body, reqEditors...)
+func (c *ClientWithResponses) POSTv1studiosdkconnectorsTestSqlWithResponse(ctx context.Context, params *POSTv1studiosdkconnectorsTestSqlParams, body POSTv1studiosdkconnectorsTestSqlJSONRequestBody, reqEditors ...RequestEditorFn) (*POSTv1studiosdkconnectorsTestSqlResponse, error) {
+	rsp, err := c.POSTv1studiosdkconnectorsTestSql(ctx, params, body, reqEditors...)
 	if err != nil {
 		return nil, err
 	}

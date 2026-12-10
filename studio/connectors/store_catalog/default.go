@@ -6,9 +6,24 @@ import (
 	"reflect"
 
 	"github.com/viant/datly-studio/internal/connectorkey"
+	"github.com/viant/datly-studio/internal/namespacevisibility"
 	"github.com/viant/datly/exec"
 	"github.com/viant/datly/spec"
 )
+
+// LocalForExplorer resolves the exact selected local binding. A component grant
+// may authorize a reader, while ad hoc SQL and browsing require namespace management.
+func LocalForExplorer(ctx context.Context, invoker exec.ComponentInvoker, subject, namespace, name string) (*StoredConnector, error) {
+	row, err := ReaderDefault(ctx, invoker, subject, true, namespace, name)
+	if err != nil {
+		return nil, err
+	}
+	if row == nil || row.ScopeId != namespace || row.NamespaceOwner == nil ||
+		!namespacevisibility.CanManage(ctx, subject, *row.NamespaceOwner, row.NamespaceGrants) {
+		return nil, nil
+	}
+	return row, nil
+}
 
 // ReaderDefault resolves one logical name through the reader's namespace and
 // applies the catalog's existing connector-use permissions before returning it.

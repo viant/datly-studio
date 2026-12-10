@@ -6,10 +6,10 @@ import {EditorView} from '@codemirror/view';
 import ManagementWindowRuntime from './ManagementWindowRuntime.jsx';
 import {managementResourceFixture} from './managementWindowFixture.js';
 let serial=0;
-function mount({execute}={}) {
+function mount({execute, namespace}={}) {
  const api={readManagementResource:async()=>managementResourceFixture('schema'),fetchMCPDataSource:vi.fn(async(source,input)=>{
   switch(source.backend.method){
-   case 'studio.sdk.connectors.list':return {items:[{name:'Bq',driver:'bigquery',status:'active'},{name:'other',driver:'sqlite',status:'active'}]};
+   case 'studio.sdk.connectors.list':return {items:[{name:'Bq',driver:'bigquery',status:'active',scopeId:namespace?.namespaceId},{name:'other',driver:'sqlite',status:'active'}]};
    case 'studio.sdk.connectors.discover':return {catalog:'project',catalogs:[{name:'project'}],schemas:[{name:'dataset',catalog:'project'}]};
    case 'studio.sdk.connectors.tables':return {items:[{name:'orders',schema:'dataset',type:'TABLE'},{name:'customers',schema:'dataset',type:'TABLE'}]};
    case 'studio.sdk.connectors.table':return {table:{name:input.input.table,schema:'dataset'},columns:[{name:'id',type:'INTEGER'}]};
@@ -20,7 +20,7 @@ function mount({execute}={}) {
    default:throw new Error('Unexpected '+source.backend.method);
   }
  })};const navigate=vi.fn();
- render(<ManagementWindowRuntime api={api} uri="window://datastudio/schema" onNavigate={navigate} instanceKey={'explorer-tabs-'+(++serial)}/>);
+ render(<ManagementWindowRuntime api={api} uri="window://datastudio/schema" parameters={{currentNamespace:namespace}} onNavigate={navigate} instanceKey={'explorer-tabs-'+(++serial)}/>);
  return {api,navigate};
 }
 async function editSQL(text){const element=await screen.findByRole('textbox',{name:'SQL query',exact:true});const view=EditorView.findFromDOM(element.closest('.cm-editor'));await act(async()=>view.dispatch({changes:{from:0,to:view.state.doc.length,insert:text}}));}
@@ -42,11 +42,21 @@ test('each execution gets an immutable result tab and sends the explicit uncappe
 });
 
 test('SQL tabs retain their connector and table discovery opens separate tabs',async()=>{
- const user=userEvent.setup(),{api}=mount();await editSQL('SELECT 1');
+ const namespaceId='a'.repeat(64);
+ const user=userEvent.setup(),{api}=mount({namespace:{namespaceId,canCreateConnector:true}});await editSQL('SELECT 1');
+ const requests=operation=>api.fetchMCPDataSource.mock.calls.filter(([source])=>source.backend.method===operation).map(([,input])=>input);
+ expect(requests('studio.sdk.connectors.list')).toEqual([expect.objectContaining({effectiveForNamespaceId:namespaceId})]);
+ await user.click(screen.getByRole('button',{name:'Load schemas',exact:true}));
+ await waitFor(()=>expect(requests('studio.sdk.connectors.discover')).toEqual([expect.objectContaining({name:'Bq',scopeId:namespaceId})]));
  await user.click(screen.getByRole('button',{name:'Connector',exact:true}));await user.click(await screen.findByRole('menuitem',{name:'other',exact:true}));
  await user.click(screen.getByRole('button',{name:'New SQL tab',exact:true}));await editSQL('SELECT 2');
  await user.click(screen.getByRole('button',{name:'Run SQL',exact:true}));await screen.findByText('SELECT 2',{selector:'td'});
- expect(api.fetchMCPDataSource.mock.calls.filter(([source])=>source.backend.method==='studio.sdk.connectors.test_sql').at(-1)[1].name).toBe('other');
+ expect(requests('studio.sdk.connectors.test_sql').at(-1).name).toBe('other');
+ expect(requests('studio.sdk.connectors.test_sql').at(-1)).not.toHaveProperty('scopeId');
+ await user.click(screen.getByRole('tab',{name:/SQL 1.*Bq/}));
+ await user.click(screen.getByRole('button',{name:'Run SQL',exact:true}));
+ await screen.findByText('SELECT 1',{selector:'td'});
+ expect(requests('studio.sdk.connectors.test_sql').at(-1)).toMatchObject({name:'Bq',scopeId:namespaceId});
  await user.click(screen.getByRole('button',{name:'Load schemas',exact:true}));await waitFor(()=>expect(screen.getByRole('button',{name:'Load schemas',exact:true}).disabled).toBe(false));
  await user.click(screen.getByRole('button',{name:'Search tables',exact:true}));
  const buttons=await screen.findAllByRole('button',{name:'Inspect table',exact:true});await user.click(buttons[0]);await screen.findByRole('tab',{name:/orders/});

@@ -3175,7 +3175,9 @@ SELECT records.*,type(records,'Row') FROM (SELECT 1 AS ID) records`
 		}
 	}
 	t.Run("connector catalog and component defaults for namespace managers", func(t *testing.T) {
-		checkManagerConnectorAccess(t, server, request, store, bobToken, dsn)
+		checkManagerConnectorAccess(t, server, request, store, bobToken, dsn, func(name string, input map[string]any) (int, []byte) {
+			return mcpCall(staticMCP, "Bearer "+token, nil, "tools/call", name, input)
+		})
 	})
 
 	var reloadedGenerations []int64
