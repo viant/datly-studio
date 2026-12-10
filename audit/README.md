@@ -25,12 +25,20 @@ not silently alter them.
   spreadsheet formula cells. Exports cap at
   10,000 rows / 8 MiB and return `truncated` plus `nextId` for continuation.
   The Audit window’s **Export CSV** button downloads the returned file.
-- `studio.sdk.audit.list` requires an exact match to `Audit.ViewerRole`, which
-  defaults to `AUDIT_VIEWER`, or an entry in `Audit.AdditionalViewerRoles`.
-  The caller also needs access to the selected namespace.
+- `studio.sdk.audit.list` requires access to the selected namespace and an exact
+  match to one of its **Audit viewer roles**. Configure them in the namespace
+  editor beside Viewer and Manager. Namespaces with an empty audit role list
+  use the explicitly configured `Audit.ViewerRole` and `Audit.AdditionalViewerRoles`
+  from the deployment. With no configured roles, reading audit events is denied.
   Management alone does not grant payload access. Audit viewing alone does not
   grant permission to change capture. An unscoped request reads only unscoped
-  admin events, never other namespaces.
+  admin events and requires an explicitly configured deployment audit role.
+
+Audit viewer roles are stored in the existing namespace roles JSON. Deploy this
+version to every Studio host that shares the store before saving a namespace's
+audit viewer roles. Older binaries reject role documents containing the new
+field. Configure deployment audit roles explicitly before upgrading if existing
+access depended on the previous built-in default.
 
 The Forge **Audit log** window provides tool, caller, status and date/time range filters (local-time pickers, UTC on the API),
 keyset pagination, an event detail dialog and a namespace capture checkbox.

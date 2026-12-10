@@ -55,7 +55,7 @@ func (output *NamespaceQueryOutput) Finalize(ctx context.Context) error {
 		if err != nil {
 			return err
 		}
-		row.AllowedRoles, row.ManagerRoles = grants.View, grants.Manage
+		row.AllowedRoles, row.ManagerRoles, row.AuditViewerRoles = grants.View, grants.Manage, grants.AuditView
 	}
 	output.PageLimit = input.Limit
 	output.PageOffset = input.Offset

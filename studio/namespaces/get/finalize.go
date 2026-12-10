@@ -36,7 +36,7 @@ func (output *NamespaceGetOutput) Finalize(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	output.AllowedRoles, output.ManagerRoles = grants.View, grants.Manage
+	output.AllowedRoles, output.ManagerRoles, output.AuditViewerRoles = grants.View, grants.Manage, grants.AuditView
 	output.MCPEnabled = namespace.McpEnabled
 	output.MCPPort = namespace.McpPort
 	output.CanManage = input.Jwt != nil && namespacevisibility.CanConfigure(ctx, input.Jwt.Subject, namespace.OwnerId, namespace.AllowedRolesJson)

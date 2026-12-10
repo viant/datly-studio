@@ -9,11 +9,12 @@ import (
 	"strings"
 )
 
-// Grants accepts the legacy viewer array and writes a document only when
-// management is delegated. No role acquires management through migration.
+// Grants accepts the legacy viewer array and writes a document for scoped
+// management or audit viewing.
 type Grants struct {
-	View   []string `json:"view"`
-	Manage []string `json:"manage"`
+	View      []string `json:"view"`
+	Manage    []string `json:"manage"`
+	AuditView []string `json:"auditView,omitempty"`
 }
 
 func Decode(value *string) (Grants, error) {
@@ -46,10 +47,10 @@ func Decode(value *string) (Grants, error) {
 }
 
 func (g Grants) Validate() error {
-	for kind, roles := range [][]string{g.View, g.Manage} {
+	for kind, roles := range [][]string{g.View, g.Manage, g.AuditView} {
 		seen := map[string]bool{}
 		for _, role := range roles {
-			if role == "" || kind == 1 && role == "*" || strings.TrimSpace(role) != role || seen[role] {
+			if role == "" || kind != 0 && role == "*" || strings.TrimSpace(role) != role || seen[role] {
 				return fmt.Errorf("namespace roles must be distinct, exact nonempty role names")
 			}
 			seen[role] = true
@@ -66,7 +67,7 @@ func (g Grants) Encode() (string, error) {
 		g.View = []string{}
 	}
 	var value any = g
-	if len(g.Manage) == 0 {
+	if len(g.Manage) == 0 && len(g.AuditView) == 0 {
 		value = g.View
 	}
 	raw, err := json.Marshal(value)

@@ -114,12 +114,16 @@ func (s *Service) facts(ctx context.Context) (authz.Facts, error) {
 	}
 	return facts, nil
 }
-func (s *Service) viewer(f authz.Facts) bool {
-	if s.ViewerRole != "*" && namespaceroles.Matches([]string{s.ViewerRole}, f.Roles) {
-		return true
+func (s *Service) deploymentViewerRoles() []string {
+	if s.ViewerRole == "" {
+		return s.AdditionalViewerRoles
 	}
-	for _, role := range s.AdditionalViewerRoles {
-		if role != "*" && namespaceroles.Matches([]string{role}, f.Roles) {
+	return append([]string{s.ViewerRole}, s.AdditionalViewerRoles...)
+}
+
+func matchesAuditViewer(roles []string, facts authz.Facts) bool {
+	for _, role := range roles {
+		if role != "*" && namespaceroles.Matches([]string{role}, facts.Roles) {
 			return true
 		}
 	}
@@ -175,11 +179,7 @@ func (s *Service) control(ctx context.Context, scope Scope) (*controlread.AuditS
 }
 
 func (s *Service) setting(ctx context.Context, scope Scope, facts authz.Facts) (Setting, error) {
-	viewerRole := s.ViewerRole
-	if len(s.AdditionalViewerRoles) != 0 {
-		viewerRole = strings.Join(append([]string{viewerRole}, s.AdditionalViewerRoles...), " or ")
-	}
-	result := Setting{Scope: scope, Enabled: true, Effective: true, ViewerRole: viewerRole, CanView: s.viewer(facts), parentEnabled: true}
+	result := Setting{Scope: scope, Enabled: true, Effective: true, parentEnabled: true}
 	if scope.NamespaceID == "" || len(scope.ToolName) > 255 || len(scope.ComponentID) > 64 {
 		return result, ErrInvalid
 	}
@@ -254,6 +254,12 @@ func (s *Service) setting(ctx context.Context, scope Scope, facts authz.Facts) (
 	if !visible && !result.CanManage {
 		return result, ErrForbidden
 	}
+	viewerRoles := grants.AuditView
+	if len(viewerRoles) == 0 {
+		viewerRoles = s.deploymentViewerRoles()
+	}
+	result.ViewerRole = strings.Join(viewerRoles, " or ")
+	result.CanView = visible && matchesAuditViewer(viewerRoles, facts)
 	if scope.ToolName != "" {
 		result.parentEnabled = result.Effective
 		result.Enabled = data.ToolSetting == nil || data.ToolSetting.Enabled
@@ -339,12 +345,18 @@ func (s *Service) List(ctx context.Context, filter Filter) (Page, error) {
 	if err != nil {
 		return page, err
 	}
-	if !s.viewer(facts) {
-		return page, ErrForbidden
-	}
-	if filter.NamespaceID != "" {
-		if _, err = s.setting(ctx, Scope{NamespaceID: filter.NamespaceID}, facts); err != nil {
+	if filter.NamespaceID == "" {
+		// Unscoped reads can only see unscoped events.
+		if !matchesAuditViewer(s.deploymentViewerRoles(), facts) {
+			return page, ErrForbidden
+		}
+	} else {
+		setting, err := s.setting(ctx, Scope{NamespaceID: filter.NamespaceID}, facts)
+		if err != nil {
 			return page, err
+		}
+		if !setting.CanView {
+			return page, ErrForbidden
 		}
 	}
 	if filter.From != "" && filter.To != "" {

@@ -26,6 +26,16 @@ func (entity *NamespaceRecord) SetManagerRoles(value []string) {
 	}
 	entity.Has.ManagerRoles = true
 }
+func (entity *NamespaceRecord) GetAuditViewerRoles() []string {
+	return entity.AuditViewerRoles
+}
+func (entity *NamespaceRecord) SetAuditViewerRoles(value []string) {
+	entity.AuditViewerRoles = value
+	if entity.Has == nil {
+		entity.Has = &NamespaceRecordHas{}
+	}
+	entity.Has.AuditViewerRoles = true
+}
 func (entity *NamespaceRecord) GetNamespaceId() string {
 	return entity.NamespaceId
 }
@@ -165,4 +175,29 @@ func (entity *NamespaceRecord) SetDeletedAt(value *time.Time) {
 		entity.Has = &NamespaceRecordHas{}
 	}
 	entity.Has.DeletedAt = true
+}
+func (n *NamespaceRecord) SynchronizePresentMarker(prev *NamespaceRecord) {
+	if n == nil || prev == nil || n.Has == nil {
+		return
+	}
+	present := *n.Has
+	has := &present
+	n.Has = nil
+	has.OwnerId = present.OwnerId
+	has.Name = present.Name
+	has.NamespaceId = present.NamespaceId && n.NamespaceId != prev.NamespaceId
+	has.Visibility = present.Visibility && n.Visibility != prev.Visibility
+	has.AllowedRolesJson = present.AllowedRolesJson && !(n.AllowedRolesJson == prev.AllowedRolesJson || (n.AllowedRolesJson != nil && prev.AllowedRolesJson != nil && *n.AllowedRolesJson == *prev.AllowedRolesJson))
+	has.McpEnabled = present.McpEnabled && n.McpEnabled != prev.McpEnabled
+	has.McpPort = present.McpPort && !(n.McpPort == prev.McpPort || (n.McpPort != nil && prev.McpPort != nil && *n.McpPort == *prev.McpPort))
+	has.Title = present.Title && n.Title != prev.Title
+	has.Description = present.Description && !(n.Description == prev.Description || (n.Description != nil && prev.Description != nil && *n.Description == *prev.Description))
+	has.Status = present.Status && n.Status != prev.Status
+	has.Etag = present.Etag && !(n.Etag == prev.Etag || (n.Etag != nil && prev.Etag != nil && *n.Etag == *prev.Etag))
+	has.CreatedAt = present.CreatedAt && !(n.CreatedAt == prev.CreatedAt || (n.CreatedAt != nil && prev.CreatedAt != nil && n.CreatedAt.Equal(*prev.CreatedAt)))
+	has.UpdatedAt = present.UpdatedAt && !(n.UpdatedAt == prev.UpdatedAt || (n.UpdatedAt != nil && prev.UpdatedAt != nil && n.UpdatedAt.Equal(*prev.UpdatedAt)))
+	has.DeletedAt = present.DeletedAt && !(n.DeletedAt == prev.DeletedAt || (n.DeletedAt != nil && prev.DeletedAt != nil && n.DeletedAt.Equal(*prev.DeletedAt)))
+	if *has != (NamespaceRecordHas{}) {
+		n.Has = has
+	}
 }

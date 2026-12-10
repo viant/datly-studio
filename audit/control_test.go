@@ -85,6 +85,32 @@ func TestScopedAuditControls(t *testing.T) {
 	if _, e = s.Configure(ctx, scope, false); !errors.Is(e, ErrForbidden) {
 		t.Fatal("additional audit role changed capture settings", e)
 	}
+	// Saving namespace-specific roles supersedes the deployment role immediately.
+	if _, e := db.ExecContext(ctx, `UPDATE namespaces SET allowed_roles_json='{"view":["E2E_VIEWER"],"manage":["E2E_MANAGER"],"auditView":["TEAM_AUDITOR"]}' WHERE namespace_id='ns'`); e != nil {
+		t.Fatal(e)
+	}
+	if _, e = s.List(ctx, Filter{NamespaceID: "ns"}); !errors.Is(e, ErrForbidden) {
+		t.Fatal("deployment role survived a namespace override", e)
+	}
+	p.roles = []string{"TEAM_AUDITOR"}
+	if _, e = s.List(ctx, Filter{NamespaceID: "ns"}); !errors.Is(e, ErrForbidden) {
+		t.Fatal("audit role bypassed namespace visibility", e)
+	}
+	p.roles = append(p.roles, "E2E_VIEWER")
+	if status, e = s.Status(ctx, scope); e != nil || !status.CanView || status.CanManage || status.ViewerRole != "TEAM_AUDITOR" {
+		t.Fatalf("namespace audit status = %+v, error = %v", status, e)
+	}
+	if _, e = s.ExportCSV(ctx, Filter{NamespaceID: "ns"}, 50); e != nil {
+		t.Fatal("scoped auditor could not export", e)
+	}
+	for _, id := range []string{"", "other"} {
+		if _, e := s.List(ctx, Filter{NamespaceID: id}); !errors.Is(e, ErrForbidden) {
+			t.Fatalf("scoped audit role authorized lookup for %q: %v", id, e)
+		}
+	}
+	if _, e = s.Configure(ctx, scope, false); !errors.Is(e, ErrForbidden) {
+		t.Fatal("scoped audit role changed capture settings", e)
+	}
 	p.subject = "tool-manager"
 	p.roles = []string{"E2E_TOOL_MANAGER"}
 	status, e = s.Configure(ctx, Scope{NamespaceID: "ns", ComponentID: "component"}, false)

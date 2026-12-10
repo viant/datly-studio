@@ -44,7 +44,7 @@ func (input *NamespaceCreateInput) Init(ctx context.Context) error {
 	if row.Visibility == "" {
 		row.Visibility = namespaceaccess.Private
 	}
-	serialized, err := (namespaceroles.Grants{View: row.AllowedRoles, Manage: row.ManagerRoles}).Encode()
+	serialized, err := (namespaceroles.Grants{View: row.AllowedRoles, Manage: row.ManagerRoles, AuditView: row.AuditViewerRoles}).Encode()
 	if err != nil {
 		return createError(400, err.Error())
 	}

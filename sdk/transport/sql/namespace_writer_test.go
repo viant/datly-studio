@@ -5,6 +5,7 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
+	"slices"
 	"testing"
 
 	"github.com/viant/datly-studio/schema"
@@ -28,7 +29,7 @@ func TestNamespaceNativeWritesRejectStaleTokens(t *testing.T) {
 		t.Fatal(err)
 	}
 	owner := sdk.WithPrincipal(ctx, sdk.Principal{Subject: "owner"})
-	created, err := client.Namespaces().Create(owner, sdk.CreateNamespaceInput{Name: "finance", Title: "Finance"})
+	created, err := client.Namespaces().Create(owner, sdk.CreateNamespaceInput{Name: "finance", Title: "Finance", AuditViewerRoles: []string{"FINANCE_AUDIT"}})
 	if err != nil || created.ETag != 1 {
 		t.Fatalf("create=%+v err=%v", created, err)
 	}
@@ -52,7 +53,7 @@ func TestNamespaceNativeWritesRejectStaleTokens(t *testing.T) {
 	}
 	title := "Finance updated"
 	updated, err := client.Namespaces().Update(owner, created.Name, sdk.UpdateNamespaceInput{Title: &title, ETag: created.ETag})
-	if err != nil || updated.ETag != 2 || updated.Title != title {
+	if err != nil || updated.ETag != 2 || updated.Title != title || !slices.Equal(updated.AuditViewerRoles, []string{"FINANCE_AUDIT"}) {
 		t.Fatalf("update=%+v err=%v", updated, err)
 	}
 	stale := "Stale title"

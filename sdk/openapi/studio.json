@@ -751,6 +751,13 @@
             },
             "nullable": true
           },
+          "auditViewerRoles": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "nullable": true
+          },
           "description": {
             "type": "string",
             "nullable": true
@@ -1475,6 +1482,13 @@
         "type": "object",
         "properties": {
           "allowedRoles": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "nullable": true
+          },
+          "auditViewerRoles": {
             "type": "array",
             "items": {
               "type": "string"
@@ -4300,6 +4314,13 @@
             },
             "nullable": true
           },
+          "auditViewerRoles": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "nullable": true
+          },
           "canManage": {
             "type": "boolean"
           },
@@ -5682,6 +5703,13 @@
         "type": "object",
         "properties": {
           "allowedRoles": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "nullable": true
+          },
+          "auditViewerRoles": {
             "type": "array",
             "items": {
               "type": "string"
@@ -10075,6 +10103,13 @@
             },
             "nullable": true
           },
+          "auditViewerRoles": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "nullable": true
+          },
           "createdAt": {
             "type": "string",
             "format": "date-time"
@@ -11664,6 +11699,13 @@
         "type": "object",
         "properties": {
           "allowedRoles": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "nullable": true
+          },
+          "auditViewerRoles": {
             "type": "array",
             "items": {
               "type": "string"

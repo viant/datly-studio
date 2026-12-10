@@ -50,7 +50,7 @@ func (t *Transport) createNamespace(ctx context.Context, input, output any) erro
 	if in.Visibility == "" {
 		in.Visibility = namespaceaccess.Private
 	}
-	rolesJSON, err := (namespaceroles.Grants{View: in.AllowedRoles, Manage: in.ManagerRoles}).Encode()
+	rolesJSON, err := (namespaceroles.Grants{View: in.AllowedRoles, Manage: in.ManagerRoles, AuditView: in.AuditViewerRoles}).Encode()
 	if err != nil {
 		return invalid(err)
 	}
@@ -166,6 +166,9 @@ func (t *Transport) updateNamespace(ctx context.Context, input, output any) erro
 	if in.Input.ManagerRoles != nil {
 		current.ManagerRoles = *in.Input.ManagerRoles
 	}
+	if in.Input.AuditViewerRoles != nil {
+		current.AuditViewerRoles = *in.Input.AuditViewerRoles
+	}
 	if in.Input.MCPEnabled != nil {
 		current.MCPEnabled = *in.Input.MCPEnabled
 	}
@@ -175,7 +178,7 @@ func (t *Transport) updateNamespace(ctx context.Context, input, output any) erro
 	if err := namespaceaccess.Validate(current.Visibility, current.AllowedRoles, current.MCPPort); err != nil {
 		return invalid(err)
 	}
-	rolesJSON, err := (namespaceroles.Grants{View: current.AllowedRoles, Manage: current.ManagerRoles}).Encode()
+	rolesJSON, err := (namespaceroles.Grants{View: current.AllowedRoles, Manage: current.ManagerRoles, AuditView: current.AuditViewerRoles}).Encode()
 	if err != nil {
 		return invalid(err)
 	}

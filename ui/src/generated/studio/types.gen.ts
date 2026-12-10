@@ -246,6 +246,7 @@ export type Input608A3450A35A065C74A93A11F4A2598A1Fe6712435317Bc3Fa15Aa38E4Cd605
 
 export type Input6139A906F15F351C7Eae5D9897Ae3973B6172D1373D49394D6C8C69615914840 = {
     allowedRoles?: Array<string> | null;
+    auditViewerRoles?: Array<string> | null;
     description?: string | null;
     etag?: number;
     managerRoles?: Array<string> | null;
@@ -487,6 +488,7 @@ export type InputB94652047B45C410057De4A3D589B99411E9B1Ce7012Ae301388C27534A7D71
 
 export type InputB990D293Ef5D3E7E85A2Acebd0Bbccb12B9Ec19Ea303B41252De0B2F2Bbb9E05 = {
     allowedRoles?: Array<string> | null;
+    auditViewerRoles?: Array<string> | null;
     description?: string | null;
     managerRoles?: Array<string> | null;
     mcpEnabled?: boolean;
@@ -1382,6 +1384,7 @@ export type OutputD14887150549E1252499C617Aacbd48B5Aab3C262Cdf2F62Fa7Fbaf8F1Edba
 
 export type OutputD558223F5D3D6Bca0E300C59F8E624Af838223Bc61F0Cb8C88F09C757834Ddaa = {
     allowedRoles?: Array<string> | null;
+    auditViewerRoles?: Array<string> | null;
     canManage?: boolean;
     createdAt?: string;
     description?: string;
@@ -1804,6 +1807,7 @@ export type Wire1E3Fdf8Fcb04453947F7D75766Cc316E3E09D18591Edbeef886727E071Fe5F28
 
 export type Wire1F5F473Dc54Ed2F6C617275D578B2307A69146Cb2Ce69Ae058Bffe57F5C226B4 = {
     allowedRoles?: Array<string> | null;
+    auditViewerRoles?: Array<string> | null;
     canManage?: boolean;
     createdAt?: string;
     description?: string;
@@ -3127,6 +3131,7 @@ export type WireA2017528848C398Dbe63D56F9C45139F7F4Ebf51F3B52Cadf11A77Fb2B585406
 
 export type WireA6D5A259Bb2993E6552649336F2C093Ccd6Ae12F130F8526F5C136A619D0Cb51 = {
     allowedRoles?: Array<string> | null;
+    auditViewerRoles?: Array<string> | null;
     createdAt?: string;
     description?: string;
     etag?: number;
@@ -3607,6 +3612,7 @@ export type WireDda9A7E06F8980Ccc3D0D82Eca41C2Ab29259E1288943F9B5F95B433A84A7179
 
 export type WireDdb0758361D7645100D4271Bb6Abcc08E955D5Bf64Bce42081793C40D1A24231 = {
     allowedRoles?: Array<string> | null;
+    auditViewerRoles?: Array<string> | null;
     canCreateConnector?: boolean;
     canManage?: boolean;
     createdAt?: string;

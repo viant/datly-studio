@@ -339,15 +339,16 @@ type Input608a3450a35a065c74a93a11f4a2598a1fe6712435317bc3fa15aa38e4cd6054 struc
 
 // Input6139a906f15f351c7eae5d9897ae3973b6172d1373d49394d6c8c69615914840 defines model for Input_6139a906f15f351c7eae5d9897ae3973b6172d1373d49394d6c8c69615914840.
 type Input6139a906f15f351c7eae5d9897ae3973b6172d1373d49394d6c8c69615914840 struct {
-	AllowedRoles *[]string `json:"allowedRoles,omitempty"`
-	Description  *string   `json:"description,omitempty"`
-	Etag         *int64    `json:"etag,omitempty"`
-	ManagerRoles *[]string `json:"managerRoles,omitempty"`
-	McpEnabled   *bool     `json:"mcpEnabled,omitempty"`
-	McpPort      *int64    `json:"mcpPort,omitempty"`
-	Status       *string   `json:"status,omitempty"`
-	Title        *string   `json:"title,omitempty"`
-	Visibility   *string   `json:"visibility,omitempty"`
+	AllowedRoles     *[]string `json:"allowedRoles,omitempty"`
+	AuditViewerRoles *[]string `json:"auditViewerRoles,omitempty"`
+	Description      *string   `json:"description,omitempty"`
+	Etag             *int64    `json:"etag,omitempty"`
+	ManagerRoles     *[]string `json:"managerRoles,omitempty"`
+	McpEnabled       *bool     `json:"mcpEnabled,omitempty"`
+	McpPort          *int64    `json:"mcpPort,omitempty"`
+	Status           *string   `json:"status,omitempty"`
+	Title            *string   `json:"title,omitempty"`
+	Visibility       *string   `json:"visibility,omitempty"`
 }
 
 // Input61da40565eeef7dc1d2d89123fe0033e9b0f0809a66731851fd56301624b0dc5 defines model for Input_61da40565eeef7dc1d2d89123fe0033e9b0f0809a66731851fd56301624b0dc5.
@@ -673,16 +674,17 @@ type InputB94652047b45c410057de4a3d589b99411e9b1ce7012ae301388c27534a7d71e struc
 
 // InputB990d293ef5d3e7e85a2acebd0bbccb12b9ec19ea303b41252de0b2f2bbb9e05 defines model for Input_b990d293ef5d3e7e85a2acebd0bbccb12b9ec19ea303b41252de0b2f2bbb9e05.
 type InputB990d293ef5d3e7e85a2acebd0bbccb12b9ec19ea303b41252de0b2f2bbb9e05 struct {
-	AllowedRoles *[]string `json:"allowedRoles,omitempty"`
-	Description  *string   `json:"description,omitempty"`
-	ManagerRoles *[]string `json:"managerRoles,omitempty"`
-	McpEnabled   *bool     `json:"mcpEnabled,omitempty"`
-	McpPort      *int64    `json:"mcpPort,omitempty"`
-	Name         *string   `json:"name,omitempty"`
-	NamespaceId  *string   `json:"namespaceId,omitempty"`
-	OwnerId      *string   `json:"ownerId,omitempty"`
-	Title        *string   `json:"title,omitempty"`
-	Visibility   *string   `json:"visibility,omitempty"`
+	AllowedRoles     *[]string `json:"allowedRoles,omitempty"`
+	AuditViewerRoles *[]string `json:"auditViewerRoles,omitempty"`
+	Description      *string   `json:"description,omitempty"`
+	ManagerRoles     *[]string `json:"managerRoles,omitempty"`
+	McpEnabled       *bool     `json:"mcpEnabled,omitempty"`
+	McpPort          *int64    `json:"mcpPort,omitempty"`
+	Name             *string   `json:"name,omitempty"`
+	NamespaceId      *string   `json:"namespaceId,omitempty"`
+	OwnerId          *string   `json:"ownerId,omitempty"`
+	Title            *string   `json:"title,omitempty"`
+	Visibility       *string   `json:"visibility,omitempty"`
 }
 
 // InputB9ed012c9a5f956116b995a745542c2f26c860fa50a7bfd3194b5ff50f5b8acc defines model for Input_b9ed012c9a5f956116b995a745542c2f26c860fa50a7bfd3194b5ff50f5b8acc.
@@ -1810,21 +1812,22 @@ type OutputD14887150549e1252499c617aacbd48b5aab3c262cdf2f62fa7fbaf8f1edbaa2 stru
 
 // OutputD558223f5d3d6bca0e300c59f8e624af838223bc61f0cb8c88f09c757834ddaa defines model for Output_d558223f5d3d6bca0e300c59f8e624af838223bc61f0cb8c88f09c757834ddaa.
 type OutputD558223f5d3d6bca0e300c59f8e624af838223bc61f0cb8c88f09c757834ddaa struct {
-	AllowedRoles *[]string  `json:"allowedRoles,omitempty"`
-	CanManage    *bool      `json:"canManage,omitempty"`
-	CreatedAt    *time.Time `json:"createdAt,omitempty"`
-	Description  *string    `json:"description,omitempty"`
-	Etag         *int64     `json:"etag,omitempty"`
-	ManagerRoles *[]string  `json:"managerRoles,omitempty"`
-	McpEnabled   *bool      `json:"mcpEnabled,omitempty"`
-	McpPort      *int64     `json:"mcpPort,omitempty"`
-	Name         *string    `json:"name,omitempty"`
-	NamespaceId  *string    `json:"namespaceId,omitempty"`
-	OwnerId      *string    `json:"ownerId,omitempty"`
-	Status       *string    `json:"status,omitempty"`
-	Title        *string    `json:"title,omitempty"`
-	UpdatedAt    *time.Time `json:"updatedAt,omitempty"`
-	Visibility   *string    `json:"visibility,omitempty"`
+	AllowedRoles     *[]string  `json:"allowedRoles,omitempty"`
+	AuditViewerRoles *[]string  `json:"auditViewerRoles,omitempty"`
+	CanManage        *bool      `json:"canManage,omitempty"`
+	CreatedAt        *time.Time `json:"createdAt,omitempty"`
+	Description      *string    `json:"description,omitempty"`
+	Etag             *int64     `json:"etag,omitempty"`
+	ManagerRoles     *[]string  `json:"managerRoles,omitempty"`
+	McpEnabled       *bool      `json:"mcpEnabled,omitempty"`
+	McpPort          *int64     `json:"mcpPort,omitempty"`
+	Name             *string    `json:"name,omitempty"`
+	NamespaceId      *string    `json:"namespaceId,omitempty"`
+	OwnerId          *string    `json:"ownerId,omitempty"`
+	Status           *string    `json:"status,omitempty"`
+	Title            *string    `json:"title,omitempty"`
+	UpdatedAt        *time.Time `json:"updatedAt,omitempty"`
+	Visibility       *string    `json:"visibility,omitempty"`
 }
 
 // OutputD6ae8cf116e1bb372c284270e8317deb57df8687ba83d5701493ce02cfb50799 defines model for Output_d6ae8cf116e1bb372c284270e8317deb57df8687ba83d5701493ce02cfb50799.
@@ -2389,21 +2392,22 @@ type Wire1e3fdf8fcb04453947f7d75766cc316e3e09d18591edbeef886727e071fe5f28 struct
 
 // Wire1f5f473dc54ed2f6c617275d578b2307a69146cb2ce69ae058bffe57f5c226b4 defines model for Wire_1f5f473dc54ed2f6c617275d578b2307a69146cb2ce69ae058bffe57f5c226b4.
 type Wire1f5f473dc54ed2f6c617275d578b2307a69146cb2ce69ae058bffe57f5c226b4 struct {
-	AllowedRoles *[]string  `json:"allowedRoles,omitempty"`
-	CanManage    *bool      `json:"canManage,omitempty"`
-	CreatedAt    *time.Time `json:"createdAt,omitempty"`
-	Description  *string    `json:"description,omitempty"`
-	Etag         *int64     `json:"etag,omitempty"`
-	ManagerRoles *[]string  `json:"managerRoles,omitempty"`
-	McpEnabled   *bool      `json:"mcpEnabled,omitempty"`
-	McpPort      *int64     `json:"mcpPort,omitempty"`
-	Name         *string    `json:"name,omitempty"`
-	NamespaceId  *string    `json:"namespaceId,omitempty"`
-	OwnerId      *string    `json:"ownerId,omitempty"`
-	Status       *string    `json:"status,omitempty"`
-	Title        *string    `json:"title,omitempty"`
-	UpdatedAt    *time.Time `json:"updatedAt,omitempty"`
-	Visibility   *string    `json:"visibility,omitempty"`
+	AllowedRoles     *[]string  `json:"allowedRoles,omitempty"`
+	AuditViewerRoles *[]string  `json:"auditViewerRoles,omitempty"`
+	CanManage        *bool      `json:"canManage,omitempty"`
+	CreatedAt        *time.Time `json:"createdAt,omitempty"`
+	Description      *string    `json:"description,omitempty"`
+	Etag             *int64     `json:"etag,omitempty"`
+	ManagerRoles     *[]string  `json:"managerRoles,omitempty"`
+	McpEnabled       *bool      `json:"mcpEnabled,omitempty"`
+	McpPort          *int64     `json:"mcpPort,omitempty"`
+	Name             *string    `json:"name,omitempty"`
+	NamespaceId      *string    `json:"namespaceId,omitempty"`
+	OwnerId          *string    `json:"ownerId,omitempty"`
+	Status           *string    `json:"status,omitempty"`
+	Title            *string    `json:"title,omitempty"`
+	UpdatedAt        *time.Time `json:"updatedAt,omitempty"`
+	Visibility       *string    `json:"visibility,omitempty"`
 }
 
 // Wire221846f313892219b53265500a015547384983c9f728252d253349f904fb06a9 defines model for Wire_221846f313892219b53265500a015547384983c9f728252d253349f904fb06a9.
@@ -4285,20 +4289,21 @@ type WireA2017528848c398dbe63d56f9c45139f7f4ebf51f3b52cadf11a77fb2b585406 struct
 
 // WireA6d5a259bb2993e6552649336f2c093ccd6ae12f130f8526f5c136a619d0cb51 defines model for Wire_a6d5a259bb2993e6552649336f2c093ccd6ae12f130f8526f5c136a619d0cb51.
 type WireA6d5a259bb2993e6552649336f2c093ccd6ae12f130f8526f5c136a619d0cb51 struct {
-	AllowedRoles *[]string  `json:"allowedRoles,omitempty"`
-	CreatedAt    *time.Time `json:"createdAt,omitempty"`
-	Description  *string    `json:"description,omitempty"`
-	Etag         *int64     `json:"etag,omitempty"`
-	ManagerRoles *[]string  `json:"managerRoles,omitempty"`
-	McpEnabled   *bool      `json:"mcpEnabled,omitempty"`
-	McpPort      *int64     `json:"mcpPort,omitempty"`
-	Name         *string    `json:"name,omitempty"`
-	NamespaceId  *string    `json:"namespaceId,omitempty"`
-	OwnerId      *string    `json:"ownerId,omitempty"`
-	Status       *string    `json:"status,omitempty"`
-	Title        *string    `json:"title,omitempty"`
-	UpdatedAt    *time.Time `json:"updatedAt,omitempty"`
-	Visibility   *string    `json:"visibility,omitempty"`
+	AllowedRoles     *[]string  `json:"allowedRoles,omitempty"`
+	AuditViewerRoles *[]string  `json:"auditViewerRoles,omitempty"`
+	CreatedAt        *time.Time `json:"createdAt,omitempty"`
+	Description      *string    `json:"description,omitempty"`
+	Etag             *int64     `json:"etag,omitempty"`
+	ManagerRoles     *[]string  `json:"managerRoles,omitempty"`
+	McpEnabled       *bool      `json:"mcpEnabled,omitempty"`
+	McpPort          *int64     `json:"mcpPort,omitempty"`
+	Name             *string    `json:"name,omitempty"`
+	NamespaceId      *string    `json:"namespaceId,omitempty"`
+	OwnerId          *string    `json:"ownerId,omitempty"`
+	Status           *string    `json:"status,omitempty"`
+	Title            *string    `json:"title,omitempty"`
+	UpdatedAt        *time.Time `json:"updatedAt,omitempty"`
+	Visibility       *string    `json:"visibility,omitempty"`
 }
 
 // WireAacc75c3206df7826e260289c3b0d5e2d973fd06f1bdc6d8b062241bdce3294a defines model for Wire_aacc75c3206df7826e260289c3b0d5e2d973fd06f1bdc6d8b062241bdce3294a.
@@ -4975,6 +4980,7 @@ type WireDda9a7e06f8980ccc3d0d82eca41c2ab29259e1288943f9b5f95b433a84a7179_Items_
 // WireDdb0758361d7645100d4271bb6abcc08e955d5bf64bce42081793c40d1a24231 defines model for Wire_ddb0758361d7645100d4271bb6abcc08e955d5bf64bce42081793c40d1a24231.
 type WireDdb0758361d7645100d4271bb6abcc08e955d5bf64bce42081793c40d1a24231 struct {
 	AllowedRoles       *[]string  `json:"allowedRoles,omitempty"`
+	AuditViewerRoles   *[]string  `json:"auditViewerRoles,omitempty"`
 	CanCreateConnector *bool      `json:"canCreateConnector,omitempty"`
 	CanManage          *bool      `json:"canManage,omitempty"`
 	CreatedAt          *time.Time `json:"createdAt,omitempty"`

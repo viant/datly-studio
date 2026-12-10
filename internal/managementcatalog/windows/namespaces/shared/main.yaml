@@ -320,6 +320,23 @@ window:
                 - field: role
                   label: Manager role
                   type: text
+          - id: auditViewerRoles
+            label: Audit viewer roles
+            dataField: auditViewerRoleRows
+            readOnlyWhen:
+              selector: canManage
+              equals: false
+            widget: arrayFields
+            scope: form
+            properties:
+              rowLabel: Audit viewer role
+              addLabel: Add audit viewer role
+              removeLabel: Remove audit viewer role
+              newRow: {role: ''}
+              fields:
+                - field: role
+                  label: Audit viewer role
+                  type: text
           - id: status
             label: Status
             dataField: status

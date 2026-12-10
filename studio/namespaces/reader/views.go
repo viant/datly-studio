@@ -12,6 +12,7 @@ type NamespaceRecord struct {
 	CanCreateConnector bool      `json:"canCreateConnector" sqlx:"-"`
 	CanManage          bool      `json:"canManage" sqlx:"-"`
 	ManagerRoles       []string  `json:"managerRoles" sqlx:"-"`
+	AuditViewerRoles   []string  `json:"auditViewerRoles,omitempty" sqlx:"-"`
 	NamespaceId        string    `json:"namespaceId" sqlx:"namespace_id,required=true"`
 	Visibility         string    `json:"visibility" sqlx:"visibility,required=true"`
 	AllowedRolesJson   *string   `json:"-" sqlx:"allowed_roles_json"`

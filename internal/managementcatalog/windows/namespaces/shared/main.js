@@ -12,10 +12,10 @@
   if(!Array.isArray(rows)||rows.some(row=>typeof row?.role!=='string'||!row.role.trim()))throw new Error(`Enter each ${label} role or remove its empty row.`);
   return [...new Set(rows.map(row=>row.role.trim()))];
  };
- const edit=current=>open({...current,editing:true,viewerRoleRows:roleRows(current.allowedRoles),managerRoleRows:roleRows(current.managerRoles),mcpPort:current.mcpPort??0,outcome:''});
+ const edit=current=>open({...current,editing:true,viewerRoleRows:roleRows(current.allowedRoles),managerRoleRows:roleRows(current.managerRoles),auditViewerRoleRows:roleRows(current.auditViewerRoles),mcpPort:current.mcpPort??0,outcome:''});
  return {
   initialize:()=>run(async()=>{const permissions=record(await ds("namespace_permissions").fetchRecords({parameters:{limit:1}}));draft().setFormField({item:{dataField:"canCreate"},value:permissions?.canCreate===true});}),
-  newNamespace:()=>{if(draft().getFormData()?.canCreate!==true)return false;return open({name:'',title:'',description:'',visibility:'private',viewerRoleRows:[],managerRoleRows:[],mcpEnabled:false,mcpPort:0,editing:false,status:'active',outcome:''});},
+  newNamespace:()=>{if(draft().getFormData()?.canCreate!==true)return false;return open({name:'',title:'',description:'',visibility:'private',viewerRoleRows:[],managerRoleRows:[],auditViewerRoleRows:[],mcpEnabled:false,mcpPort:0,editing:false,status:'active',outcome:''});},
   editNamespace:()=>run(async()=>{const row=ds('namespaces').peekSelection()?.selected;if(!row)throw new Error('Select a namespace.');edit(record(await call('get',{name:row.name})));}),
   editNamespacePolicies:()=>run(async()=>{
    const row=ds('namespaces').peekSelection()?.selected;if(!row)throw new Error('Select a namespace.');if(row.canManage===false)throw new Error('This namespace is read-only.');
@@ -39,9 +39,11 @@
    const roles=roleValues(form.viewerRoleRows||[],'viewer');
    const managers=roleValues(form.managerRoleRows||[],'manager');
    if(managers.includes('*'))throw new Error('Enter a specific manager role; * is not allowed.');
+   const auditViewers=roleValues(form.auditViewerRoleRows||[],'audit viewer');
+   if(auditViewers.includes('*'))throw new Error('Enter a specific audit viewer role.');
    const port=Number(form.mcpPort);
    if(form.mcpEnabled&&(!Number.isInteger(port)||port<0||port>65535))throw new Error('Enter an MCP port from 0 to 65535.');
-   const input={title,description:(form.description||'').trim(),visibility:form.visibility,allowedRoles:roles,managerRoles:managers,mcpEnabled:Boolean(form.mcpEnabled),mcpPort:Number.isInteger(port)&&port>=0&&port<=65535?port:0};
+   const input={title,description:(form.description||'').trim(),visibility:form.visibility,allowedRoles:roles,managerRoles:managers,auditViewerRoles:auditViewers,mcpEnabled:Boolean(form.mcpEnabled),mcpPort:Number.isInteger(port)&&port>=0&&port<=65535?port:0};
    if(form.editing)await call('update',{name,input:{...input,status:form.status,etag:form.etag}});
    else await call('create',{name,...input});
    refresh();

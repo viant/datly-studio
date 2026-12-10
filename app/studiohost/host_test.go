@@ -579,6 +579,50 @@ func TestOneProcessHost(t *testing.T) {
 	if !bytes.Contains(deniedCSV, []byte(`"isError":true`)) && !bytes.Contains(deniedCSV, []byte(`"error":`)) {
 		t.Fatalf("CSV export bypassed viewer permission: %s", deniedCSV)
 	}
+	// Exercise the namespace writer and audit read through the native MCP transport.
+	callTool := func(name string, arguments map[string]any) []byte {
+		return callNative("tools/call", map[string]any{"name": "studio.sdk." + name, "arguments": arguments})
+	}
+	created := callTool("namespaces.create", map[string]any{"name": "audit_scope", "title": "Audit scope", "auditViewerRoles": []string{"E2E_INITIAL_AUDITOR"}})
+	var createdNamespace struct {
+		Result struct {
+			StructuredContent struct {
+				NamespaceID string `json:"namespaceId"`
+				ETag        int64  `json:"etag"`
+			} `json:"structuredContent"`
+		} `json:"result"`
+	}
+	if err := json.Unmarshal(created, &createdNamespace); err != nil || createdNamespace.Result.StructuredContent.NamespaceID == "" || !bytes.Contains(created, []byte(`"auditViewerRoles":["E2E_INITIAL_AUDITOR"]`)) {
+		t.Fatalf("create audit scope: %s %v", created, err)
+	}
+	ns := createdNamespace.Result.StructuredContent
+	updated := callTool("namespaces.update", map[string]any{"name": "audit_scope", "input": map[string]any{"etag": ns.ETag, "auditViewerRoles": []string{"E2E_SCOPE_AUDITOR"}}})
+	if !bytes.Contains(updated, []byte(`"auditViewerRoles":["E2E_SCOPE_AUDITOR"]`)) {
+		t.Fatalf("save scoped audit role: %s", updated)
+	}
+	readback := callTool("namespaces.get", map[string]any{"name": "audit_scope"})
+	if !bytes.Contains(readback, []byte(`"auditViewerRoles":["E2E_SCOPE_AUDITOR"]`)) {
+		t.Fatalf("read scoped audit role: %s", readback)
+	}
+	bearer, err = jwtlib.NewWithClaims(jwtlib.SigningMethodRS256, jwtlib.MapClaims{"iss": "https://synthetic.example", "aud": "studio", "sub": "synthetic-owner", "exp": time.Now().Add(time.Minute).Unix(), "tenant": "studio", "user_id": 1, "roles": []string{"E2E_SCOPE_AUDITOR"}}).SignedString(private)
+	if err != nil {
+		t.Fatal(err)
+	}
+	status := callTool("audit.status", map[string]any{"namespaceId": ns.NamespaceID})
+	if !bytes.Contains(status, []byte(`"canView":true`)) {
+		t.Fatalf("scoped audit role status: %s", status)
+	}
+	exported := callTool("audit.export", map[string]any{"namespaceId": ns.NamespaceID})
+	if !bytes.Contains(exported, []byte(`"archive":`)) {
+		t.Fatalf("scoped audit role export: %s", exported)
+	}
+	for _, namespaceID := range []string{"", strings.Repeat("a", 64)} {
+		denied := callTool("audit.list", map[string]any{"namespaceId": namespaceID})
+		if !bytes.Contains(denied, []byte(`"isError":true`)) && !bytes.Contains(denied, []byte(`"error":`)) {
+			t.Fatalf("scoped audit role escaped %s: %s", ns.NamespaceID, denied)
+		}
+	}
+	bearer = ownerBearer
 	metadata["io.viant/resources/filter"] = map[string]any{"namespace": "ns://" + strings.Repeat("a", 64), "kind": "mcp", "limit": 1}
 	connectionPage := callNative("resources/list", map[string]any{})
 	var listed struct {

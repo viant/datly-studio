@@ -23,7 +23,7 @@
    const setting=await call('status');
    set('audit_state',setting);
    if(setting.canView)await load(0);
-   else set('audit_state',{outcome:'Reading audit events requires the '+setting.viewerRole+' role.'});
+   else set('audit_state',{outcome:setting.viewerRole?'Reading audit events requires the '+setting.viewerRole+' role.':'No audit viewer roles are configured.'});
   }),
   exportCSV:()=>run(async()=>{const file=await call('export',{filter:filters()});context.services.hostWindow.download(file);set('audit_state',{outcome:`Exported ${file.count||0} audit events.`+(file.truncated?' Export limit reached; narrow the filters or continue through the API.':'')});}),
   search:()=>run(()=>load(0)),

@@ -23,6 +23,7 @@ type Namespace struct {
 	Visibility         string    `json:"visibility"`
 	AllowedRoles       []string  `json:"allowedRoles"`
 	ManagerRoles       []string  `json:"managerRoles"`
+	AuditViewerRoles   []string  `json:"auditViewerRoles,omitempty"`
 	MCPEnabled         bool      `json:"mcpEnabled"`
 	MCPPort            *int      `json:"mcpPort,omitempty"`
 	OwnerID            string    `json:"ownerId"`
@@ -36,27 +37,29 @@ type Namespace struct {
 }
 
 type CreateNamespaceInput struct {
-	Visibility   string   `json:"visibility,omitempty"`
-	AllowedRoles []string `json:"allowedRoles,omitempty"`
-	ManagerRoles []string `json:"managerRoles,omitempty"`
-	MCPEnabled   bool     `json:"mcpEnabled,omitempty"`
-	MCPPort      *int     `json:"mcpPort,omitempty"`
-	Name         string   `json:"name"`
-	Title        string   `json:"title"`
-	Description  string   `json:"description,omitempty"`
-	OwnerID      string   `json:"ownerId,omitempty"`
+	Visibility       string   `json:"visibility,omitempty"`
+	AllowedRoles     []string `json:"allowedRoles,omitempty"`
+	ManagerRoles     []string `json:"managerRoles,omitempty"`
+	AuditViewerRoles []string `json:"auditViewerRoles,omitempty"`
+	MCPEnabled       bool     `json:"mcpEnabled,omitempty"`
+	MCPPort          *int     `json:"mcpPort,omitempty"`
+	Name             string   `json:"name"`
+	Title            string   `json:"title"`
+	Description      string   `json:"description,omitempty"`
+	OwnerID          string   `json:"ownerId,omitempty"`
 }
 
 type UpdateNamespaceInput struct {
-	Visibility   *string   `json:"visibility,omitempty"`
-	AllowedRoles *[]string `json:"allowedRoles,omitempty"`
-	ManagerRoles *[]string `json:"managerRoles,omitempty"`
-	MCPEnabled   *bool     `json:"mcpEnabled,omitempty"`
-	MCPPort      *int      `json:"mcpPort,omitempty"`
-	Title        *string   `json:"title,omitempty"`
-	Description  *string   `json:"description,omitempty"`
-	Status       *string   `json:"status,omitempty"`
-	ETag         int64     `json:"etag"`
+	Visibility       *string   `json:"visibility,omitempty"`
+	AllowedRoles     *[]string `json:"allowedRoles,omitempty"`
+	ManagerRoles     *[]string `json:"managerRoles,omitempty"`
+	AuditViewerRoles *[]string `json:"auditViewerRoles,omitempty"`
+	MCPEnabled       *bool     `json:"mcpEnabled,omitempty"`
+	MCPPort          *int      `json:"mcpPort,omitempty"`
+	Title            *string   `json:"title,omitempty"`
+	Description      *string   `json:"description,omitempty"`
+	Status           *string   `json:"status,omitempty"`
+	ETag             int64     `json:"etag"`
 }
 
 type ListNamespacesInput struct {

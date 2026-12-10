@@ -24,24 +24,30 @@ test('metadata namespace preserves host-owned immutable names and exact viewer r
  });
 
 test('role rows load, add, remove and save plain string arrays',async()=>{
- const user=userEvent.setup(),api=mount({saved:{...original,allowedRoles:['READER_A','READER_B'],managerRoles:['MANAGER_A']}});
+ const user=userEvent.setup(),api=mount({saved:{...original,allowedRoles:['READER_A','READER_B'],managerRoles:['MANAGER_A'],auditViewerRoles:['AUDITOR_A']}});
  await edit(user);
  expect(screen.getByRole('textbox',{name:'Viewer role 1',exact:true}).value).toBe('READER_A');
  expect(screen.getByRole('textbox',{name:'Manager role 1',exact:true}).value).toBe('MANAGER_A');
+ expect(screen.getByRole('textbox',{name:'Audit viewer role 1',exact:true}).value).toBe('AUDITOR_A');
+ await user.click(screen.getByRole('button',{name:'Remove audit viewer role 1',exact:true}));
+ await user.click(screen.getByRole('button',{name:'Add audit viewer role',exact:true}));
+ await user.type(screen.getByRole('textbox',{name:'Audit viewer role 1',exact:true}),'AUDITOR_B');
  await user.click(screen.getByRole('button',{name:'Remove viewer role 1',exact:true}));
  await user.click(screen.getByRole('button',{name:'Remove manager role 1',exact:true}));
  await user.click(screen.getByRole('button',{name:'Add viewer role',exact:true}));
  await user.type(screen.getByRole('textbox',{name:'Viewer role 2',exact:true}),'READER_C');
  await user.click(screen.getByRole('button',{name:'Save',exact:true}));
  await waitFor(()=>expect(api.fetchMCPDataSource.mock.calls.some(([source])=>source.backend.method==='studio.sdk.namespaces.update')).toBe(true));
- expect(api.fetchMCPDataSource.mock.calls.find(([source])=>source.backend.method==='studio.sdk.namespaces.update')[1].input).toMatchObject({allowedRoles:['READER_B','READER_C'],managerRoles:[]});
+ expect(api.fetchMCPDataSource.mock.calls.find(([source])=>source.backend.method==='studio.sdk.namespaces.update')[1].input).toMatchObject({allowedRoles:['READER_B','READER_C'],managerRoles:[],auditViewerRoles:['AUDITOR_B']});
 });
 test('viewer cannot add, remove or edit role rows',async()=>{
- const user=userEvent.setup();mount({saved:{...original,canManage:false,allowedRoles:['READER'],managerRoles:['MANAGER']}});await edit(user);
+ const user=userEvent.setup();mount({saved:{...original,canManage:false,allowedRoles:['READER'],managerRoles:['MANAGER'],auditViewerRoles:['AUDITOR']}});await edit(user);
  expect(screen.queryByRole('button',{name:'Add viewer role',exact:true})).toBeNull();
  expect(screen.queryByRole('button',{name:'Add manager role',exact:true})).toBeNull();
  expect(screen.queryByRole('button',{name:'Remove manager role 1',exact:true})).toBeNull();
  expect(screen.getByRole('textbox',{name:'Manager role 1',exact:true}).disabled).toBe(true);
+ expect(screen.queryByRole('button',{name:'Add audit viewer role',exact:true})).toBeNull();
+ expect(screen.getByRole('textbox',{name:'Audit viewer role 1',exact:true}).disabled).toBe(true);
 });
 test('empty role rows are explained without saving',async()=>{
  const user=userEvent.setup(),api=mount();await edit(user);

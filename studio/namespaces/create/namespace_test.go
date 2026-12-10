@@ -107,17 +107,17 @@ func TestNamespaceCreateSDKDatlyHTTPMCPAndOpenAPI(t *testing.T) {
 		return req
 	}
 	response := httptest.NewRecorder()
-	handler.ServeHTTP(response, request("alice", `{"name":"finance.ops","title":"Finance","ownerId":"alice","status":"archived","etag":99,"createdAt":"2000-01-01T00:00:00Z"}`))
+	handler.ServeHTTP(response, request("alice", `{"name":"finance.ops","title":"Finance","auditViewerRoles":["FINANCE_AUDITOR"],"ownerId":"alice","status":"archived","etag":99,"createdAt":"2000-01-01T00:00:00Z"}`))
 	if response.Code != http.StatusOK {
 		t.Fatalf("create status=%d body=%s", response.Code, response.Body.String())
 	}
 	var wire map[string]any
-	if err = json.Unmarshal(response.Body.Bytes(), &wire); err != nil || wire["ownerId"] != "alice" || wire["name"] != "finance.ops" || wire["title"] != "Finance" || wire["status"] != "active" || wire["etag"] != float64(1) || wire["data"] != nil {
+	if err = json.Unmarshal(response.Body.Bytes(), &wire); err != nil || wire["ownerId"] != "alice" || wire["name"] != "finance.ops" || wire["title"] != "Finance" || wire["status"] != "active" || wire["etag"] != float64(1) || wire["data"] != nil || !reflect.DeepEqual(wire["auditViewerRoles"], []any{"FINANCE_AUDITOR"}) {
 		t.Fatalf("created namespace=%v err=%v body=%s", wire, err, response.Body.String())
 	}
-	var owner, status string
+	var owner, status, roles string
 	var etag int
-	if err = db.QueryRowContext(ctx, "SELECT owner_id,status,etag FROM namespaces WHERE name=?", "finance.ops").Scan(&owner, &status, &etag); err != nil || owner != "alice" || status != "active" || etag != 1 {
+	if err = db.QueryRowContext(ctx, "SELECT owner_id,status,etag,allowed_roles_json FROM namespaces WHERE name=?", "finance.ops").Scan(&owner, &status, &etag, &roles); err != nil || owner != "alice" || status != "active" || etag != 1 || !strings.Contains(roles, `"auditView":["FINANCE_AUDITOR"]`) {
 		t.Fatalf("stored namespace owner=%q status=%q etag=%d err=%v", owner, status, etag, err)
 	}
 	for _, check := range []struct {
@@ -178,7 +178,7 @@ func TestNamespaceCreateSDKDatlyHTTPMCPAndOpenAPI(t *testing.T) {
 			t.Fatalf("computed input %s advertised", field)
 		}
 	}
-	for _, field := range []string{"allowedRoles", "managerRoles", "mcpEnabled"} {
+	for _, field := range []string{"allowedRoles", "managerRoles", "auditViewerRoles", "mcpEnabled"} {
 		if inputSchema.Properties[field] == nil {
 			t.Fatalf("optional input %s missing", field)
 		}

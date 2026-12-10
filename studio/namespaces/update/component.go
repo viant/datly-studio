@@ -26,15 +26,16 @@ import (
 )
 
 type Options struct {
-	Visibility   *string   `json:"visibility,omitempty"`
-	AllowedRoles *[]string `json:"allowedRoles,omitempty"`
-	ManagerRoles *[]string `json:"managerRoles,omitempty"`
-	MCPEnabled   *bool     `json:"mcpEnabled,omitempty"`
-	MCPPort      *int      `json:"mcpPort,omitempty"`
-	Title        *string   `json:"title,omitempty"`
-	Description  *string   `json:"description,omitempty"`
-	Status       *string   `json:"status,omitempty"`
-	ETag         int64     `json:"etag"`
+	Visibility       *string   `json:"visibility,omitempty"`
+	AllowedRoles     *[]string `json:"allowedRoles,omitempty"`
+	ManagerRoles     *[]string `json:"managerRoles,omitempty"`
+	AuditViewerRoles *[]string `json:"auditViewerRoles,omitempty"`
+	MCPEnabled       *bool     `json:"mcpEnabled,omitempty"`
+	MCPPort          *int      `json:"mcpPort,omitempty"`
+	Title            *string   `json:"title,omitempty"`
+	Description      *string   `json:"description,omitempty"`
+	Status           *string   `json:"status,omitempty"`
+	ETag             int64     `json:"etag"`
 }
 
 type Input struct {
@@ -45,20 +46,21 @@ type Input struct {
 }
 
 type Output struct {
-	NamespaceID  string    `parameter:"NamespaceID,kind=output,in=body,dataType=string" json:"namespaceId"`
-	Visibility   string    `parameter:"Visibility,kind=output,in=body,dataType=string" json:"visibility"`
-	AllowedRoles []string  `parameter:"AllowedRoles,kind=output,in=body,dataType=[]string" json:"allowedRoles"`
-	ManagerRoles []string  `parameter:"ManagerRoles,kind=output,in=body,dataType=[]string" json:"managerRoles"`
-	MCPEnabled   bool      `parameter:"MCPEnabled,kind=output,in=body,dataType=bool" json:"mcpEnabled"`
-	MCPPort      *int      `parameter:"MCPPort,kind=output,in=body,dataType=*int" json:"mcpPort,omitempty"`
-	OwnerId      string    `parameter:"OwnerId,kind=output,in=body,dataType=string" json:"ownerId"`
-	Name         string    `parameter:"Name,kind=output,in=body,dataType=string" json:"name"`
-	Title        string    `parameter:"Title,kind=output,in=body,dataType=string" json:"title"`
-	Description  string    `parameter:"Description,kind=output,in=body,dataType=string" json:"description,omitempty"`
-	Status       string    `parameter:"Status,kind=output,in=body,dataType=string" json:"status"`
-	ETag         int64     `parameter:"ETag,kind=output,in=body,dataType=int64" json:"etag"`
-	CreatedAt    time.Time `parameter:"CreatedAt,kind=output,in=body,dataType=time.Time" json:"createdAt"`
-	UpdatedAt    time.Time `parameter:"UpdatedAt,kind=output,in=body,dataType=time.Time" json:"updatedAt"`
+	NamespaceID      string    `parameter:"NamespaceID,kind=output,in=body,dataType=string" json:"namespaceId"`
+	Visibility       string    `parameter:"Visibility,kind=output,in=body,dataType=string" json:"visibility"`
+	AllowedRoles     []string  `parameter:"AllowedRoles,kind=output,in=body,dataType=[]string" json:"allowedRoles"`
+	ManagerRoles     []string  `parameter:"ManagerRoles,kind=output,in=body,dataType=[]string" json:"managerRoles"`
+	AuditViewerRoles []string  `parameter:"AuditViewerRoles,kind=output,in=body,dataType=[]string" json:"auditViewerRoles,omitempty"`
+	MCPEnabled       bool      `parameter:"MCPEnabled,kind=output,in=body,dataType=bool" json:"mcpEnabled"`
+	MCPPort          *int      `parameter:"MCPPort,kind=output,in=body,dataType=*int" json:"mcpPort,omitempty"`
+	OwnerId          string    `parameter:"OwnerId,kind=output,in=body,dataType=string" json:"ownerId"`
+	Name             string    `parameter:"Name,kind=output,in=body,dataType=string" json:"name"`
+	Title            string    `parameter:"Title,kind=output,in=body,dataType=string" json:"title"`
+	Description      string    `parameter:"Description,kind=output,in=body,dataType=string" json:"description,omitempty"`
+	Status           string    `parameter:"Status,kind=output,in=body,dataType=string" json:"status"`
+	ETag             int64     `parameter:"ETag,kind=output,in=body,dataType=int64" json:"etag"`
+	CreatedAt        time.Time `parameter:"CreatedAt,kind=output,in=body,dataType=time.Time" json:"createdAt"`
+	UpdatedAt        time.Time `parameter:"UpdatedAt,kind=output,in=body,dataType=time.Time" json:"updatedAt"`
 }
 
 type Component struct {
@@ -154,7 +156,7 @@ func (*updateHandler) Exec(ctx context.Context, session xhandler.Session, input 
 	if err != nil {
 		return err
 	}
-	roles, managers := grants.View, grants.Manage
+	roles, managers, auditViewers := grants.View, grants.Manage, grants.AuditView
 	visibility := current.Visibility
 	if visibility == "" {
 		visibility = namespaceaccess.Private
@@ -169,6 +171,9 @@ func (*updateHandler) Exec(ctx context.Context, session xhandler.Session, input 
 	if input.Input.ManagerRoles != nil {
 		managers = *input.Input.ManagerRoles
 	}
+	if input.Input.AuditViewerRoles != nil {
+		auditViewers = *input.Input.AuditViewerRoles
+	}
 	if input.Input.MCPEnabled != nil {
 		enabled = *input.Input.MCPEnabled
 	}
@@ -178,7 +183,7 @@ func (*updateHandler) Exec(ctx context.Context, session xhandler.Session, input 
 	if err = namespaceaccess.Validate(visibility, roles, port); err != nil {
 		return &xresponse.Error{Code: 400, Cause: err}
 	}
-	rolesJSON, err := (namespaceroles.Grants{View: roles, Manage: managers}).Encode()
+	rolesJSON, err := (namespaceroles.Grants{View: roles, Manage: managers, AuditView: auditViewers}).Encode()
 	if err != nil {
 		return &xresponse.Error{Code: 400, Cause: err}
 	}
@@ -203,7 +208,7 @@ func (*updateHandler) Exec(ctx context.Context, session xhandler.Session, input 
 		updated.Data[0].OwnerId != current.OwnerId || updated.Data[0].Name != current.Name || updated.Data[0].Etag == nil {
 		return fmt.Errorf("namespace writer returned %T without one updated row", value)
 	}
-	*output = Output{NamespaceID: namespaceaccess.ID(current.OwnerId, current.Name), Visibility: visibility, AllowedRoles: roles, ManagerRoles: managers, MCPEnabled: enabled, MCPPort: port, OwnerId: current.OwnerId, Name: current.Name, Title: title,
+	*output = Output{NamespaceID: namespaceaccess.ID(current.OwnerId, current.Name), Visibility: visibility, AllowedRoles: roles, ManagerRoles: managers, AuditViewerRoles: auditViewers, MCPEnabled: enabled, MCPPort: port, OwnerId: current.OwnerId, Name: current.Name, Title: title,
 		Status: status, ETag: *updated.Data[0].Etag, CreatedAt: current.CreatedAt,
 		UpdatedAt: now}
 	if description != nil {

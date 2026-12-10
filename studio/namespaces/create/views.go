@@ -10,6 +10,7 @@ import (
 type NamespaceRecord struct {
 	AllowedRoles     []string            `json:"allowedRoles,omitempty" sqlx:"-"`
 	ManagerRoles     []string            `json:"managerRoles,omitempty" sqlx:"-"`
+	AuditViewerRoles []string            `json:"auditViewerRoles,omitempty" sqlx:"-"`
 	NamespaceId      string              `json:"namespaceId" mcp:"-" sqlx:"namespace_id,required=true"`
 	Visibility       string              `json:"visibility,omitempty" sqlx:"visibility,required=true"`
 	AllowedRolesJson *string             `json:"-" sqlx:"allowed_roles_json"`
@@ -30,6 +31,7 @@ type NamespaceRecord struct {
 type NamespaceRecordHas struct {
 	AllowedRoles     bool
 	ManagerRoles     bool
+	AuditViewerRoles bool
 	NamespaceId      bool
 	Visibility       bool
 	AllowedRolesJson bool

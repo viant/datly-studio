@@ -168,15 +168,16 @@ func Serve(parent context.Context, config *hostconfig.Config, options Options) e
 	if provider == nil {
 		return errors.New("Studio host identity provider is required")
 	}
-	viewerRole := "AUDIT_VIEWER"
-	var additionalViewerRoles []string
+	var viewerRole string
+	var viewerRoles, additionalViewerRoles []string
 	if config.Audit != nil {
-		if config.Audit.ViewerRole != "" {
-			viewerRole = config.Audit.ViewerRole
-		}
+		viewerRole = config.Audit.ViewerRole
 		additionalViewerRoles = config.Audit.AdditionalViewerRoles
+		if viewerRole != "" {
+			viewerRoles = []string{viewerRole}
+		}
+		viewerRoles = append(viewerRoles, additionalViewerRoles...)
 	}
-	viewerRoles := append([]string{viewerRole}, additionalViewerRoles...)
 	if err := (namespaceroles.Grants{Manage: viewerRoles}).Validate(); err != nil {
 		return fmt.Errorf("Audit viewer roles must be distinct, exact nonempty role names: %w", err)
 	}
