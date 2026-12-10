@@ -17,6 +17,7 @@ import (
 	"github.com/viant/authz/oauth"
 	"github.com/viant/datly-studio/internal/auditstore"
 	"github.com/viant/datly-studio/internal/namespaceroles"
+	"github.com/viant/datly-studio/internal/namespacevisibility"
 	controlread "github.com/viant/datly-studio/studio/tool_call_audit/control_read"
 	controlwrite "github.com/viant/datly-studio/studio/tool_call_audit/control_write"
 	storedread "github.com/viant/datly-studio/studio/tool_call_audit/store_read"
@@ -25,8 +26,10 @@ import (
 // Service owns the audit infrastructure and its trusted identity provider.
 // No global toggle is exposed: management is always scoped to a resource.
 type Service struct {
-	DB                    *sql.DB
-	Provider              authz.Provider
+	DB       *sql.DB
+	Provider authz.Provider
+	// WorkspaceAdmin resolves workspace.manageAccess for the stored namespace ID.
+	WorkspaceAdmin        func(context.Context, authz.Facts, string) (bool, error)
 	ViewerRole            string
 	AdditionalViewerRoles []string
 	Logger                *Logger
@@ -202,7 +205,20 @@ func (s *Service) setting(ctx context.Context, scope Scope, facts authz.Facts) (
 	if err != nil {
 		return result, ErrForbidden
 	}
-	result.CanManage = facts.Subject == stringValue(data.OwnerId) || namespaceroles.Matches(grants.Manage, facts.Roles)
+	namespaceAdmin := namespacevisibility.HasAdministratorRole(facts) || facts.Subject == stringValue(data.OwnerId) || namespaceroles.Matches(grants.Manage, facts.Roles)
+	if !namespaceAdmin && s.WorkspaceAdmin != nil {
+		namespaceAdmin, err = s.WorkspaceAdmin(ctx, facts, scope.NamespaceID)
+		if ctxErr := ctx.Err(); ctxErr != nil {
+			return result, ctxErr
+		}
+		if errors.Is(err, authz.ErrDenied) {
+			return result, errors.Join(ErrForbidden, err)
+		}
+		if err != nil {
+			return result, err
+		}
+	}
+	result.CanManage = namespaceAdmin
 	visible := result.CanManage || stringValue(data.Visibility) == "public" || namespaceroles.Matches(grants.View, facts.Roles)
 	result.Enabled = data.AuditEnabled
 	result.Effective = data.AuditEnabled
@@ -259,7 +275,7 @@ func (s *Service) setting(ctx context.Context, scope Scope, facts authz.Facts) (
 		viewerRoles = s.deploymentViewerRoles()
 	}
 	result.ViewerRole = strings.Join(viewerRoles, " or ")
-	result.CanView = visible && matchesAuditViewer(viewerRoles, facts)
+	result.CanView = namespaceAdmin || visible && matchesAuditViewer(viewerRoles, facts)
 	if scope.ToolName != "" {
 		result.parentEnabled = result.Effective
 		result.Enabled = data.ToolSetting == nil || data.ToolSetting.Enabled
@@ -347,7 +363,7 @@ func (s *Service) List(ctx context.Context, filter Filter) (Page, error) {
 	}
 	if filter.NamespaceID == "" {
 		// Unscoped reads can only see unscoped events.
-		if !matchesAuditViewer(s.deploymentViewerRoles(), facts) {
+		if !namespacevisibility.HasAdministratorRole(facts) && !matchesAuditViewer(s.deploymentViewerRoles(), facts) {
 			return page, ErrForbidden
 		}
 	} else {

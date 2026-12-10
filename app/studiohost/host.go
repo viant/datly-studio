@@ -50,6 +50,7 @@ type Endpoints struct{ HTTP, AdminMCP, NamespaceMCP, NativeHTTP string }
 // Options are trusted process bindings. Namespaces and application definitions
 // are never accepted here from browser or agent requests.
 type Options struct {
+	AuditWorkspaceAdmin func(context.Context, authz.Facts, string) (bool, error)
 	// WarmupSchedulerCredentials renews the verified service identity. Nil leaves
 	// recurring triggering disabled; schedules and manual warmup remain available.
 	WarmupSchedulerCredentials sdk.SystemCredentialProvider
@@ -181,7 +182,7 @@ func Serve(parent context.Context, config *hostconfig.Config, options Options) e
 	if err := (namespaceroles.Grants{Manage: viewerRoles}).Validate(); err != nil {
 		return fmt.Errorf("Audit viewer roles must be distinct, exact nonempty role names: %w", err)
 	}
-	auditService := &audit.Service{DB: db, Provider: provider, ViewerRole: viewerRole, AdditionalViewerRoles: additionalViewerRoles}
+	auditService := &audit.Service{DB: db, Provider: provider, WorkspaceAdmin: options.AuditWorkspaceAdmin, ViewerRole: viewerRole, AdditionalViewerRoles: additionalViewerRoles}
 	defer auditService.Close(context.Background())
 	auditService.Logger = audit.New(audit.Config{Enabled: true, Sanitize: audit.RedactJSON, Identity: auditService.Identity, Policy: auditService.Policy,
 		OnError: func(error) { fmt.Fprintln(options.Diagnostics, "MCP audit persistence failed") }, OnDrop: func() { fmt.Fprintln(options.Diagnostics, "MCP audit queue full") }}, &audit.SQLSink{DB: db})

@@ -49,11 +49,11 @@ func TestScopedAuditControls(t *testing.T) {
 	ctx := context.Background()
 	scope := Scope{NamespaceID: "ns"}
 	status, e := s.Configure(ctx, scope, false)
-	if e != nil || status.Enabled || !status.CanManage || status.CanView {
+	if e != nil || status.Enabled || !status.CanManage || !status.CanView {
 		t.Fatalf("manager configure: %+v %v", status, e)
 	}
-	if _, e = s.List(ctx, Filter{NamespaceID: "ns"}); !errors.Is(e, ErrForbidden) {
-		t.Fatal("manager must not read audit", e)
+	if _, e = s.List(ctx, Filter{NamespaceID: "ns"}); e != nil {
+		t.Fatal("manager could not read audit", e)
 	}
 	status, e = s.Configure(ctx, Scope{NamespaceID: "ns", ComponentID: "component"}, true)
 	if e != nil || !status.Enabled || status.Effective {
@@ -63,6 +63,32 @@ func TestScopedAuditControls(t *testing.T) {
 	if e != nil || !status.Enabled || !status.Effective {
 		t.Fatalf("namespace enable receipt: %+v %v", status, e)
 	}
+	for _, id := range []string{"", "other"} {
+		if _, err := s.ExportCSV(ctx, Filter{NamespaceID: id}, 1); !errors.Is(err, ErrForbidden) {
+			t.Fatalf("namespace manager export for %q: %v", id, err)
+		}
+	}
+	t.Setenv("STUDIO_NAMESPACE_ADMIN_ROLE", "APP_ADMIN,DATA_ADMIN")
+	for _, role := range []string{"APP_ADMIN", "DATA_ADMIN"} {
+		p.roles = []string{role}
+		if setting, err := s.Configure(ctx, Scope{NamespaceID: "other"}, true); err != nil || !setting.CanView || !setting.CanManage {
+			t.Fatalf("admin %s configure: %+v %v", role, setting, err)
+		}
+		if _, err := s.List(ctx, Filter{}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	p.roles = nil
+	s.WorkspaceAdmin = func(_ context.Context, facts authz.Facts, id string) (bool, error) {
+		return facts.Subject == "manager" && id == "ns", nil
+	}
+	if setting, err := s.Configure(ctx, scope, true); err != nil || !setting.CanView {
+		t.Fatalf("workspace admin configure: %+v %v", setting, err)
+	}
+	if _, err := s.ExportCSV(ctx, Filter{NamespaceID: "other"}, 1); !errors.Is(err, ErrForbidden) {
+		t.Fatal("workspace admin crossed workspace", err)
+	}
+	s.WorkspaceAdmin = nil
 	p.subject = "viewer"
 	p.roles = []string{"E2E_VIEWER", "E2E_AUDIT_VIEWER"}
 	if _, e = s.Configure(ctx, scope, false); !errors.Is(e, ErrForbidden) {
@@ -114,7 +140,7 @@ func TestScopedAuditControls(t *testing.T) {
 	p.subject = "tool-manager"
 	p.roles = []string{"E2E_TOOL_MANAGER"}
 	status, e = s.Configure(ctx, Scope{NamespaceID: "ns", ComponentID: "component"}, false)
-	if e != nil || status.Enabled || status.Effective {
+	if e != nil || status.Enabled || status.Effective || status.CanView {
 		t.Fatalf("component disable receipt: %+v %v", status, e)
 	}
 	request := httptest.NewRequest("POST", "/mcp", nil)

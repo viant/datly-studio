@@ -540,9 +540,9 @@ func TestOneProcessHost(t *testing.T) {
 			t.Fatalf("audit setting persistence: %v %v", persisted, err)
 		}
 	}
-	deniedAudit := callNative("tools/call", map[string]any{"name": "studio.sdk.audit.list", "arguments": map[string]any{"namespaceId": strings.Repeat("a", 64)}})
-	if !bytes.Contains(deniedAudit, []byte(`"isError":true`)) && !bytes.Contains(deniedAudit, []byte(`"error":`)) {
-		t.Fatalf("manager read audit without viewer role: %s", deniedAudit)
+	ownerAudit := callNative("tools/call", map[string]any{"name": "studio.sdk.audit.list", "arguments": map[string]any{"namespaceId": strings.Repeat("a", 64)}})
+	if bytes.Contains(ownerAudit, []byte(`"isError":true`)) || bytes.Contains(ownerAudit, []byte(`"error":`)) {
+		t.Fatalf("manager audit read failed: %s", ownerAudit)
 	}
 	auditDeadline := time.Now().Add(5 * time.Second)
 	for {
@@ -575,15 +575,15 @@ func TestOneProcessHost(t *testing.T) {
 		t.Fatalf("additional audit viewer role could not read the namespace audit over MCP: %s", auditResult)
 	}
 	bearer = ownerBearer
-	deniedCSV := callNative("tools/call", map[string]any{"name": "studio.sdk.audit.export", "arguments": map[string]any{"namespaceId": strings.Repeat("a", 64)}})
-	if !bytes.Contains(deniedCSV, []byte(`"isError":true`)) && !bytes.Contains(deniedCSV, []byte(`"error":`)) {
-		t.Fatalf("CSV export bypassed viewer permission: %s", deniedCSV)
+	ownerCSV := callNative("tools/call", map[string]any{"name": "studio.sdk.audit.export", "arguments": map[string]any{"namespaceId": strings.Repeat("a", 64)}})
+	if !bytes.Contains(ownerCSV, []byte(`"archive":`)) {
+		t.Fatalf("owner export failed: %s", ownerCSV)
 	}
 	// Exercise the namespace writer and audit read through the native MCP transport.
 	callTool := func(name string, arguments map[string]any) []byte {
 		return callNative("tools/call", map[string]any{"name": "studio.sdk." + name, "arguments": arguments})
 	}
-	created := callTool("namespaces.create", map[string]any{"name": "audit_scope", "title": "Audit scope", "auditViewerRoles": []string{"E2E_INITIAL_AUDITOR"}})
+	created := callTool("namespaces.create", map[string]any{"name": "audit_scope", "title": "Audit scope", "visibility": "public", "auditViewerRoles": []string{"E2E_INITIAL_AUDITOR"}})
 	var createdNamespace struct {
 		Result struct {
 			StructuredContent struct {
@@ -604,7 +604,7 @@ func TestOneProcessHost(t *testing.T) {
 	if !bytes.Contains(readback, []byte(`"auditViewerRoles":["E2E_SCOPE_AUDITOR"]`)) {
 		t.Fatalf("read scoped audit role: %s", readback)
 	}
-	bearer, err = jwtlib.NewWithClaims(jwtlib.SigningMethodRS256, jwtlib.MapClaims{"iss": "https://synthetic.example", "aud": "studio", "sub": "synthetic-owner", "exp": time.Now().Add(time.Minute).Unix(), "tenant": "studio", "user_id": 1, "roles": []string{"E2E_SCOPE_AUDITOR"}}).SignedString(private)
+	bearer, err = jwtlib.NewWithClaims(jwtlib.SigningMethodRS256, jwtlib.MapClaims{"iss": "https://synthetic.example", "aud": "studio", "sub": "scope-auditor", "exp": time.Now().Add(time.Minute).Unix(), "tenant": "studio", "user_id": 7, "roles": []string{"E2E_SCOPE_AUDITOR"}}).SignedString(private)
 	if err != nil {
 		t.Fatal(err)
 	}

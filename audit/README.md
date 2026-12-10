@@ -25,14 +25,14 @@ not silently alter them.
   spreadsheet formula cells. Exports cap at
   10,000 rows / 8 MiB and return `truncated` plus `nextId` for continuation.
   The Audit window’s **Export CSV** button downloads the returned file.
-- `studio.sdk.audit.list` requires access to the selected namespace and an exact
-  match to one of its **Audit viewer roles**. Configure them in the namespace
-  editor beside Viewer and Manager. Namespaces with an empty audit role list
-  use the explicitly configured `Audit.ViewerRole` and `Audit.AdditionalViewerRoles`
-  from the deployment. With no configured roles, reading audit events is denied.
-  Management alone does not grant payload access. Audit viewing alone does not
-  grant permission to change capture. An unscoped request reads only unscoped
-  admin events and requires an explicitly configured deployment audit role.
+- Namespace owners and manager roles can inspect and export their namespace's
+  events and configure capture. Hosts can also grant these operations through
+  the owning workspace's verified `workspace.manageAccess` permission.
+  Configured Studio administrator roles have access across namespaces and to
+  unscoped events. Component-level capture delegation applies only to that component.
+- Audit viewer roles grant read and export access with namespace visibility.
+  An empty namespace role list uses the explicitly configured deployment audit
+  viewer roles. Unscoped events require deployment audit access.
 
 Audit viewer roles are stored in the existing namespace roles JSON. Deploy this
 version to every Studio host that shares the store before saving a namespace's
