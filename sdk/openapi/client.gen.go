@@ -680,10 +680,10 @@ type InputB990d293ef5d3e7e85a2acebd0bbccb12b9ec19ea303b41252de0b2f2bbb9e05 struc
 	ManagerRoles     *[]string `json:"managerRoles,omitempty"`
 	McpEnabled       *bool     `json:"mcpEnabled,omitempty"`
 	McpPort          *int64    `json:"mcpPort,omitempty"`
-	Name             *string   `json:"name,omitempty"`
+	Name             string    `json:"name"`
 	NamespaceId      *string   `json:"namespaceId,omitempty"`
 	OwnerId          *string   `json:"ownerId,omitempty"`
-	Title            *string   `json:"title,omitempty"`
+	Title            string    `json:"title"`
 	Visibility       *string   `json:"visibility,omitempty"`
 }
 
@@ -1812,22 +1812,22 @@ type OutputD14887150549e1252499c617aacbd48b5aab3c262cdf2f62fa7fbaf8f1edbaa2 stru
 
 // OutputD558223f5d3d6bca0e300c59f8e624af838223bc61f0cb8c88f09c757834ddaa defines model for Output_d558223f5d3d6bca0e300c59f8e624af838223bc61f0cb8c88f09c757834ddaa.
 type OutputD558223f5d3d6bca0e300c59f8e624af838223bc61f0cb8c88f09c757834ddaa struct {
-	AllowedRoles     *[]string  `json:"allowedRoles,omitempty"`
-	AuditViewerRoles *[]string  `json:"auditViewerRoles,omitempty"`
-	CanManage        *bool      `json:"canManage,omitempty"`
-	CreatedAt        *time.Time `json:"createdAt,omitempty"`
-	Description      *string    `json:"description,omitempty"`
-	Etag             *int64     `json:"etag,omitempty"`
-	ManagerRoles     *[]string  `json:"managerRoles,omitempty"`
-	McpEnabled       *bool      `json:"mcpEnabled,omitempty"`
-	McpPort          *int64     `json:"mcpPort,omitempty"`
-	Name             *string    `json:"name,omitempty"`
-	NamespaceId      *string    `json:"namespaceId,omitempty"`
-	OwnerId          *string    `json:"ownerId,omitempty"`
-	Status           *string    `json:"status,omitempty"`
-	Title            *string    `json:"title,omitempty"`
-	UpdatedAt        *time.Time `json:"updatedAt,omitempty"`
-	Visibility       *string    `json:"visibility,omitempty"`
+	AllowedRoles     *[]string `json:"allowedRoles,omitempty"`
+	AuditViewerRoles *[]string `json:"auditViewerRoles,omitempty"`
+	CanManage        *bool     `json:"canManage,omitempty"`
+	CreatedAt        time.Time `json:"createdAt"`
+	Description      *string   `json:"description,omitempty"`
+	Etag             int64     `json:"etag"`
+	ManagerRoles     *[]string `json:"managerRoles,omitempty"`
+	McpEnabled       *bool     `json:"mcpEnabled,omitempty"`
+	McpPort          *int64    `json:"mcpPort,omitempty"`
+	Name             string    `json:"name"`
+	NamespaceId      *string   `json:"namespaceId,omitempty"`
+	OwnerId          string    `json:"ownerId"`
+	Status           string    `json:"status"`
+	Title            string    `json:"title"`
+	UpdatedAt        time.Time `json:"updatedAt"`
+	Visibility       *string   `json:"visibility,omitempty"`
 }
 
 // OutputD6ae8cf116e1bb372c284270e8317deb57df8687ba83d5701493ce02cfb50799 defines model for Output_d6ae8cf116e1bb372c284270e8317deb57df8687ba83d5701493ce02cfb50799.

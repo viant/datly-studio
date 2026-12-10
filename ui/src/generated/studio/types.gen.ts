@@ -493,10 +493,10 @@ export type InputB990D293Ef5D3E7E85A2Acebd0Bbccb12B9Ec19Ea303B41252De0B2F2Bbb9E0
     managerRoles?: Array<string> | null;
     mcpEnabled?: boolean;
     mcpPort?: number | null;
-    name?: string;
+    name: string;
     namespaceId?: string;
     ownerId?: string;
-    title?: string;
+    title: string;
     visibility?: string;
 };
 
@@ -1386,18 +1386,18 @@ export type OutputD558223F5D3D6Bca0E300C59F8E624Af838223Bc61F0Cb8C88F09C757834Dd
     allowedRoles?: Array<string> | null;
     auditViewerRoles?: Array<string> | null;
     canManage?: boolean;
-    createdAt?: string;
+    createdAt: string;
     description?: string;
-    etag?: number;
+    etag: number;
     managerRoles?: Array<string> | null;
     mcpEnabled?: boolean;
     mcpPort?: number | null;
-    name?: string;
+    name: string;
     namespaceId?: string;
-    ownerId?: string;
-    status?: string;
-    title?: string;
-    updatedAt?: string;
+    ownerId: string;
+    status: string;
+    title: string;
+    updatedAt: string;
     visibility?: string;
 };
 

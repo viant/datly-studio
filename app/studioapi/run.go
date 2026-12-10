@@ -90,6 +90,7 @@ var nativeSDKPaths = []string{
 	"/v1/studio/sdk/audit.export",
 	"/v1/studio/sdk/connectors.tables",
 	"/v1/studio/sdk/connectors.table",
+	"/v1/studio/sdk/connectors.search",
 	"/v1/studio/sdk/connectors.test",
 	"/v1/studio/sdk/connectors.test_sql",
 	"/v1/studio/sdk/preview.execute",

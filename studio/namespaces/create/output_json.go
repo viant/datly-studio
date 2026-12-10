@@ -18,14 +18,14 @@ type NamespaceResponse struct {
 	AuditViewerRoles []string  `json:"auditViewerRoles,omitempty"`
 	MCPEnabled       bool      `json:"mcpEnabled"`
 	MCPPort          *int      `json:"mcpPort,omitempty"`
-	OwnerID          string    `json:"ownerId"`
-	Name             string    `json:"name"`
-	Title            string    `json:"title"`
+	OwnerID          string    `json:"ownerId" required:"true"`
+	Name             string    `json:"name" required:"true"`
+	Title            string    `json:"title" required:"true"`
 	Description      string    `json:"description,omitempty"`
-	Status           string    `json:"status"`
-	ETag             int64     `json:"etag"`
-	CreatedAt        time.Time `json:"createdAt"`
-	UpdatedAt        time.Time `json:"updatedAt"`
+	Status           string    `json:"status" required:"true"`
+	ETag             int64     `json:"etag" required:"true"`
+	CreatedAt        time.Time `json:"createdAt" required:"true"`
+	UpdatedAt        time.Time `json:"updatedAt" required:"true"`
 }
 
 func (*NamespaceCreateOutput) JSONWireType() reflect.Type {

@@ -86,7 +86,14 @@ SELECT records.*,type(records,'Record') FROM (SELECT t.id,t.project_id,t.name FR
 				require.False(t, exists, "failed candidate must not install a cold listener")
 			}
 			_, err = group.Listeners.Rebind(ctx, id, 0)
-			require.ErrorContains(t, err, "RetiredScope", "ordinary startup must continue loading active generation")
+			require.NoError(t, err, "ordinary startup recovers the active generation")
+			diagnostics := group.Listeners.RuntimeDiagnostics(id)
+			require.Len(t, diagnostics, 1)
+			require.Equal(t, "records", diagnostics[0].Field)
+			require.Contains(t, diagnostics[0].Message, "RetiredScope")
+			require.NoError(t, group.Listeners.Stop(ctx, id))
+			_, exists := group.Listeners.Get(id)
+			require.False(t, exists, "replacement must start from a cold listener")
 			require.NoError(t, control.Reload(selected, 2), "cold publication must load the replacement directly")
 			endpoint, exists := group.Listeners.Get(id)
 			require.True(t, exists)
@@ -130,6 +137,7 @@ UPDATE component_publications SET active_version_no=2,active_generation=2,desire
 			require.NoError(t, control.Reload(selected, 2), "active generation compensation must remain supported")
 			restored, exists := group.Listeners.Get(id)
 			require.True(t, exists)
+			require.Empty(t, group.Listeners.RuntimeDiagnostics(id))
 			require.Contains(t, call(restored.URL(), "tools/list"), "records.list")
 			var status string
 			require.NoError(t, db.QueryRowContext(ctx, `SELECT publication_status FROM component_publications WHERE report_id='records'`).Scan(&status))

@@ -17,8 +17,8 @@ type NamespaceRecord struct {
 	McpEnabled       bool                `json:"mcpEnabled,omitempty" sqlx:"mcp_enabled,required=true"`
 	McpPort          *int                `json:"mcpPort,omitempty" sqlx:"mcp_port"`
 	OwnerId          string              `json:"ownerId,omitempty" mcp:"-" sqlx:"owner_id,primaryKey,required=true"`
-	Name             string              `json:"name" sqlx:"name,primaryKey,required=true"`
-	Title            string              `json:"title" sqlx:"title,required=true"`
+	Name             string              `json:"name" required:"true" sqlx:"name,primaryKey,required=true"`
+	Title            string              `json:"title" required:"true" sqlx:"title,required=true"`
 	Description      *string             `json:"description,omitempty" sqlx:"description"`
 	Status           string              `json:"-" sqlx:"status,required=true"`
 	Etag             *int64              `json:"-" sqlx:"etag,required=true"`

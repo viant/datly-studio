@@ -1529,7 +1529,11 @@
           "visibility": {
             "type": "string"
           }
-        }
+        },
+        "required": [
+          "name",
+          "title"
+        ]
       },
       "Input_b9ed012c9a5f956116b995a745542c2f26c860fa50a7bfd3194b5ff50f5b8acc": {
         "type": "object",
@@ -4372,7 +4376,16 @@
           "visibility": {
             "type": "string"
           }
-        }
+        },
+        "required": [
+          "ownerId",
+          "name",
+          "title",
+          "status",
+          "etag",
+          "createdAt",
+          "updatedAt"
+        ]
       },
       "Output_d6ae8cf116e1bb372c284270e8317deb57df8687ba83d5701493ce02cfb50799": {
         "type": "object",
