@@ -24,7 +24,7 @@ describe('publication contract comparison', () => {
     await user.click(screen.getByRole('button',{name:'Review rollback to v3'}));
     await user.type(screen.getByPlaceholderText('Describe this release operation'),'check historical version');
     await user.click(screen.getByRole('button',{name:'Confirm rollback'}));
-    await waitFor(()=>expect(api.inspectVersion).toHaveBeenCalledWith('vendor',3));
+    await waitFor(()=>expect(api.inspectVersion).toHaveBeenCalledWith('vendor',3,{discoverColumns:false,includePreviewInput:false,includeEffectiveWarmup:false}));
     expect(screen.queryByText('No contract change detected')).toBeNull();
     expect(screen.getByText('Loading the serving contract comparison…')).toBeTruthy();
     await act(async()=>finishNewInspection({structure:{declarations:[{parameter:{name:'ID'}},{parameter:{name:'Other'}}]}}));

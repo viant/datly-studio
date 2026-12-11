@@ -8,7 +8,7 @@ pipeline:
       - page.goto("${browserURL}")
       - page.getByRole("button", "Namespaces").click()
       - page.getByRole("button", "New namespace").click()
-      - page.getByLabel("Namespace").fill("browsernamespace")
+      - page.locator("input[aria-label='Namespace']").fill("browsernamespace")
       - page.getByLabel("Display title").fill("Browser namespace")
       - page.getByRole("button", "Save").click()
       - expect(page.locator("xpath://td[normalize-space(.)='Browser namespace']")).toBeVisible(15000)

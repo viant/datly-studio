@@ -834,3 +834,27 @@ body { margin: 0; min-width: 320px; background: #f4f7fb; }
 .studio-explorer-result-paging .bp6-form-group { margin:0; display:flex; align-items:center; flex-direction:row; gap:8px; }
 .studio-explorer-result-paging .bp6-label { margin:0; }
 .studio-explorer-result-paging small { color:var(--forge-text-muted,#526174); }
+
+/* Management catalogs reuse native fields and actions at every host width. */
+.studio-workspace .forge-catalog-search .forge-fields-grid {display:flex!important;flex-wrap:wrap;align-items:center;gap:var(--forge-spacing-3,12px)}
+.studio-workspace .forge-catalog-search .forge-control-wrapper {min-width:0;flex:0 1 auto}
+.studio-workspace .forge-catalog-search .forge-control-wrapper[data-forge-control-id="query"] {flex:1 1 240px}
+.studio-workspace .forge-catalog-search .forge-control-wrapper[data-forge-control-id="status"] {flex:0 1 180px}
+.studio-management-actions {margin-block-end:var(--forge-spacing-5,20px)}
+.studio-management-actions .toolbar-container,.studio-management-actions .toolbar-left,.studio-management-actions .toolbar-right {flex-wrap:wrap;gap:var(--forge-spacing-2,8px);max-width:100%}
+.studio-management-actions .toolbar-center:empty {display:none}
+.studio-connector-dialog .bp6-dialog-footer-actions {flex-wrap:wrap;gap:var(--forge-spacing-2,8px)}
+.studio-connector-dialog [data-forge-container-id="connector-outcome"] {margin-block-end:var(--forge-spacing-4,16px)}
+.studio-audit-workspace [data-forge-container-id="audit-filters"] {margin-block-end:var(--forge-spacing-5,20px)}
+.studio-audit-workspace [data-forge-container-id="audit-settings"] {margin-block-start:var(--forge-spacing-5,20px)}
+@media(max-width:720px) {
+ .studio-workspace .forge-catalog-search .forge-control-wrapper[data-forge-control-id="query"] {flex-basis:100%}
+ .studio-workspace .forge-catalog-search .forge-control-wrapper[data-forge-control-id="status"] {flex:1 1 140px}
+ .studio-explorer-query-header {flex-wrap:wrap}
+ .studio-forge-schema-layout > div {flex-wrap:wrap}
+ .studio-forge-schema-layout .studio-forge-schema-explorer {width:100%!important;min-width:0!important;max-width:none!important;height:auto!important;border-inline-end:0;border-block-end:1px solid var(--forge-border-color)}
+}
+
+/* Page-level groups follow the same native header / toolbar / content rhythm. */
+.studio-workspace :is([data-forge-container-id="catalog-header"],[data-forge-container-id="connector-header"],[data-forge-container-id="runtime-header"],[data-forge-container-id="audit-header"]) {margin-block-end:var(--forge-spacing-5,20px)}
+.studio-workspace .forge-catalog-search {margin-block-end:var(--forge-spacing-4,16px)}

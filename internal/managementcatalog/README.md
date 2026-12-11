@@ -113,3 +113,33 @@ packages. Only verified namespace administrators can add/change/remove policy
 groups; ordinary owners and delegated content managers see read-only controls.
 The component catalog's **Query resource checks** action configures the draft's
 explicit opt-in flag without enabling it for other components.
+
+
+## Management page composition
+
+The same management definitions and native Forge components render in each theme.
+Appearance comes from the host's semantic surface, text, border, typography,
+spacing and focus roles. No profile ID selects a task or permission state.
+
+- Catalog headings retain their title and complete action groups; actions wrap
+  within the host. Native search fields share a wrapping row and retain labels.
+- SQL Explorer offers connector setup guidance when no active connector is
+  selected. Its existing Toolbar renders New SQL and lookup editing with the
+  native disabled conditions. Table emptiness describes search results only
+  after an actual table search. Each SQL tab still owns its original scope.
+- Connector configuration has Connection, secret replacement, discovery and
+  advanced sections. Existing AccessibleSection disclosures own keyboard,
+  pointer and screen-reader behavior. The latter three start collapsed; fields
+  remain mounted to retain entered values. Outcomes appear only when supplied.
+  Apply YAML stays beside YAML, reload is offered only for an existing record,
+  and the footer remains Cancel / Save & test / primary Save. Testing, saving,
+  validation, revisions and secrets retain their original SDK owners.
+- Audit uses only the server's existing canView/canManage results. Viewing
+  controls and event emptiness appear for canView; capture settings remain a
+  separate disclosure with the native manage restriction. Refresh reuses
+  initialize to recheck the existing status. No access is granted by the UI.
+- Runtime status presents host readiness, active generation and deployed count
+  as separate supplied facts. It does not infer a combined health state.
+
+Check native rendered operation tests and actual light/dark desktop/phone
+layouts. Synthetic transport tests are distinct from live data/persistence proof.

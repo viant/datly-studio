@@ -17,6 +17,7 @@ for(const [screenName,openButton,nameLabel,titleLabel] of [['connectors','New co
   const name=await screen.findByLabelText(nameLabel,{exact:true});await user.type(name,'example');
   await user.type(screen.getByLabelText(titleLabel,{exact:true}),'Example');
   if(screenName==='connectors') {
+   await user.click(screen.getByRole('button',{name:'Expand Advanced configuration',exact:true}));
    await user.click(screen.getByLabelText('YAML configuration (Driver / DSN / Secret.URL / Secret.Key)',{exact:true}));await user.paste('Driver: mysql\nDSN: "${Username}:${Password}@tcp(127.0.0.1:3306)/example"\nSecret:\n  URL: file:///tmp/mysql.enc\n  Key: blowfish://default');
    await user.click(screen.getByRole('button',{name:'Apply YAML',exact:true}));
   } else await user.click(screen.getByLabelText('Expose MCP',{exact:true}));

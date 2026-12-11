@@ -95,9 +95,23 @@ window:
                 icon: refresh
                 hideLabel: false
           table:
+            on:
+              - event: onRowSelect
+                handler: management.selectNamespace
             columns:
               - id: title
                 name: Title
+                type: button
+                cellProperties:
+                  className: forge-button
+                  data-forge-variant: link
+                  alignText: left
+                  small: false
+                on:
+                  - event: onProperties
+                    handler: management.namespaceTitle
+                  - event: onClick
+                    handler: management.selectNamespace
               - id: name
                 name: Namespace
               - id: status
@@ -403,6 +417,9 @@ dataSources:
       enabled: false
   namespaces:
     id: namespaces
+    on:
+      - event: onSuccess
+        handler: management.selectCurrentNamespace
     cardinality: collection
     selectionMode: single
     selectors:

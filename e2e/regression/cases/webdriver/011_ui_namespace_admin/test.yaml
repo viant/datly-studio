@@ -43,7 +43,7 @@ pipeline:
     commands:
       - page.locator(".studio-nav-namespaces").click()
       - page.getByRole("button", "New namespace").click()
-      - page.getByLabel("Namespace").fill("ui_namespace_admin_empty")
+      - page.locator("input[aria-label='Namespace']").fill("ui_namespace_admin_empty")
       - page.getByLabel("Display title").fill("Disposable admin namespace")
       - page.getByRole("button", "Save").click()
       - expect(page.locator(".bp6-dialog")).toHaveCount(0,15000)

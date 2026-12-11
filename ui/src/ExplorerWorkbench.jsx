@@ -1,3 +1,4 @@
+import {Icon as StudioIcon} from 'forge/components';
 import React,{useEffect,useId,useRef,useState} from 'react';
 import {useSignalEffect} from '@preact/signals-react';
 import {Button,Callout,FormGroup,HTMLSelect,InputGroup,Spinner,Tag} from '@blueprintjs/core';
@@ -91,15 +92,15 @@ export default function ExplorerWorkbench({getState,executeQuery,createComponent
  };
  return <section className="studio-explorer-workbench" aria-label="SQL workspace">
   <div className="studio-explorer-query-header">
-   <Button icon="add" onClick={()=>newQuery(scope)} disabled={!scope.connectorName}>New SQL tab</Button>
+   <Button icon={<StudioIcon name={"add"} className="bp6-icon"/>} onClick={()=>newQuery(scope)} disabled={!scope.connectorName}>New SQL tab</Button>
    <span>SQL and table tabs keep their own connector. Each run opens a result tab.</span>
   </div>
-  {notice&&<Callout intent="warning" role="alert">{notice}</Callout>}
+  {notice&&<Callout intent="warning" role="alert" icon={<StudioIcon name={"lucide:triangle-alert"} className="bp6-icon"/>}>{notice}</Callout>}
   {!tabs.length?<div className="studio-explorer-query-empty">Select a connector and open SQL or inspect a table.</div>:
    <div ref={tabHost} className={`studio-explorer-tab-shell${tabScroll.overflow?' has-overflow':''}`}>
     {tabScroll.overflow&&<>
-     <Button className="studio-explorer-tab-scroll is-left" icon="chevron-left" aria-label="Scroll tabs left" title="Scroll tabs left" disabled={!tabScroll.left} onClick={()=>scrollTabs(-1)}/>
-     <Button className="studio-explorer-tab-scroll is-right" icon="chevron-right" aria-label="Scroll tabs right" title="Scroll tabs right" disabled={!tabScroll.right} onClick={()=>scrollTabs(1)}/>
+     <Button className="studio-explorer-tab-scroll is-left" icon={<StudioIcon name={"chevron-left"} className="bp6-icon"/>} aria-label="Scroll tabs left" title="Scroll tabs left" disabled={!tabScroll.left} onClick={()=>scrollTabs(-1)}/>
+     <Button className="studio-explorer-tab-scroll is-right" icon={<StudioIcon name={"chevron-right"} className="bp6-icon"/>} aria-label="Scroll tabs right" title="Scroll tabs right" disabled={!tabScroll.right} onClick={()=>scrollTabs(1)}/>
     </>}
    <WorkspaceRuntimeSurface className="studio-explorer-query-runtime"
     tabProps={{id,entries:tabs,selectedId:selected,onSelect:setSelected,onClose:close,canClose:tab=>tab.status!=='running',visibility:'always',ariaLabel:'SQL and table tabs',
@@ -124,20 +125,20 @@ function QueryPanel({tab,busy,update,run,create,addSubview,page,resizePage}) {
    <Editor value={tab.sql} onChange={sql=>update({sql})} language="sql" height="100%" readOnly={execution} ariaLabel={execution?'Executed SQL':'SQL query'}/>
   </div>}
   <div className="studio-explorer-query-actions">
-   {execution&&<Button icon="code" active={showSQL} onClick={()=>setShowSQL(value=>!value)}>{showSQL?'Hide SQL':'Show SQL'}</Button>}
-   <Button intent="primary" icon="play" onClick={run} disabled={!tab.sql.trim()||tab.status==='running'}>Run SQL</Button>
+   {execution&&<Button icon={<StudioIcon name={"code"} className="bp6-icon"/>} active={showSQL} onClick={()=>setShowSQL(value=>!value)}>{showSQL?'Hide SQL':'Show SQL'}</Button>}
+   <Button intent="primary" icon={<StudioIcon name={"play"} className="bp6-icon"/>} onClick={run} disabled={!tab.sql.trim()||tab.status==='running'}>Run SQL</Button>
    <FormGroup label={execution?'Timeout used (seconds)':'Timeout (seconds)'} labelFor={timeoutID} className="studio-explorer-timeout">
     <InputGroup id={timeoutID} type="number" min={0} step={1} value={String(tab.timeoutSeconds)} readOnly={execution} onChange={event=>update({timeoutSeconds:event.target.value})}/>
    </FormGroup>
    <span className="studio-explorer-timeout-help">0 = no Studio timeout</span>
-   <Button icon="new-object" onClick={create} disabled={!tab.sql.trim()||tab.status==='running'}>Add as root view</Button>
-   {!execution&&tab.detail&&<Button icon="properties" active={details} onClick={()=>setDetails(value=>!value)}>Columns</Button>}
-   {addSubview&&<Button icon="git-branch" onClick={addSubview} disabled={busy}>Add as subview</Button>}
+   <Button icon={<StudioIcon name={"new-object"} className="bp6-icon"/>} onClick={create} disabled={!tab.sql.trim()||tab.status==='running'}>Add as root view</Button>
+   {!execution&&tab.detail&&<Button icon={<StudioIcon name={"properties"} className="bp6-icon"/>} active={details} onClick={()=>setDetails(value=>!value)}>Columns</Button>}
+   {addSubview&&<Button icon={<StudioIcon name={"git-branch"} className="bp6-icon"/>} onClick={addSubview} disabled={busy}>Add as subview</Button>}
   </div>
   {execution&&tab.status==='complete'&&<nav className="studio-explorer-result-paging" aria-label="Result pagination">
-   <Button icon="chevron-left" disabled={tab.loadingPage||tab.pageIndex===0} onClick={()=>page(tab.pageIndex-1)}>Previous</Button>
+   <Button icon={<StudioIcon name={"chevron-left"} className="bp6-icon"/>} disabled={tab.loadingPage||tab.pageIndex===0} onClick={()=>page(tab.pageIndex-1)}>Previous</Button>
    <span>Page {tab.pageIndex+1} · {tab.pages?.[tab.pageIndex]?.returnedRows||0} rows</span>
-   <Button rightIcon="chevron-right" disabled={tab.loadingPage||!tab.pages?.[tab.pageIndex]?.hasMore} onClick={()=>page(tab.pageIndex+1)}>Next</Button>
+   <Button rightIcon={<StudioIcon name={"chevron-right"} className="bp6-icon"/>} disabled={tab.loadingPage||!tab.pages?.[tab.pageIndex]?.hasMore} onClick={()=>page(tab.pageIndex+1)}>Next</Button>
    <FormGroup label="Rows per page" labelFor={pageSizeID}>
     <HTMLSelect id={pageSizeID} value={tab.pageSize} disabled={tab.loadingPage} onChange={event=>resizePage(Number(event.target.value))}>
      {[25,50,100,200].map(size=><option key={size} value={size}>{size}</option>)}
@@ -158,7 +159,7 @@ function QueryPanel({tab,busy,update,run,create,addSubview,page,resizePage}) {
 
 function QueryFailure({message,detail}) {
  const fields=detail?[['Provider',detail.provider],['Code',detail.code],['Reason',detail.reason],['Location',detail.location],['SQL state',detail.sqlState]].filter(([,value])=>value):[];
- return <Callout intent="danger" role="alert" title="Query failed">
+ return <Callout intent="danger" role="alert" title="Query failed" icon={<StudioIcon name={"lucide:circle-alert"} className="bp6-icon"/>}>
   <pre aria-label="Database error message" style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere',fontFamily:'inherit',margin:0}}>{message}</pre>
   {fields.length>0&&<dl aria-label="Database error details">{fields.map(([label,value])=><React.Fragment key={label}><dt>{label}</dt><dd>{value}</dd></React.Fragment>)}</dl>}
   {detail?.truncated&&<p>The provider message exceeded the display size limit.</p>}

@@ -76,6 +76,8 @@ test('retained catalog refreshes after deleting the inspected last version throu
   await user.click(screen.getByRole('button',{name:'Open Reader Builder',exact:true}));
   await screen.findByRole('heading',{name:'Root SQL',exact:true});
   expect(screen.queryByRole('button',{name:'Delete version v7',exact:true})).toBeNull();
-  expect(api.invoke.mock.calls.filter(([operation])=>operation==='versions.list')).toHaveLength(4);
+  // The native builder reuses its initial inventory request once per entry.
+  expect(api.invoke.mock.calls.filter(([operation])=>operation==='versions.list')).toHaveLength(3);
+  expect(api.invoke.mock.calls.filter(([operation])=>operation==='versions.list').at(-1)[1]).toEqual({reportId:'component-a',input:{limit:100}});
  }finally{window.history.replaceState({},'','/');}
 });

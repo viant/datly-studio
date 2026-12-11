@@ -12,7 +12,7 @@ pipeline:
       - page.goto("${browserURL}")
       - page.getByRole("button", "Namespaces").click()
       - page.getByRole("button", "New namespace").click()
-      - page.getByLabel("Namespace").fill("${caseName}")
+      - page.locator("input[aria-label='Namespace']").fill("${caseName}")
       - page.getByLabel("Display title").fill("${caseName}")
       - page.getByRole("button", "Save").click()
       - expect(page.locator(".bp6-dialog")).toHaveCount(0,15000)

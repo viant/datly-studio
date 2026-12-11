@@ -75,7 +75,7 @@
   rows('schema_names',[{id:'default',name:'',label:'Connection default'},...unique(choices.filter(item=>item.name).map(item=>({...item,label:item.name})),item=>item.name)]);
  };
  let discoveryEpoch=0;
- const clearObjects=()=>{rows('schema_tables',[]);rows('schema_columns',[]);set('schema_state',{selected:false,detail:null,sql:'',hasMore:false});};
+ const clearObjects=()=>{rows('schema_tables',[]);rows('schema_columns',[]);set('schema_state',{selected:false,detail:null,sql:'',hasMore:false,tablesLoaded:false});};
  const localChoices=()=>{
   catalogChoices([]);const catalogs=ds('schema_catalogs').getCollection();
   if(!catalogs.some(item=>item.name===state().catalogName))set('schema_state',{catalogName:catalogs.find(item=>item.name)?.name||''});
@@ -105,7 +105,7 @@
   const epoch=discoveryEpoch;
   const result=await call('schema_table_list',{...binding(form),input:{...scope(),schema:form.schemaName||'',query:(form.query||'').trim(),limit:201,offset}});
   if(epoch!==discoveryEpoch)return;
-  rows('schema_tables',(result?.items||[]).slice(0,200));set('schema_state',{tableOffset:offset,hasMore:(result?.items||[]).length>200});
+  rows('schema_tables',(result?.items||[]).slice(0,200));set('schema_state',{tableOffset:offset,hasMore:(result?.items||[]).length>200,tablesLoaded:true});
  };
  const inspectComponent=async()=>{
   const form=get('schema_child_draft'),reportId=form.reportId,epoch=(state().childLoadEpoch||0)+1;
