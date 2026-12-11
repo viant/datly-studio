@@ -18,7 +18,7 @@ async function mount({canView=true,canManage=false,events=[event]}={}){
 }
 test('audit viewer can filter and inspect capped event without changing capture',async()=>{
  const user=userEvent.setup(),api=await mount();await screen.findByText('example.read');
- expect(screen.getByLabelText('Namespace audit enabled').disabled).toBe(true);
+ await user.click(screen.getByRole('button',{name:'Expand Audit capture settings',exact:true}));expect(screen.getByLabelText('Namespace audit enabled').disabled).toBe(true);
  await user.type(screen.getByLabelText('Tool name'),'example.read');await user.click(screen.getByRole('button',{name:'Filter calls'}));
  await waitFor(()=>expect(api.fetchMCPDataSource.mock.calls.some(([source,input])=>source.backend.method==='studio.sdk.audit.list'&&input.filter?.toolName==='example.read')).toBe(true));
  await user.click(screen.getByRole('button',{name:'Inspect audit event'}));await screen.findByLabelText('Response');
@@ -35,7 +35,7 @@ test('namespace manager can toggle without receiving audit payloads',async()=>{
  await waitFor(()=>expect(api.fetchMCPDataSource.mock.calls.filter(([source])=>source.backend.method==='studio.sdk.audit.status')).toHaveLength(2));
  await screen.findByText('Reading audit events requires the E2E_AUDIT_VIEWER role.');
  expect(api.fetchMCPDataSource.mock.calls.some(([source])=>source.backend.method==='studio.sdk.audit.list')).toBe(false);
- await user.click(screen.getByLabelText('Namespace audit enabled'));await user.click(screen.getByRole('button',{name:'Save audit setting'}));
+ await user.click(screen.getByRole('button',{name:'Expand Audit capture settings',exact:true}));await user.click(screen.getByLabelText('Namespace audit enabled'));await user.click(screen.getByRole('button',{name:'Save audit setting'}));
  await waitFor(()=>expect(api.fetchMCPDataSource.mock.calls.find(([source])=>source.backend.method==='studio.sdk.audit.configure')?.[1]).toMatchObject({enabled:false}));
 });
 

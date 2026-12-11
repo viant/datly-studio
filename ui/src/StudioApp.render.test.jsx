@@ -161,7 +161,7 @@ describe('Studio connector catalog', () => {
   test('opens the created component directly in root SQL', async () => {
     const user = userEvent.setup();
     const api = catalogAPI();
-    api.listNamespaces.mockResolvedValue({items:[{name:'general',title:'General',status:'active'}]});
+    api.listNamespaces.mockResolvedValue({items:[{namespaceId:'a'.repeat(64),ownerId:'owner',name:'general',title:'General',status:'active'}]});
     api.createComponent = vi.fn().mockResolvedValue({id:'created',title:'New reader',slug:'new-reader',defaultConnectorName:'reporting'});
     api.listVersions = vi.fn().mockResolvedValue({items:[]});
     render(<StudioApp api={api} mode="development" subject="owner"/>);

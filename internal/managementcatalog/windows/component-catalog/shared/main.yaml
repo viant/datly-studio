@@ -126,7 +126,7 @@ window:
                 type: button
                 icon: dashboard
                 tooltip: Query resource checks
-                cellProperties: {aria-label: Query resource checks}
+                cellProperties: { aria-label: Query resource checks }
                 on:
                   - event: onClick
                     handler: management.openResourceChecks
@@ -135,7 +135,7 @@ window:
                 type: button
                 icon: history
                 tooltip: Component audit settings
-                cellProperties: {aria-label: Component audit settings}
+                cellProperties: { aria-label: Component audit settings }
                 on:
                   - event: onClick
                     handler: management.openAudit
@@ -144,8 +144,8 @@ window:
                 type: button
                 icon: trash
                 tooltip: Permanently delete component
-                visibleWhen: {source: row, field: canDelete, equals: true}
-                cellProperties: {aria-label: Permanently delete component}
+                visibleWhen: { source: row, field: canDelete, equals: true }
+                cellProperties: { aria-label: Permanently delete component }
                 on:
                   - event: onClick
                     handler: management.confirmDelete
@@ -161,7 +161,7 @@ window:
                     handler: management.download
             emptyState:
               title: No components yet
-              body: Create the versioned home for your first dynamic reader component.
+              body: Create a component using an active connector, or import an existing definition. Manage data sources in Data Studio → Connectors.
         - id: catalog-paging
           dataSourceRef: catalog_state
           fetchData: false
@@ -264,18 +264,18 @@ window:
       dataSourceRef: catalog_delete
       fetchOnOpen: false
       properties:
-        closeDisabledWhen: {selector: saving, equals: true}
+        closeDisabledWhen: { selector: saving, equals: true }
       content:
         id: catalog-delete-confirmation
         items:
-          - {id: title, label: Component, dataField: title, type: text, readOnly: true}
-          - {id: id, label: Component ID, dataField: id, type: text, readOnly: true}
+          - { id: title, label: Component, dataField: title, type: text, readOnly: true }
+          - { id: id, label: Component ID, dataField: id, type: text, readOnly: true }
           - id: impact
             label: Permanent removal
             type: textarea
             dataField: impact
             readOnly: true
-          - {id: outcome, label: Outcome, dataField: outcome, type: text, readOnly: true}
+          - { id: outcome, label: Outcome, dataField: outcome, type: text, readOnly: true }
       actions:
         - id: delete
           label: Permanently delete component
@@ -283,21 +283,21 @@ window:
           close: false
           disabledWhen:
             any:
-              - {selector: saving, equals: true}
-              - {selector: deleted, equals: true}
+              - { selector: saving, equals: true }
+              - { selector: deleted, equals: true }
           on:
             - event: onClick
               handler: management.deleteComponent
         - id: cancel
           label: Cancel
           close: true
-          disabledWhen: {selector: saving, equals: true}
+          disabledWhen: { selector: saving, equals: true }
     - id: component-resource-check
       title: Component query resource checks
       dataSourceRef: catalog_resource_check
       fetchOnOpen: false
       properties:
-        closeDisabledWhen: {selector: saving, equals: true}
+        closeDisabledWhen: { selector: saving, equals: true }
       content:
         id: component-resource-check-form
         items:
@@ -310,7 +310,7 @@ window:
             label: Check query resources against namespace limits
             dataField: resourceCheckEnabled
             type: checkbox
-            readOnlyWhen: {selector: canEdit, equals: false}
+            readOnlyWhen: { selector: canEdit, equals: false }
           - id: outcome
             label: Outcome
             dataField: outcome
@@ -319,15 +319,15 @@ window:
       actions:
         - id: save
           label: Save resource check
-          visibleWhen: {selector: canEdit, equals: true}
-          disabledWhen: {selector: saving, equals: true}
+          visibleWhen: { selector: canEdit, equals: true }
+          disabledWhen: { selector: saving, equals: true }
           close: true
           on:
             - event: onClick
               handler: management.saveResourceChecks
         - id: cancel
           label: Cancel
-          disabledWhen: {selector: saving, equals: true}
+          disabledWhen: { selector: saving, equals: true }
           close: true
 
     - id: component-audit
@@ -338,22 +338,22 @@ window:
       content:
         id: component-audit-fields
         items:
-          - {id: title, label: Component, dataField: title, type: text, readOnly: true}
+          - { id: title, label: Component, dataField: title, type: text, readOnly: true }
           - id: enabled
             label: Audit enabled
             dataField: enabled
             type: checkbox
-            disabledWhen: {selector: canManage, equals: false}
-          - {id: outcome, label: Outcome, dataField: outcome, type: text, readOnly: true}
+            disabledWhen: { selector: canManage, equals: false }
+          - { id: outcome, label: Outcome, dataField: outcome, type: text, readOnly: true }
       actions:
         - id: save
           label: Save audit setting
           close: false
-          disabledWhen: {selector: canManage, equals: false}
+          disabledWhen: { selector: canManage, equals: false }
           on:
             - event: onClick
               handler: management.saveAudit
-        - {id: close, label: Close, close: true}
+        - { id: close, label: Close, close: true }
     - id: new-component
       title: New component
       dataSourceRef: catalog_draft
@@ -665,46 +665,46 @@ dataSources:
     cardinality: collection
     backend: *a1
     cache: *a2
-    uniqueKey: [{field: namespaceId}]
+    uniqueKey: [ { field: namespaceId } ]
     selectionMode: single
   catalog_audit:
     id: catalog_audit
     cardinality: object
-    backend: {kind: inline, rows: []}
-    cache: {enabled: false}
+    backend: { kind: inline, rows: [] }
+    cache: { enabled: false }
   catalog_audit_status:
     id: catalog_audit_status
     cardinality: object
-    backend: {kind: mcp_tool, method: studio.sdk.audit.status}
-    cache: {enabled: false}
+    backend: { kind: mcp_tool, method: studio.sdk.audit.status }
+    cache: { enabled: false }
   catalog_audit_configure:
     id: catalog_audit_configure
     cardinality: object
-    backend: {kind: mcp_tool, method: studio.sdk.audit.configure}
-    cache: {enabled: false}
+    backend: { kind: mcp_tool, method: studio.sdk.audit.configure }
+    cache: { enabled: false }
 
   catalog_resource_check:
     id: catalog_resource_check
     cardinality: object
-    backend: {kind: inline, rows: []}
-    cache: {enabled: false}
+    backend: { kind: inline, rows: [] }
+    cache: { enabled: false }
   catalog_resource_inspect:
     id: catalog_resource_inspect
     cardinality: object
-    backend: {kind: mcp_tool, method: studio.sdk.versions.inspect}
-    cache: {enabled: false}
+    backend: { kind: mcp_tool, method: studio.sdk.versions.inspect }
+    cache: { enabled: false }
   catalog_resource_apply:
     id: catalog_resource_apply
     cardinality: object
-    backend: {kind: mcp_tool, method: studio.sdk.versions.apply}
-    cache: {enabled: false}
+    backend: { kind: mcp_tool, method: studio.sdk.versions.apply }
+    cache: { enabled: false }
   catalog_delete:
     id: catalog_delete
     cardinality: object
-    backend: {kind: inline, rows: []}
-    cache: {enabled: false}
+    backend: { kind: inline, rows: [] }
+    cache: { enabled: false }
   catalog_delete_component:
     id: catalog_delete_component
     cardinality: object
-    backend: {kind: mcp_tool, method: studio.sdk.components.delete}
-    cache: {enabled: false}
+    backend: { kind: mcp_tool, method: studio.sdk.components.delete }
+    cache: { enabled: false }

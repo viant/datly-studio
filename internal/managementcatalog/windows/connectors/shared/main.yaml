@@ -1,23 +1,23 @@
 window:
   windowKey: connectors
-  on: [{event: onInit, handler: management.initialize}]
+  on: [ { event: onInit, handler: management.initialize } ]
   schemas:
     connectorIdentity:
       type: object
-      required: [name, etag]
+      required: [ name, etag ]
       additionalProperties: false
       properties:
-        scopeId: {type: string}
-        name: {type: string}
-        etag: {type: integer}
+        scopeId: { type: string }
+        name: { type: string }
+        etag: { type: integer }
   resourceModels:
     connectorIdentity:
       schemaRef: connectorIdentity
-      write: {mode: full}
+      write: { mode: full }
       fields:
-        scopeId: {read: scopeId, write: scopeId}
-        name: {read: name, write: name}
-        etag: {read: etag, write: etag}
+        scopeId: { read: scopeId, write: scopeId }
+        name: { read: name, write: name }
+        etag: { read: etag, write: etag }
   view:
     content:
       id: connector-management
@@ -30,19 +30,57 @@ window:
             stateDataSourceRef: connector_draft
             errorField: outcome
         - id: connector-search
-          className: forge-catalog-search
+          className: forge-catalog-search studio-connector-search
           dataSourceRef: connector_filter
           items:
-            - {id: query, label: "Find connector, driver, or owner", hideLabel: true, properties: {placeholder: "Find connector, driver, or owner"}, dataField: query, type: text}
+            - {
+                id: query,
+                label: "Find connector, driver, or owner",
+                hideLabel: true,
+                properties: { placeholder: "Find connector, driver, or owner" },
+                dataField: query,
+                type: text
+              }
             - id: status
               label: Status
               hideLabel: true
               dataField: status
               type: select
-              options: [{value: '', label: All states}, {value: active, label: Active}, {value: draft, label: Draft}, {value: disabled, label: Disabled}]
-            - {id: search, label: Search, isStandalone: true, icon: search, type: button, disabledWhen: {dataSourceRef: connector_state, selector: pending, equals: true}, on: [{event: onClick, handler: management.searchConnectors}]}
-            - {id: new, label: New connector, isStandalone: true, type: button, icon: add, intent: primary, disabledWhen: {dataSourceRef: connector_state, selector: pending, equals: true}, on: [{event: onClick, handler: management.newConnector}]}
-            - {id: refresh-catalog, label: Refresh, isStandalone: true, icon: refresh, type: button, disabledWhen: {dataSourceRef: connector_state, selector: pending, equals: true}, on: [{event: onClick, handler: management.refreshConnectors}]}
+              options:
+                [
+                  { value: '', label: All states },
+                  { value: active, label: Active },
+                  { value: draft, label: Draft },
+                  { value: disabled, label: Disabled }
+                ]
+            - {
+                id: search,
+                label: Search,
+                isStandalone: true,
+                icon: search,
+                type: button,
+                disabledWhen: { dataSourceRef: connector_state, selector: pending, equals: true },
+                on: [ { event: onClick, handler: management.searchConnectors } ]
+              }
+            - {
+                id: new,
+                label: New connector,
+                isStandalone: true,
+                type: button,
+                icon: add,
+                intent: primary,
+                disabledWhen: { dataSourceRef: connector_state, selector: pending, equals: true },
+                on: [ { event: onClick, handler: management.newConnector } ]
+              }
+            - {
+                id: refresh-catalog,
+                label: Refresh,
+                isStandalone: true,
+                icon: refresh,
+                type: button,
+                disabledWhen: { dataSourceRef: connector_state, selector: pending, equals: true },
+                on: [ { event: onClick, handler: management.refreshConnectors } ]
+              }
         - id: connector-list
           kind: table
           title: Connectors
@@ -52,20 +90,81 @@ window:
             fullWidth: true
             enforceColumnSize: false
             columns:
-              - {id: name, name: Name, sortable: true, showFullContent: false}
-              - {id: driver, name: Driver, sortable: true}
+              - { id: name, name: Name, sortable: true, showFullContent: false }
+              - { id: driver, name: Driver, sortable: true }
               - id: status
                 name: Status
-                badge: {field: status, replaceValue: true, valueMap: {active: active, draft: draft, disabled: disabled}, toneMap: {active: positive, draft: warning, disabled: neutral}}
-              - {id: ownerId, name: Owner}
+                badge:
+                  {
+                    field: status,
+                    replaceValue: true,
+                    valueMap: { active: active, draft: draft, disabled: disabled },
+                    toneMap: { active: positive, draft: warning, disabled: neutral }
+                  }
+              - { id: ownerId, name: Owner }
               - id: lastTestStatus
                 name: Connectivity
-                badge: {field: lastTestStatus, replaceValue: true, valueMap: {passed: passed, failed: failed}, toneMap: {passed: positive, failed: danger}}
-              - {id: scopeId, name: Scope, on: [{event: onValue, handler: management.connectorScope}]}
-              - {id: test, name: '', type: button, icon: refresh, tooltip: Test, width: 36, cellProperties: {aria-label: Test}, disabledWhen: {dataSourceRef: connector_state, selector: pending, equals: true}, on: [{event: onClick, handler: management.testConnector}]}
-              - {id: edit, name: '', type: button, icon: edit, tooltip: Edit, width: 36, cellProperties: {aria-label: Edit}, disabledWhen: {dataSourceRef: connector_state, selector: pending, equals: true}, on: [{event: onClick, handler: management.editConnector}]}
-              - {id: toggle, name: Connection, type: button, icon: power, pressedWhenValue: active, tooltip: Activate or disable, width: 100, cellProperties: {aria-label: Activate or disable}, disabledWhen: {dataSourceRef: connector_state, selector: pending, equals: true}, on: [{event: onValue, handler: management.connectorStatus}, {event: onProperties, handler: management.connectorState}, {event: onClick, handler: management.toggleConnector}]}
-              - {id: delete, name: '', type: button, icon: trash, tooltip: Delete, width: 36, cellProperties: {aria-label: Delete, intent: danger}, disabledWhen: {dataSourceRef: connector_state, selector: pending, equals: true}, on: [{event: onClick, handler: management.confirmDeleteConnector}]}
+                badge:
+                  {
+                    field: lastTestStatus,
+                    replaceValue: true,
+                    valueMap: { passed: passed, failed: failed },
+                    toneMap: { passed: positive, failed: danger }
+                  }
+              - { id: scopeId, name: Scope, on: [ { event: onValue, handler: management.connectorScope } ] }
+              - {
+                  id: test,
+                  name: '',
+                  type: button,
+                  icon: refresh,
+                  tooltip: Test,
+                  width: 36,
+                  cellProperties: { aria-label: Test },
+                  disabledWhen: { dataSourceRef: connector_state, selector: pending, equals: true },
+                  on: [ { event: onClick, handler: management.testConnector } ]
+                }
+              - {
+                  id: edit,
+                  name: '',
+                  type: button,
+                  icon: edit,
+                  tooltip: Edit,
+                  width: 36,
+                  cellProperties: { aria-label: Edit },
+                  disabledWhen: { dataSourceRef: connector_state, selector: pending, equals: true },
+                  on: [ { event: onClick, handler: management.editConnector } ]
+                }
+              - {
+                  id: toggle,
+                  name: Connection,
+                  type: button,
+                  icon: power,
+                  pressedWhenValue: active,
+                  tooltip: Activate or disable,
+                  width: 100,
+                  cellProperties: { aria-label: Activate or disable },
+                  disabledWhen: { dataSourceRef: connector_state, selector: pending, equals: true },
+                  on:
+                    [
+                      { event: onValue, handler: management.connectorStatus },
+                      { event: onProperties, handler: management.connectorState },
+                      { event: onClick, handler: management.toggleConnector }
+                    ]
+                }
+              - {
+                  id: delete,
+                  name: '',
+                  type: button,
+                  icon: trash,
+                  tooltip: Delete,
+                  width: 36,
+                  cellProperties: { aria-label: Delete, intent: danger },
+                  disabledWhen: { dataSourceRef: connector_state, selector: pending, equals: true },
+                  on: [ { event: onClick, handler: management.confirmDeleteConnector } ]
+                }
+            emptyState:
+              title: No connectors yet
+              body: Add a connector to browse schemas and use it in your components. Connection testing and activation remain separate steps.
   dialogs:
     - id: connector-delete
       title: Delete connector
@@ -74,12 +173,18 @@ window:
       content:
         id: connector-delete-confirmation
         items:
-          - {id: scopeLabel, label: Scope, dataField: scopeLabel, type: text, readOnly: true}
-          - {id: name, label: Connector to delete, dataField: name, type: text, readOnly: true}
-          - {id: outcome, label: Outcome, dataField: outcome, type: textarea, readOnly: true}
+          - { id: scopeLabel, label: Scope, dataField: scopeLabel, type: text, readOnly: true }
+          - { id: name, label: Connector to delete, dataField: name, type: text, readOnly: true }
+          - { id: outcome, label: Outcome, dataField: outcome, type: textarea, readOnly: true }
       actions:
-        - {id: delete, label: Delete connector, close: true, disabledWhen: {dataSourceRef: connector_state, selector: pending, equals: true}, on: [{event: onClick, handler: management.deleteConnector}]}
-        - {id: cancel, label: Cancel, close: true}
+        - {
+            id: delete,
+            label: Delete connector,
+            close: true,
+            disabledWhen: { dataSourceRef: connector_state, selector: pending, equals: true },
+            on: [ { event: onClick, handler: management.deleteConnector } ]
+          }
+        - { id: cancel, label: Cancel, close: true }
     - id: connector-editor
       title: Connector configuration
       className: studio-connector-dialog
@@ -87,94 +192,226 @@ window:
       fetchOnOpen: false
       content:
         id: connector-form
-        items:
-          - {id: outcome, label: Outcome, dataField: outcome, type: textarea, readOnly: true}
-          - {id: scopeLabel, label: Scope, dataField: scopeLabel, type: text, readOnly: true, visibleWhen: {selector: editing, equals: true}}
-          - id: scopeId
-            label: Scope
-            dataField: scopeId
-            type: select
-            visibleWhen: {selector: editing, equals: false}
-            optionsDataSourceRef: connector_scopes
-            optionValueField: scopeId
-            optionLabelField: display
-            optionsFetchMode: never
-          - {id: name, label: Name, dataField: name, type: text, readOnlyWhen: {selector: editing, when: true}}
-          - id: driver
-            label: Driver
-            dataField: driver
-            type: select
-            options: [{value: mysql, label: MySQL}, {value: sqlite, label: SQLite}, {value: postgres, label: PostgreSQL}, {value: bigquery, label: BigQuery}, {value: oracle, label: Oracle}]
-          - id: catalogRows
-            label: Projects / catalogs
-            widget: arrayFields
-            scope: form
-            dataField: catalogRows
-            properties:
-              addLabel: Add project / catalog
-              removeLabel: Remove project / catalog
-              newRow: {name: ''}
-              fields:
-                - {field: name, label: Project / catalog, type: text}
-          - id: schemaRows
-            label: Schemas / datasets
-            widget: arrayFields
-            scope: form
-            dataField: schemaRows
-            properties:
-              addLabel: Add schema / dataset
-              removeLabel: Remove schema / dataset
-              newRow: {catalog: '', name: ''}
-              fields:
-                - {field: catalog, label: Project / catalog (optional), type: text}
-                - {field: name, label: Schema / dataset, type: text}
-          - {id: description, label: Description, dataField: description, type: textarea}
-          - {id: secretRefDisplay, label: Secret reference, dataField: secretRefDisplay, type: text}
-          - {id: dsnTemplate, label: DSN, dataField: dsnTemplate, type: textarea}
-          - {id: secretURL, label: Secret URL, dataField: secretURL, type: text}
-          - {id: secretKey, label: Secret key, dataField: secretKey, type: text}
-          - {id: clearSecret, label: Remove secret, dataField: clearSecret, type: checkbox}
-          - {id: options, label: Options (JSON), dataField: options, type: textarea}
-          - {id: yamlText, label: YAML configuration (Driver / DSN / Secret.URL / Secret.Key), dataField: yamlText, type: textarea}
+        containers:
+          - id: connector-outcome
+            dataSourceRef: connector_draft
+            fetchData: false
+            visibleWhen:
+              selector: outcome
+              notEmpty: true
+            workspaceSummary:
+              stateDataSourceRef: connector_draft
+              errorField: outcome
+            sizingMode: content
+          - id: connector-connection
+            title: Connection
+            section:
+              appearance: quiet
+              collapsible: false
+            dataSourceRef: connector_draft
+            fetchData: false
+            sizingMode: content
+            layout:
+              kind: grid
+              columns: 1
+              labels:
+                mode: top
+            items:
+              - {
+                  id: scopeLabel,
+                  label: Scope,
+                  dataField: scopeLabel,
+                  type: text,
+                  readOnly: true,
+                  visibleWhen: { selector: editing, equals: true },
+                  properties: { fill: true }
+                }
+              - id: scopeId
+                label: Scope
+                dataField: scopeId
+                type: select
+                visibleWhen: { selector: editing, equals: false }
+                optionsDataSourceRef: connector_scopes
+                optionValueField: scopeId
+                optionLabelField: display
+                optionsFetchMode: never
+                properties:
+                  fill: true
+              - { id: name, label: Name, dataField: name, type: text, readOnlyWhen: { selector: editing, when: true }, properties: { fill: true } }
+              - id: driver
+                label: Driver
+                dataField: driver
+                type: select
+                options:
+                  [
+                    { value: mysql, label: MySQL },
+                    { value: sqlite, label: SQLite },
+                    { value: postgres, label: PostgreSQL },
+                    { value: bigquery, label: BigQuery },
+                    { value: oracle, label: Oracle }
+                  ]
+                properties:
+                  fill: true
+              - { id: description, label: Description, dataField: description, type: textarea, properties: { fill: true } }
+              - { id: dsnTemplate, label: DSN, dataField: dsnTemplate, type: textarea, properties: { fill: true } }
+              - { id: secretRefDisplay, label: Secret reference, dataField: secretRefDisplay, type: text, properties: { fill: true } }
+              - {
+                  id: reload,
+                  label: Reload saved revision,
+                  disabledWhen: { dataSourceRef: connector_state, selector: pending, equals: true },
+                  on: [ { event: onClick, handler: management.reloadConnector } ],
+                  type: button,
+                  isStandalone: true,
+                  visibleWhen: { selector: editing, equals: true }
+                }
+          - id: connector-secret-options
+            title: Replace or remove a secret
+            section:
+              appearance: quiet
+              collapsible: true
+              properties:
+                collapseProps:
+                  defaultIsOpen: false
+                  keepChildrenMounted: true
+            dataSourceRef: connector_draft
+            fetchData: false
+            sizingMode: content
+            layout:
+              kind: grid
+              columns: 1
+              labels:
+                mode: top
+            items:
+              - { id: secretURL, label: Secret URL, dataField: secretURL, type: text, properties: { fill: true } }
+              - { id: secretKey, label: Secret key, dataField: secretKey, type: text, properties: { fill: true } }
+              - { id: clearSecret, label: Remove secret, dataField: clearSecret, type: checkbox }
+          - id: connector-discovery
+            title: Projects and schemas
+            section:
+              appearance: quiet
+              collapsible: true
+              properties:
+                collapseProps:
+                  defaultIsOpen: false
+                  keepChildrenMounted: true
+            dataSourceRef: connector_draft
+            fetchData: false
+            sizingMode: content
+            layout:
+              kind: grid
+              columns: 1
+              labels:
+                mode: top
+            items:
+              - id: catalogRows
+                label: Projects / catalogs
+                widget: arrayFields
+                scope: form
+                dataField: catalogRows
+                properties:
+                  addLabel: Add project / catalog
+                  removeLabel: Remove project / catalog
+                  newRow: { name: '' }
+                  fields:
+                    - { field: name, label: Project / catalog, type: text }
+              - id: schemaRows
+                label: Schemas / datasets
+                widget: arrayFields
+                scope: form
+                dataField: schemaRows
+                properties:
+                  addLabel: Add schema / dataset
+                  removeLabel: Remove schema / dataset
+                  newRow: { catalog: '', name: '' }
+                  fields:
+                    - { field: catalog, label: Project / catalog (optional), type: text }
+                    - { field: name, label: Schema / dataset, type: text }
+          - id: connector-advanced
+            title: Advanced configuration
+            section:
+              appearance: quiet
+              collapsible: true
+              properties:
+                collapseProps:
+                  defaultIsOpen: false
+                  keepChildrenMounted: true
+            dataSourceRef: connector_draft
+            fetchData: false
+            sizingMode: content
+            layout:
+              kind: grid
+              columns: 1
+              labels:
+                mode: top
+            items:
+              - { id: options, label: Options (JSON), dataField: options, type: textarea, properties: { fill: true } }
+              - {
+                  id: yamlText,
+                  label: YAML configuration (Driver / DSN / Secret.URL / Secret.Key),
+                  dataField: yamlText,
+                  type: textarea,
+                  properties: { fill: true }
+                }
+              - {
+                  id: yaml,
+                  label: Apply YAML,
+                  disabledWhen: { dataSourceRef: connector_state, selector: pending, equals: true },
+                  on: [ { event: onClick, handler: management.applyYAML } ],
+                  type: button,
+                  isStandalone: true
+                }
       actions:
-        - {id: yaml, label: Apply YAML, disabledWhen: {dataSourceRef: connector_state, selector: pending, equals: true}, on: [{event: onClick, handler: management.applyYAML}]}
-        - {id: reload, label: Reload saved revision, disabledWhen: {dataSourceRef: connector_state, selector: pending, equals: true}, on: [{event: onClick, handler: management.reloadConnector}]}
-        - {id: test, label: Save & test, icon: refresh, disabledWhen: {dataSourceRef: connector_state, selector: pending, equals: true}, on: [{event: onClick, handler: management.saveAndTestConnector}]}
-        - {id: save, label: Save, close: true, disabledWhen: {dataSourceRef: connector_state, selector: pending, equals: true}, on: [{event: onClick, handler: management.saveConnector}]}
-        - {id: cancel, label: Cancel, close: true}
+        - { id: cancel, label: Cancel, close: true }
+        - {
+            id: test,
+            label: Save & test,
+            icon: refresh,
+            disabledWhen: { dataSourceRef: connector_state, selector: pending, equals: true },
+            on: [ { event: onClick, handler: management.saveAndTestConnector } ]
+          }
+        - {
+            id: save,
+            label: Save,
+            close: true,
+            disabledWhen: { dataSourceRef: connector_state, selector: pending, equals: true },
+            on: [ { event: onClick, handler: management.saveConnector } ],
+            intent: primary
+          }
+      properties:
+        searchable: false
 dataSources:
   connector_filter:
     id: connector_filter
     cardinality: object
-    backend: {kind: inline, rows: []}
-    cache: {enabled: false}
+    backend: { kind: inline, rows: [] }
+    cache: { enabled: false }
   connectors:
     id: connectors
     cardinality: collection
     selectionMode: single
-    selectors: {data: items}
-    uniqueKey: [{field: scopeId}, {field: name}]
-    paging: {enabled: true, openEnded: true, size: 25, parameters: {page: offset, size: limit}}
-    backend: {kind: mcp_tool, method: studio.sdk.connectors.list}
-    cache: {enabled: false}
+    selectors: { data: items }
+    uniqueKey: [ { field: scopeId }, { field: name } ]
+    paging: { enabled: true, openEnded: true, size: 25, parameters: { page: offset, size: limit } }
+    backend: { kind: mcp_tool, method: studio.sdk.connectors.list }
+    cache: { enabled: false }
   connector_draft:
     id: connector_draft
     cardinality: object
-    backend: {kind: inline, rows: []}
-    cache: {enabled: false}
+    backend: { kind: inline, rows: [] }
+    cache: { enabled: false }
   connector_state:
     id: connector_state
     cardinality: object
-    backend: {kind: inline, rows: []}
-    cache: {enabled: false}
+    backend: { kind: inline, rows: [] }
+    cache: { enabled: false }
   connector_namespaces:
     id: connector_namespaces
     cardinality: object
-    backend: {kind: mcp_tool, method: studio.sdk.namespaces.list}
-    cache: {enabled: false}
+    backend: { kind: mcp_tool, method: studio.sdk.namespaces.list }
+    cache: { enabled: false }
   connector_scopes:
     id: connector_scopes
     cardinality: collection
-    uniqueKey: [{field: id}]
-    backend: {kind: inline, rows: []}
-    cache: {enabled: false}
+    uniqueKey: [ { field: id } ]
+    backend: { kind: inline, rows: [] }
+    cache: { enabled: false }

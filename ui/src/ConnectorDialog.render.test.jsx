@@ -7,10 +7,10 @@ import {managementResourceFixture} from './managementWindowFixture.js';
 let serial=0;
 const saved={name:'warehouse',driver:'mysql',etag:4,status:'draft',description:'',dsnDisplay:'${Username}:${Password}@tcp(db:3306)/reporting',secretRefDisplay:'file:///config/old.enc|blowfish://env/OLD',options:{}};
 function mount(){const api={readManagementResource:async()=>managementResourceFixture('connectors'),fetchMCPDataSource:vi.fn(async(source,input)=>source.backend.method==='studio.sdk.connectors.list'?{items:[saved]}:source.backend.method==='studio.sdk.connectors.get'?saved:{...saved,etag:5})};render(<ManagementWindowRuntime api={api} uri="window://datastudio/connectors" instanceKey={'connector-dialog-'+(++serial)}/>);return api;}
-async function edit(user){await user.click(await screen.findByRole('button',{name:'Edit',exact:true}));await screen.findByLabelText('Description',{exact:true});}
+async function edit(user){await user.click(await screen.findByRole('button',{name:'Edit',exact:true}));await screen.findByLabelText('Description',{exact:true});for(const name of ['Replace or remove a secret','Projects and schemas','Advanced configuration'])await user.click(screen.getByRole('button',{name:'Expand '+name,exact:true}));}
 test('metadata connector saves unrelated edits without reusing displayed secrets or DSN',async()=>{const user=userEvent.setup(),api=mount();await edit(user);expect(screen.getByLabelText('DSN',{exact:true}).value).toBe(saved.dsnDisplay);expect(screen.getByLabelText('DSN',{exact:true}).readOnly).toBe(false);expect(screen.getByLabelText('Secret reference',{exact:true}).value).toBe(saved.secretRefDisplay);await user.type(screen.getByLabelText('Description',{exact:true}),'Updated');await user.click(screen.getByRole('button',{name:'Save',exact:true}));await waitFor(()=>expect(api.fetchMCPDataSource.mock.calls.some(([source])=>source.backend.method==='studio.sdk.connectors.update')).toBe(true));const input=api.fetchMCPDataSource.mock.calls.find(([source])=>source.backend.method==='studio.sdk.connectors.update')[1];expect(input).toMatchObject({name:'warehouse',input:{description:'Updated',etag:4}});expect(input.input).not.toHaveProperty('dsnTemplate');expect(input.input).not.toHaveProperty('secretRef');});
 test('metadata connector replaces DSN and SCY reference only when explicitly entered',async()=>{const user=userEvent.setup(),api=mount();await edit(user);await user.clear(screen.getByLabelText('DSN',{exact:true}));await user.type(screen.getByLabelText('DSN',{exact:true}),'mysql://new');await user.type(screen.getByLabelText('Secret URL',{exact:true}),'file:///config/new.enc');await user.type(screen.getByLabelText('Secret key',{exact:true}),'blowfish://default');await user.click(screen.getByRole('button',{name:'Save',exact:true}));await waitFor(()=>expect(api.fetchMCPDataSource.mock.calls.some(([source])=>source.backend.method==='studio.sdk.connectors.update')).toBe(true));expect(api.fetchMCPDataSource.mock.calls.find(([source])=>source.backend.method==='studio.sdk.connectors.update')[1].input).toMatchObject({dsnTemplate:'mysql://new',secretRef:'file:///config/new.enc|blowfish://default'});});
-test('metadata connector rejects a replacement key without URL and preserves the entered draft',async()=>{const user=userEvent.setup(),api=mount();await edit(user);await user.type(screen.getByLabelText('Secret key',{exact:true}),'blowfish://default');await user.click(screen.getByRole('button',{name:'Save',exact:true}));await waitFor(()=>expect(screen.getByLabelText('Outcome',{exact:true}).value).toContain('secret URL'));expect(api.fetchMCPDataSource.mock.calls.some(([source])=>source.backend.method==='studio.sdk.connectors.update')).toBe(false);expect(screen.getByLabelText('Secret key',{exact:true}).value).toBe('blowfish://default');});
+test('metadata connector rejects a replacement key without URL and preserves the entered draft',async()=>{const user=userEvent.setup(),api=mount();await edit(user);await user.type(screen.getByLabelText('Secret key',{exact:true}),'blowfish://default');await user.click(screen.getByRole('button',{name:'Save',exact:true}));await waitFor(()=>expect(within(screen.getByRole('dialog')).getByRole('alert').textContent).toContain('secret URL'));expect(api.fetchMCPDataSource.mock.calls.some(([source])=>source.backend.method==='studio.sdk.connectors.update')).toBe(false);expect(screen.getByLabelText('Secret key',{exact:true}).value).toBe('blowfish://default');});
 
 test('connector lookup entries save independently of the editable driver',async()=>{
  const user=userEvent.setup(),api=mount();await edit(user);
@@ -59,8 +59,8 @@ test('Save & test probes the newly saved configuration and keeps detailed errors
  await edit(user);
  await user.clear(screen.getByLabelText('DSN',{exact:true}));await user.type(screen.getByLabelText('DSN',{exact:true}),'new-dsn');
  await user.click(screen.getByRole('button',{name:'Save & test',exact:true}));
- await waitFor(()=>expect(screen.getByLabelText('Outcome',{exact:true}).value).toContain('[secret_not_found]'));
- expect(screen.getByLabelText('Outcome',{exact:true}).value).toContain('deployment volume mount');
+ await waitFor(()=>expect(within(screen.getByRole('dialog')).getByRole('alert').textContent).toContain('[secret_not_found]'));
+ expect(within(screen.getByRole('dialog')).getByRole('alert').textContent).toContain('deployment volume mount');
  expect(screen.getByRole('button',{name:'Save & test',exact:true})).toBeTruthy();
  expect(screen.getByLabelText('DSN',{exact:true}).value).toBe('new-dsn');
  const calls=api.fetchMCPDataSource.mock.calls;
@@ -147,7 +147,7 @@ test('scoped row actions retain the clicked binding through reload, status chang
  await click('Edit');
  expect((await screen.findByLabelText('Scope',{exact:true})).value).toBe('east');
  await user.click(screen.getByRole('button',{name:'Reload saved revision'}));
- await waitFor(()=>expect(screen.getByLabelText('Outcome').value).toContain('Reloaded'));
+ await waitFor(()=>expect(within(screen.getByRole('dialog')).getByRole('alert').textContent).toContain('Reloaded'));
  await user.click(screen.getByRole('button',{name:'Cancel'}));
  await click('Test');
  await click('Activate or disable');

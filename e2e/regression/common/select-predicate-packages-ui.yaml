@@ -28,3 +28,4 @@ pipeline:
       - page.goto("${browserURL}/e2e/login")
       - page.getByLabel("Test identity").selectOption("owner")
       - page.getByRole("button", "Sign in").click()
+      - expect(page.getByLabel("Current namespace")).toBeVisible(15000)

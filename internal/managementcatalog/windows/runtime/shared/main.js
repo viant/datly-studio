@@ -25,7 +25,11 @@
      const status=record(results[0].value)||{};
      readers=(status.readers||[]).map(row=>({...row,id:row.reportId,version:'v'+row.versionNo,exposed:row.mcpExposures?.length?row.mcpExposures.length+' exposed':'None'}));
      resources=readers.flatMap(reader=>(reader.mcpResources||[]).map(resource=>({...resource,id:reader.reportId+':'+resource.uriPrefix,componentTitle:reader.title})));
-     set('runtime_summary',[{id:'current',label:status.activeGeneration?'Generation '+status.activeGeneration:'No active generation',detail:[(status.status||'unknown')+' record',(status.reportCount||0)+' deployed components',status.activatedAt?'Activated '+status.activatedAt:'Not activated',status.host?.status==='ready'?'Live runtime ready · revision '+status.host.revision:status.host?.status==='unavailable'?'Live runtime check failed':'Live runtime not checked'].join(' · '),status:status.host?.status==='ready'?'Ready':'Review'}]);
+     set('runtime_summary',[
+      {id:'host',label:'Host readiness',detail:status.host?.status==='ready'?'Ready · runtime revision '+status.host.revision:status.host?.status==='unavailable'?'Runtime check failed':'Not checked',status:status.host?.status==='ready'?'Ready':'Review'},
+      {id:'generation',label:'Active generation',detail:status.activeGeneration?'Generation '+status.activeGeneration+(status.activatedAt?' · Activated '+status.activatedAt:''):'No active generation'},
+      {id:'components',label:'Deployed components',detail:String(status.reportCount??0)},
+     ]);
      state({diagnosticCount:status.diagnostics?.length||0});
      set('runtime_diagnostics',(status.diagnostics||[]).map((row,index)=>({...row,id:index,code:row.code||'Runtime diagnostic'})));
     }else{errors.push('Runtime status unavailable: '+results[0].reason.message);readers=[];resources=[];set('runtime_summary',[]);set('runtime_diagnostics',[]);}

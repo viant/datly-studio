@@ -1,6 +1,6 @@
 window:
   windowKey: schema
-  title: Explorer
+  title: SQL Explorer
   on:
     - event: onInit
       handler: management.initialize
@@ -13,33 +13,76 @@ window:
       containers:
         - id: schema-header
           workspaceSummary:
-            title: Explorer
+            title: SQL Explorer
             description: Browse connectors, write SQL, and keep each execution in its own tab.
             stateDataSourceRef: schema_state
             errorField: outcome
-            actions:
+        - id: schema-actions
+          className: studio-management-actions
+          dataSourceRef: schema_state
+          fetchData: false
+          sizingMode: content
+          toolbar:
+            items:
               - id: open-sql
                 label: New SQL
+                type: button
+                hideLabel: false
                 icon: code
-                handler: management.openSQL
                 disabledWhen:
                   any:
-                    - {dataSourceRef: schema_state, selector: saving, equals: true}
-                    - {dataSourceRef: schema_state, selector: connectorName, equals: ''}
+                    - dataSourceRef: schema_state
+                      selector: saving
+                      equals: true
+                    - dataSourceRef: schema_state
+                      selector: connectorName
+                      equals: ""
+                on:
+                  - event: onClick
+                    handler: management.openSQL
               - id: edit-lookups
                 label: Edit lookup lists
+                type: button
+                hideLabel: false
                 icon: edit
-                handler: management.editLookups
-                disabledWhen: {dataSourceRef: schema_state, selector: saving, equals: true}
+                disabledWhen:
+                  any:
+                    - dataSourceRef: schema_state
+                      selector: saving
+                      equals: true
+                    - dataSourceRef: schema_state
+                      selector: connectorName
+                      equals: ""
+                on:
+                  - event: onClick
+                    handler: management.editLookups
               - id: refresh
                 label: Refresh
+                type: button
+                hideLabel: false
                 icon: refresh
-                handler: management.initialize
-                disabledWhen: {dataSourceRef: schema_state, selector: saving, equals: true}
+                disabledWhen:
+                  dataSourceRef: schema_state
+                  selector: saving
+                  equals: true
+                on:
+                  - event: onClick
+                    handler: management.initialize
         - id: schema-layout
           layout:
             orientation: horizontal
           containers:
+            - id: schema-setup
+              dataSourceRef: schema_state
+              fetchData: false
+              visibleWhen:
+                selector: connectorName
+                equals: ""
+              workspaceSummary:
+                appearance: empty
+                title: Connect a data source
+                description: Add and activate a connector in Data Studio → Connectors. Then return here to browse tables and write SQL.
+              sizingMode: fill
             - id: schema-explorer
               containers:
                 - id: schema-selectors
@@ -50,7 +93,7 @@ window:
                       label: Connector
                       dataField: connectorName
                       type: select
-                      disabledWhen: {selector: saving, equals: true}
+                      disabledWhen: { selector: saving, equals: true }
                       optionsDataSourceRef: schema_connectors
                       optionValueField: name
                       optionLabelField: label
@@ -64,7 +107,7 @@ window:
                       label: Project / catalog
                       dataField: catalogName
                       type: select
-                      disabledWhen: {selector: saving, equals: true}
+                      disabledWhen: { selector: saving, equals: true }
                       optionsDataSourceRef: schema_catalogs
                       optionValueField: name
                       optionLabelField: label
@@ -72,12 +115,12 @@ window:
                       on:
                         - event: onChange
                           handler: management.changeCatalog
-                      properties: {fill: true, filterable: true}
+                      properties: { fill: true, filterable: true }
                     - id: schemaName
                       label: Schema / dataset
                       dataField: schemaName
                       type: select
-                      disabledWhen: {selector: saving, equals: true}
+                      disabledWhen: { selector: saving, equals: true }
                       optionsDataSourceRef: schema_names
                       optionValueField: name
                       optionLabelField: label
@@ -94,15 +137,15 @@ window:
                       hideLabel: false
                       isStandalone: true
                       icon: database
-                      disabledWhen: {selector: metadataLoading, equals: true}
-                      on: [{event: onClick, handler: management.loadSchemas}]
+                      disabledWhen: { selector: metadataLoading, equals: true }
+                      on: [ { event: onClick, handler: management.loadSchemas } ]
                     - id: cancel-discovery
                       label: Stop waiting
                       type: button
                       hideLabel: false
                       isStandalone: true
-                      visibleWhen: {selector: metadataLoading, equals: true}
-                      on: [{event: onClick, handler: management.cancelDiscovery}]
+                      visibleWhen: { selector: metadataLoading, equals: true }
+                      on: [ { event: onClick, handler: management.cancelDiscovery } ]
                     - id: loadStatus
                       dataField: loadStatus
                       widget: label
@@ -114,7 +157,7 @@ window:
                       label: Find tables or views
                       dataField: query
                       type: text
-                      disabledWhen: {selector: saving, equals: true}
+                      disabledWhen: { selector: saving, equals: true }
                       properties:
                         placeholder: Find tables or views
                         fill: true
@@ -126,7 +169,7 @@ window:
                         - event: onClick
                           handler: management.searchTables
                       type: button
-                      disabledWhen: {selector: saving, equals: true}
+                      disabledWhen: { selector: saving, equals: true }
                       isStandalone: true
                       properties:
                         fill: true
@@ -137,6 +180,15 @@ window:
                     rowGap: 8px
                     labels:
                       mode: top
+                - id: schema-table-guidance
+                  dataSourceRef: schema_state
+                  fetchData: false
+                  sizingMode: content
+                  visibleWhen:
+                    selector: tablesLoaded
+                    notEquals: true
+                  workspaceSummary:
+                    description: Choose a project and schema, then search for tables or views.
                 - id: schema-object-list
                   dataSourceRef: schema_tables
                   fetchData: false
@@ -156,7 +208,7 @@ window:
                         type: button
                         icon: search
                         tooltip: Inspect table
-                        disabledWhen: {dataSourceRef: schema_state, selector: saving, equals: true}
+                        disabledWhen: { dataSourceRef: schema_state, selector: saving, equals: true }
                         cellProperties:
                           aria-label: Inspect table
                         on:
@@ -165,9 +217,14 @@ window:
                         minWidth: 36
                     emptyState:
                       compact: true
-                      title: No matching records
+                      title: No matching tables
+                      body: Try a different table name, project or schema.
                     density: compact
                   sizingMode: fill
+                  visibleWhen:
+                    dataSourceRef: schema_state
+                    selector: tablesLoaded
+                    equals: true
                 - id: schema-object-paging
                   dataSourceRef: schema_state
                   fetchData: false
@@ -207,21 +264,38 @@ window:
                 minWidth: 260px
                 maxWidth: 320px
                 height: 100%
+              visibleWhen:
+                selector: connectorName
+                notEmpty: true
+                dataSourceRef: schema_state
             - id: schema-sql-workbench
               dataSourceRef: schema_state
               fetchData: false
-              visibleWhen: {selector: useWorkbench, equals: true}
+              visibleWhen:
+                all:
+                  - selector: useWorkbench
+                    equals: true
+                  - selector: connectorName
+                    notEmpty: true
+                    dataSourceRef: schema_state
               hostContent:
                 slot: explorer-sql
                 on:
-                  - {event: getState, handler: management.workbenchState}
-                  - {event: executeQuery, handler: management.executeWorkbench}
-                  - {event: createComponent, handler: management.componentFromWorkbench}
-                  - {event: addSubview, handler: management.subviewFromWorkbench}
+                  - { event: getState, handler: management.workbenchState }
+                  - { event: executeQuery, handler: management.executeWorkbench }
+                  - { event: createComponent, handler: management.componentFromWorkbench }
+                  - { event: addSubview, handler: management.subviewFromWorkbench }
               sizingMode: fill
               className: studio-explorer-workbench-host
             - id: schema-detail
-              visibleWhen: {dataSourceRef: schema_state, selector: useWorkbench, notEquals: true}
+              visibleWhen:
+                all:
+                  - dataSourceRef: schema_state
+                    selector: useWorkbench
+                    notEquals: true
+                  - selector: connectorName
+                    notEmpty: true
+                    dataSourceRef: schema_state
               containers:
                 - id: schema-empty
                   dataSourceRef: schema_state
@@ -279,7 +353,7 @@ window:
                               label: Timeout (seconds)
                               dataField: timeoutSeconds
                               type: number
-                              properties: {min: 0, step: 1}
+                              properties: { min: 0, step: 1 }
                               helperText: 0 disables the Studio timeout.
                           toolbar:
                             items:
@@ -433,8 +507,8 @@ window:
       className: studio-explorer-sql-dialog
       dataSourceRef: schema_query_draft
       fetchOnOpen: false
-      closeDisabledWhen: {selector: saving, equals: true}
-      on: [{event: onClose, handler: management.closeQuery}]
+      closeDisabledWhen: { selector: saving, equals: true }
+      on: [ { event: onClose, handler: management.closeQuery } ]
       content:
         id: explorer-sql-content
         containers:
@@ -456,18 +530,18 @@ window:
                 label: Timeout (seconds)
                 dataField: timeoutSeconds
                 type: number
-                readOnlyWhen: {selector: saving, equals: true}
-                properties: {min: 0, step: 1}
+                readOnlyWhen: { selector: saving, equals: true }
+                properties: { min: 0, step: 1 }
                 helperText: 0 disables the Studio timeout.
           - id: explorer-sql-editor
             dataSourceRef: schema_query_draft
             fetchData: false
             editor:
               title: SQL query
-              selector: {source: sql, extension: extension}
-              readOnlyWhen: {selector: saving, equals: true}
-              style: {height: 260px}
-              on: [{event: onChange, handler: management.queryChanged}]
+              selector: { source: sql, extension: extension }
+              readOnlyWhen: { selector: saving, equals: true }
+              style: { height: 260px }
+              on: [ { event: onChange, handler: management.queryChanged } ]
           - id: explorer-sql-result
             dataSourceRef: schema_query_result
             fetchData: false
@@ -480,23 +554,23 @@ window:
           label: Run SQL
           icon: play
           intent: primary
-          disabledWhen: {selector: saving, equals: true}
-          on: [{event: onClick, handler: management.runQuery}]
+          disabledWhen: { selector: saving, equals: true }
+          on: [ { event: onClick, handler: management.runQuery } ]
         - id: query-component
           label: Create component
           icon: new-object
-          disabledWhen: {selector: saving, equals: true}
-          on: [{event: onClick, handler: management.componentFromSQL}]
+          disabledWhen: { selector: saving, equals: true }
+          on: [ { event: onClick, handler: management.componentFromSQL } ]
         - id: close-query
           label: Close
           close: true
-          disabledWhen: {selector: saving, equals: true}
+          disabledWhen: { selector: saving, equals: true }
     - id: schema-lookups
       title: Project and schema lookup lists
       className: studio-connector-dialog
       dataSourceRef: schema_lookup_draft
       fetchOnOpen: false
-      closeDisabledWhen: {selector: saving, equals: true}
+      closeDisabledWhen: { selector: saving, equals: true }
       on:
         - event: onClose
           handler: management.closeDialog
@@ -508,38 +582,38 @@ window:
             widget: arrayFields
             scope: form
             dataField: catalogRows
-            readOnlyWhen: {selector: saving, equals: true}
+            readOnlyWhen: { selector: saving, equals: true }
             properties:
               addLabel: Add project / catalog
               removeLabel: Remove project / catalog
-              newRow: {name: ''}
+              newRow: { name: '' }
               fields:
-                - {field: name, label: Project / catalog, type: text}
+                - { field: name, label: Project / catalog, type: text }
           - id: schemaRows
             label: Schemas / datasets
             widget: arrayFields
             scope: form
             dataField: schemaRows
-            readOnlyWhen: {selector: saving, equals: true}
+            readOnlyWhen: { selector: saving, equals: true }
             properties:
               addLabel: Add schema / dataset
               removeLabel: Remove schema / dataset
-              newRow: {catalog: '', name: ''}
+              newRow: { catalog: '', name: '' }
               fields:
-                - {field: catalog, label: Project / catalog (optional), type: text}
-                - {field: name, label: Schema / dataset, type: text}
-          - {id: lookupOutcome, label: Outcome, dataField: outcome, type: text, readOnly: true}
+                - { field: catalog, label: Project / catalog (optional), type: text }
+                - { field: name, label: Schema / dataset, type: text }
+          - { id: lookupOutcome, label: Outcome, dataField: outcome, type: text, readOnly: true }
       actions:
         - id: discover
           label: Discover entries
-          disabledWhen: {selector: saving, equals: true}
-          on: [{event: onClick, handler: management.discoverLookups}]
+          disabledWhen: { selector: saving, equals: true }
+          on: [ { event: onClick, handler: management.discoverLookups } ]
         - id: save-lookups
           label: Save lookup lists
           close: true
-          disabledWhen: {selector: saving, equals: true}
-          on: [{event: onClick, handler: management.saveLookups}]
-        - {id: cancel, label: Cancel, close: true, disabledWhen: {selector: saving, equals: true}}
+          disabledWhen: { selector: saving, equals: true }
+          on: [ { event: onClick, handler: management.saveLookups } ]
+        - { id: cancel, label: Cancel, close: true, disabledWhen: { selector: saving, equals: true } }
     - id: schema-root
       title: Create component
       dataSourceRef: schema_root_draft
@@ -700,13 +774,13 @@ dataSources:
   schema_query_draft:
     id: schema_query_draft
     cardinality: object
-    backend: {kind: inline, rows: []}
-    cache: {enabled: false}
+    backend: { kind: inline, rows: [] }
+    cache: { enabled: false }
   schema_query_result:
     id: schema_query_result
     cardinality: object
-    backend: {kind: inline, rows: []}
-    cache: {enabled: false}
+    backend: { kind: inline, rows: [] }
+    cache: { enabled: false }
   schema_state:
     id: schema_state
     cardinality: object
@@ -897,26 +971,26 @@ dataSources:
   schema_catalogs:
     id: schema_catalogs
     cardinality: collection
-    backend: {kind: inline, rows: []}
-    cache: {enabled: false}
-    uniqueKey: [{field: id}]
+    backend: { kind: inline, rows: [] }
+    cache: { enabled: false }
+    uniqueKey: [ { field: id } ]
   schema_lookup_draft:
     id: schema_lookup_draft
     cardinality: object
-    backend: {kind: inline, rows: []}
-    cache: {enabled: false}
+    backend: { kind: inline, rows: [] }
+    cache: { enabled: false }
   schema_discover:
     id: schema_discover
     cardinality: object
-    backend: {kind: mcp_tool, method: studio.sdk.connectors.discover}
-    cache: {enabled: false}
+    backend: { kind: mcp_tool, method: studio.sdk.connectors.discover }
+    cache: { enabled: false }
   schema_connector_get:
     id: schema_connector_get
     cardinality: object
-    backend: {kind: mcp_tool, method: studio.sdk.connectors.get}
-    cache: {enabled: false}
+    backend: { kind: mcp_tool, method: studio.sdk.connectors.get }
+    cache: { enabled: false }
   schema_connector_update:
     id: schema_connector_update
     cardinality: object
-    backend: {kind: mcp_tool, method: studio.sdk.connectors.update}
-    cache: {enabled: false}
+    backend: { kind: mcp_tool, method: studio.sdk.connectors.update }
+    cache: { enabled: false }

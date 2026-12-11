@@ -14,6 +14,24 @@
  };
  const edit=current=>open({...current,editing:true,viewerRoleRows:roleRows(current.allowedRoles),managerRoleRows:roleRows(current.managerRoles),auditViewerRoleRows:roleRows(current.auditViewerRoles),mcpPort:current.mcpPort??0,outcome:''});
  return {
+  namespaceTitle:({row})=>({text:row.title||row.name}),
+  selectCurrentNamespace:({collection})=>{
+   const current=context.windowState?.parameters?.currentNamespace;
+   if(!current)return;
+   const matches=current.namespaceId
+    ?collection.filter(row=>row.namespaceId===current.namespaceId)
+    :current.name?collection.filter(row=>row.name===current.name):[];
+   const selected=matches.length===1?matches[0]:null;
+   ds('namespaces').setSelected({selected,rowIndex:selected?collection.indexOf(selected):-1});
+  },
+  selectNamespace:async props=>{
+   const source=ds('namespaces'),row=props.row;
+   if(!row)return false;
+   const result=await context.services.hostWindow.complete(row);
+   if(result===false)return false;
+   source.setSelected({selected:row,rowIndex:props.rowIndex});
+   return true;
+  },
   initialize:()=>run(async()=>{const permissions=record(await ds("namespace_permissions").fetchRecords({parameters:{limit:1}}));draft().setFormField({item:{dataField:"canCreate"},value:permissions?.canCreate===true});}),
   newNamespace:()=>{if(draft().getFormData()?.canCreate!==true)return false;return open({name:'',title:'',description:'',visibility:'private',viewerRoleRows:[],managerRoleRows:[],auditViewerRoleRows:[],mcpEnabled:false,mcpPort:0,editing:false,status:'active',outcome:''});},
   editNamespace:()=>run(async()=>{const row=ds('namespaces').peekSelection()?.selected;if(!row)throw new Error('Select a namespace.');edit(record(await call('get',{name:row.name})));}),

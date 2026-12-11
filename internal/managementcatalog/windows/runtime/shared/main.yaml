@@ -12,8 +12,7 @@ window:
         - id: runtime-header
           workspaceSummary:
             title: Runtime
-            description: Inspect the active generation and discover the live Datly contracts
-              it serves.
+            description: Inspect the active generation and discover the live Datly contracts it serves.
             stateDataSourceRef: runtime_state
             errorField: outcome
             actions:
@@ -23,7 +22,7 @@ window:
                 handler: management.refreshRuntime
             sections:
               - id: generation
-                title: Recorded runtime generation
+                title: Runtime status
                 fullWidth: true
                 dataSourceRef: runtime_summary
                 labelField: label
