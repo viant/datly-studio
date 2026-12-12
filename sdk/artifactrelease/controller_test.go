@@ -57,6 +57,7 @@ func TestControllerPublishesExactBundleAndRollsBackWithoutRecompiling(t *testing
 	var candidateItems []contract.Candidate
 	verifiedScope := scope
 	rootAvailable := true
+	var unavailable artifactcohort.RootRef
 	metadataChecks := 0
 	makeArtifacts := func(refs []artifactcohort.RootRef) []*artifactcohort.Artifact {
 		result := make([]*artifactcohort.Artifact, 0, len(refs))
@@ -69,7 +70,7 @@ func TestControllerPublishesExactBundleAndRollsBackWithoutRecompiling(t *testing
 		}
 		return result
 	}
-	controller, err := sdkrelease.NewController(sdkrelease.ControllerConfig{
+	config := sdkrelease.ControllerConfig{
 		Scope: scope, ProjectionTenant: "issuer", Store: store, Publisher: publisher,
 		VerifyScope: func(context.Context) (releasevalue.Scope, error) { return verifiedScope, nil },
 		Authorize: func(_ context.Context, action string) error {
@@ -103,9 +104,9 @@ func TestControllerPublishesExactBundleAndRollsBackWithoutRecompiling(t *testing
 			restored++
 			return makeArtifacts(refs), nil
 		},
-		AvailableRoot: func(context.Context, artifactcohort.RootRef) error {
+		AvailableRoot: func(_ context.Context, r artifactcohort.RootRef) error {
 			metadataChecks++
-			if !rootAvailable {
+			if !rootAvailable || r == unavailable {
 				return artifactcohort.ErrDenied
 			}
 			return nil
@@ -128,7 +129,8 @@ func TestControllerPublishesExactBundleAndRollsBackWithoutRecompiling(t *testing
 			return role == doc.Policies[authz.NamedDefinitionAction].Definition.Policies["execute"].Rule.Value, nil
 		},
 		Notify: func(context.Context) { notifications++ },
-	})
+	}
+	controller, err := sdkrelease.NewController(config)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -479,21 +481,57 @@ func TestControllerPublishesExactBundleAndRollsBackWithoutRecompiling(t *testing
 	if err != nil || len(withdrawn.Selections) != 0 {
 		t.Fatalf("fresh Publisher resurrected archived recipient: %+v %v", withdrawn, err)
 	}
-	t.Run("same channel name in workspace and namespace scopes", func(t *testing.T) {
+	t.Run("first namespace activation withdraws workspace cohorts", func(t *testing.T) {
 		allowPublish, revokeDuringPrepare = true, false
 		legacyInput := contract.PublishInput{Namespace: "demo", Name: "bounded", Public: true, Roots: []artifactcohort.RootRef{root(1)}}
+		globalOnly := root(1)
+		globalOnly.URI = "window://demo/global-only"
+		legacyInput.Roots = append(legacyInput.Roots, globalOnly)
 		legacy, err := controller.Publish(ctx, legacyInput)
+		require.NoError(t, err)
+		// A different namespace in the same workspace keeps its global release.
+		otherScope := scope
+		otherScope.Namespace = "other"
+		otherStore, err := datatest.NativeReleaseStore(t, db, otherScope, "verified-editor")
+		require.NoError(t, err)
+		otherConfig := config
+		otherConfig.Store, otherConfig.Scope = otherStore, otherScope
+		otherConfig.VerifyScope = func(context.Context) (releasevalue.Scope, error) { return otherScope, nil }
+		other, err := sdkrelease.NewController(otherConfig)
+		require.NoError(t, err)
+		require.NoError(t, other.Recover(ctx))
+		otherRoot := root(1)
+		otherRoot.URI = "window://other/home"
+		_, err = other.Publish(ctx, contract.PublishInput{Namespace: "other", Name: "bounded", Public: true, Roots: []artifactcohort.RootRef{otherRoot}})
 		require.NoError(t, err)
 		localInput := legacyInput
 		localInput.Scope = contract.ScopeNamespace
 		localInput.Roots = []artifactcohort.RootRef{root(2)}
+		_, err = publisher.FetchPublic(artifactcohort.FetchInput{Tenant: "issuer", Root: globalOnly})
+		require.NoError(t, err)
+		require.NoError(t, restarted.Recover(ctx))
+		localKey := legacy.Channel.Key
+		localKey.Scope = contract.ScopeNamespace
+		draft, err := contract.NewPublicChannel(localKey, "")
+		require.NoError(t, err)
+		require.NoError(t, store.NamespaceReleaseStore().CreateChannel(ctx, draft))
+		_, err = controller.SyncOnce(ctx)
+		require.NoError(t, err)
+		_, err = publisher.FetchPublic(artifactcohort.FetchInput{Tenant: "issuer", Root: globalOnly})
+		require.NoError(t, err)
+		revokeDuringPrepare = true
+		_, err = controller.Publish(ctx, localInput)
+		require.Error(t, err)
+		allowPublish, revokeDuringPrepare = true, false
+		_, err = publisher.FetchPublic(artifactcohort.FetchInput{Tenant: "issuer", Root: globalOnly})
+		require.NoError(t, err)
 		local, err := controller.Publish(ctx, localInput)
 		require.NoError(t, err)
 		require.Empty(t, legacy.Channel.Key.Scope)
 		require.Equal(t, contract.ScopeNamespace, local.Channel.Key.Scope)
 		require.NotEqual(t, contract.ReleasePublicCohortName(legacy.Channel.Key), contract.ReleasePublicCohortName(local.Channel.Key))
 		var physicalScopes int
-		require.NoError(t, db.QueryRowContext(ctx, "SELECT COUNT(DISTINCT scope_id) FROM artifact_release_channels WHERE name = ?", legacyInput.Name).Scan(&physicalScopes))
+		require.NoError(t, db.QueryRowContext(ctx, "SELECT COUNT(DISTINCT scope_id) FROM artifact_release_channels WHERE name = ? AND scope_id IN (?, ?)", legacyInput.Name, scope.ID(), scope.NamespaceChannelID()).Scan(&physicalScopes))
 		require.Equal(t, 2, physicalScopes)
 		for _, tc := range []struct{ scope, hash string }{{"", legacy.Bundle.Hash}, {contract.ScopeGlobal, legacy.Bundle.Hash}, {contract.ScopeNamespace, local.Bundle.Hash}} {
 			list, err := controller.List(ctx, contract.ListInput{Namespace: "demo", Scope: tc.scope})
@@ -504,7 +542,11 @@ func TestControllerPublishesExactBundleAndRollsBackWithoutRecompiling(t *testing
 					matches = append(matches, row.Channel.ActiveBundleHash)
 				}
 			}
-			require.Equal(t, []string{tc.hash}, matches)
+			if tc.scope == contract.ScopeNamespace {
+				require.Equal(t, []string{tc.hash}, matches)
+			} else {
+				require.Empty(t, matches)
+			}
 			history, err := controller.History(ctx, contract.HistoryInput{Namespace: "demo", Name: legacyInput.Name, Scope: tc.scope})
 			require.NoError(t, err)
 			require.Len(t, history.Entries, 1)
@@ -512,16 +554,41 @@ func TestControllerPublishesExactBundleAndRollsBackWithoutRecompiling(t *testing
 		}
 		_, err = controller.Promote(ctx, contract.PromoteInput{Namespace: "demo", Name: legacyInput.Name, BundleHash: legacy.Bundle.Hash, ExpectedRevision: 1, Scope: contract.ScopeNamespace})
 		require.Error(t, err, "the local channel cannot promote a bundle stored only in the workspace family")
-		require.NoError(t, restarted.Recover(ctx))
-		snapshot, err := restarted.ActiveSnapshot(ctx)
-		require.NoError(t, err)
-		var keys []contract.Key
-		for _, selection := range snapshot.Selections {
-			if selection.Channel.Key.Name == legacyInput.Name {
-				keys = append(keys, selection.Channel.Key)
+		checkLocal := func(c *sdkrelease.Controller) {
+			t.Helper()
+			snapshot, err := c.ActiveSnapshot(ctx)
+			require.NoError(t, err)
+			require.Len(t, snapshot.Selections, 1)
+			require.Equal(t, local.Channel.Key, snapshot.Selections[0].Channel.Key)
+			for _, excluded := range legacy.Bundle.Roots {
+				_, err := c.AdmitRoot(ctx, excluded)
+				require.Error(t, err)
+				_, err = c.Publisher().FetchPublic(artifactcohort.FetchInput{Tenant: "issuer", Root: excluded})
+				require.Error(t, err)
 			}
+			_, err = c.Publisher().FetchPublic(artifactcohort.FetchInput{Tenant: "issuer", Root: root(2)})
+			require.NoError(t, err)
 		}
-		require.ElementsMatch(t, []contract.Key{legacy.Channel.Key, local.Channel.Key}, keys)
+		checkLocal(controller)
+		_, err = publisher.FetchPublic(artifactcohort.FetchInput{Tenant: "issuer", Root: otherRoot})
+		require.NoError(t, err)
+		_, err = restarted.SyncOnce(ctx)
+		require.NoError(t, err)
+		checkLocal(restarted)
+		require.NoError(t, restarted.Recover(ctx))
+		checkLocal(restarted)
+		_, err = controller.Promote(ctx, contract.PromoteInput{Namespace: "demo", Name: legacyInput.Name, ExpectedRevision: legacy.Channel.Revision, BundleHash: legacy.Bundle.Hash})
+		require.ErrorIs(t, err, contract.ErrConflict)
+		unavailable = root(2)
+		_, err = controller.SyncOnce(ctx)
+		require.NoError(t, err)
+		roots, err := controller.ActiveRoots(ctx)
+		require.NoError(t, err)
+		require.Empty(t, roots)
+		unavailable = artifactcohort.RootRef{}
+		_, err = controller.SyncOnce(ctx)
+		require.NoError(t, err)
+		checkLocal(controller)
 		// Crash after staging a namespace-local update to the same bundle. A
 		// delayed worker from the global family cannot acknowledge this intent.
 		localStore := store.NamespaceReleaseStore()
@@ -537,6 +604,23 @@ func TestControllerPublishesExactBundleAndRollsBackWithoutRecompiling(t *testing
 		unchanged, err := store.Channel(ctx, legacy.Channel.Key)
 		require.NoError(t, err)
 		require.Equal(t, legacy.Channel, unchanged)
+
+		// Restrict the local channel. Losing its audience must not reveal
+		// the old public version of the same resource.
+		definition.Archived = false
+		localInput.Public = false
+		localInput.Policies = []authz.NamedReference{{Resource: resource, Revision: doc.Revision}}
+		localInput.ExpectedRevision = recovered.Revision
+		_, err = controller.Publish(ctx, localInput)
+		require.NoError(t, err)
+		_, err = controller.AdmitRoot(viewer, root(2))
+		require.NoError(t, err)
+		_, err = controller.AdmitRoot(operator, root(2))
+		require.Error(t, err)
+		_, err = controller.AdmitRoot(operator, root(1))
+		require.Error(t, err)
+		_, err = publisher.FetchPublic(artifactcohort.FetchInput{Tenant: "issuer", Root: globalOnly})
+		require.Error(t, err)
 	})
 
 }

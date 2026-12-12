@@ -21,3 +21,10 @@ source error blocks release reads until reconciliation succeeds. Successful
 changes emit the existing `resources/list_changed` notification through the
 process-local published catalog; clients of stateless MCP transports still
 need their normal background conditional synchronization.
+
+The first committed namespace-local channel selects local releases for that
+namespace across its workspace. The controller withdraws the workspace
+channel grants in the same manifest update. Drafts and failed first
+activations leave the previous selection intact. If a local audience or
+artifact later becomes unavailable, its withdrawal cannot restore a workspace
+grant. Workspace channel history remains available for inspection.

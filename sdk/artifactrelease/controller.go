@@ -7,6 +7,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"reflect"
 	"sort"
 	"sync"
@@ -62,6 +63,7 @@ type Controller struct {
 	syncMu           sync.Mutex
 	syncFingerprint  string
 	active           ActiveSnapshot
+	localOnly        bool // guarded by the projection gate, derived from committed local pointers
 	activeGeneration uint64
 	activeByRoot     map[artifactcohort.RootRef][]ActiveSelection
 	activeComponents map[componentSourceKey][]artifactcohort.RootRef
@@ -280,7 +282,7 @@ func NewController(config ControllerConfig) (*Controller, error) {
 // CommittedReleaseSelections returns durable selections to trusted producer
 // reconciliation. Runtime callers must use the release gate and audience admission.
 func (c *Controller) CommittedReleaseSelections(ctx context.Context) ([]ActiveSelection, error) {
-	return c.stores.allSelections(ctx, true)
+	return c.stores.effectiveSelections(ctx)
 }
 
 func (c *Controller) Gate() *releasegate.Gate              { return c.gate }
@@ -348,7 +350,7 @@ func (c *Controller) RunSync(ctx context.Context, interval time.Duration, observ
 }
 
 func (c *Controller) committedFingerprint(ctx context.Context) (string, error) {
-	selections, err := c.stores.allSelections(ctx, true)
+	selections, err := c.stores.effectiveSelections(ctx)
 	if err != nil {
 		return "", err
 	}
@@ -423,7 +425,7 @@ func (c *Controller) RefreshPolicies(ctx context.Context, changed authz.Resource
 	if c == nil || ctx == nil || ctx.Err() != nil || changed.Kind != "policy" || changed.Tenant != c.config.Scope.Tenant || changed.ID == "" {
 		return contract.ErrInvalid
 	}
-	selections, err := c.stores.allSelections(ctx, true)
+	selections, err := c.stores.effectiveSelections(ctx)
 	if err != nil {
 		return err
 	}
@@ -521,6 +523,9 @@ func (c *Controller) List(ctx context.Context, in contract.ListInput) (contract.
 	}
 	out := contract.ListOutput{Channels: []contract.Result{}}
 	err := c.gate.Read(func() error {
+		if c.localOnly && in.Scope != contract.ScopeNamespace {
+			return nil
+		}
 		manifest, manifestErr := c.config.Publisher.Snapshot()
 		if manifestErr != nil {
 			return manifestErr
@@ -617,6 +622,9 @@ func (c *Controller) Publish(ctx context.Context, in contract.PublishInput) (con
 	if err := c.check(ctx, in.Namespace, "publish"); err != nil {
 		return contract.Result{}, err
 	}
+	if err := c.gate.Read(func() error { return c.checkReleaseScope(in.Scope) }); err != nil {
+		return contract.Result{}, err
+	}
 	// Preparation is producer-side strict closure validation. RetainBatch only
 	// stores exact historical bytes; it never advances a follow pointer.
 	artifacts, err := c.config.Prepare(ctx, in.Roots)
@@ -689,7 +697,7 @@ func (c *Controller) Publish(ctx context.Context, in contract.PublishInput) (con
 	stage := func(ctx context.Context, current, next contract.Channel, bundle contract.Bundle) (string, error) {
 		return store.StageRevisionWithBindingsAndDependencies(ctx, current, next, bundle, bindings, compiled.Dependencies)
 	}
-	if err = c.gate.PromoteWithStage(ctx, current, next, bundle, func(ctx context.Context) error { return c.check(ctx, in.Namespace, "publish") }, stage); err != nil {
+	if err = c.gate.PromoteWithStage(ctx, current, next, bundle, c.promotionPreflight(in.Namespace, in.Scope, "publish"), stage); err != nil {
 		return contract.Result{}, err
 	}
 	if c.config.Notify != nil {
@@ -710,6 +718,9 @@ func (c *Controller) Promote(ctx context.Context, in contract.PromoteInput) (con
 		return contract.Result{}, scopeErr
 	}
 	if err := c.check(ctx, in.Namespace, "promote"); err != nil {
+		return contract.Result{}, err
+	}
+	if err := c.gate.Read(func() error { return c.checkReleaseScope(in.Scope) }); err != nil {
 		return contract.Result{}, err
 	}
 	bundle, err := store.Bundle(ctx, in.BundleHash)
@@ -735,13 +746,30 @@ func (c *Controller) Promote(ctx context.Context, in contract.PromoteInput) (con
 	stage := func(ctx context.Context, current, next contract.Channel, bundle contract.Bundle) (string, error) {
 		return store.StageRevisionWithBindingsAndDependencies(ctx, current, next, bundle, bindings, compiled.Dependencies)
 	}
-	if err = c.gate.PromoteWithStage(ctx, current, next, bundle, func(ctx context.Context) error { return c.check(ctx, in.Namespace, "promote") }, stage); err != nil {
+	if err = c.gate.PromoteWithStage(ctx, current, next, bundle, c.promotionPreflight(in.Namespace, in.Scope, "promote"), stage); err != nil {
 		return contract.Result{}, err
 	}
 	if c.config.Notify != nil {
 		c.config.Notify(ctx)
 	}
 	return contract.Result{Channel: next, Bundle: &bundle, Status: contract.StatusActive, Activated: true}, nil
+}
+
+func (c *Controller) promotionPreflight(namespace, scope, operation string) func(context.Context) error {
+	return func(ctx context.Context) error {
+		if err := c.check(ctx, namespace, operation); err != nil {
+			return err
+		}
+		return c.checkReleaseScope(scope)
+	}
+}
+
+// Called under the release gate, before preparing a write and again at staging.
+func (c *Controller) checkReleaseScope(scope string) error {
+	if c.localOnly && scope != contract.ScopeNamespace {
+		return fmt.Errorf("namespace uses local releases: %w", contract.ErrConflict)
+	}
+	return nil
 }
 
 func (c *Controller) History(ctx context.Context, in contract.HistoryInput) (contract.HistoryOutput, error) {
@@ -788,13 +816,14 @@ func (c *Controller) key(name, scope string) contract.Key {
 }
 
 type controllerProjection struct {
-	Manifest artifactcohort.Manifest
-	Active   ActiveSnapshot
+	Manifest  artifactcohort.Manifest
+	Active    ActiveSnapshot
+	LocalOnly bool
 }
 
 func (c *Controller) snapshot(context.Context) (any, error) {
 	manifest, err := c.config.Publisher.Snapshot()
-	return controllerProjection{Manifest: manifest, Active: c.active}, err
+	return controllerProjection{Manifest: manifest, Active: c.active, LocalOnly: c.localOnly}, err
 }
 func (c *Controller) restore(ctx context.Context, prior any) error {
 	priorState, ok := prior.(controllerProjection)
@@ -808,6 +837,7 @@ func (c *Controller) restore(ctx context.Context, prior any) error {
 	}
 	restored, err := c.config.Publisher.ReplaceCatalog(ctx, manifest.Policies, manifest.Cohorts, current.Generation)
 	if err == nil {
+		c.localOnly = priorState.LocalOnly
 		c.setActive(restored, priorState.Active.Selections)
 	}
 	return err
@@ -880,6 +910,12 @@ func (c *Controller) retainRoots(ctx context.Context, roots []artifactcohort.Roo
 	return err
 }
 func (c *Controller) project(ctx context.Context, item contract.PendingRevision) error {
+	local := item.Next.Key.Scope == contract.ScopeNamespace
+	// Recovery can replay a workspace intent staged before a local cutover.
+	// Acknowledge its durable history without reintroducing its grants.
+	if c.localOnly && !local {
+		return nil
+	}
 	store, err := c.stores.forScope(item.Next.Key.Scope)
 	if err != nil {
 		return err
@@ -907,6 +943,18 @@ func (c *Controller) project(ctx context.Context, item contract.PendingRevision)
 	if err != nil {
 		return err
 	}
+	remaining := c.active.Selections
+	if local && !c.localOnly {
+		// Submit one manifest replacement for the entire cutover.
+		for _, selected := range remaining {
+			manifest.Policies, manifest.Cohorts, err = contract.MergeProjectedActivation(manifest, selected.Channel.Key, c.projectionTenant(), contract.Compilation{})
+			if err != nil {
+				return err
+			}
+			manifest.Hash = ""
+		}
+		remaining = nil
+	}
 	policies, cohorts, err := contract.MergeProjectedActivation(manifest, item.Next.Key, c.projectionTenant(), compiled)
 	if err != nil {
 		return err
@@ -919,13 +967,14 @@ func (c *Controller) project(ctx context.Context, item contract.PendingRevision)
 			return err
 		}
 	}
-	next := make([]ActiveSelection, 0, len(c.active.Selections)+1)
-	for _, selected := range c.active.Selections {
+	next := make([]ActiveSelection, 0, len(remaining)+1)
+	for _, selected := range remaining {
 		if selected.Channel.Key != item.Next.Key {
 			next = append(next, selected)
 		}
 	}
 	next = append(next, ActiveSelection{Channel: item.Next, Bundle: bundle, Bindings: bindings, Dependencies: compiled.Dependencies})
+	c.localOnly = local
 	return c.installActive(next)
 }
 
@@ -979,9 +1028,23 @@ func (c *Controller) setActive(manifest artifactcohort.Manifest, selections []Ac
 	c.activeGeneration = manifest.Generation
 }
 func (c *Controller) reconcile(ctx context.Context) error {
-	selections, err := c.stores.allSelections(ctx, false)
-	if err != nil {
-		return err
+	var selections []ActiveSelection
+	var err error
+	if c.stores.namespace != nil {
+		selections, err = c.stores.namespace.ActiveSelections(ctx)
+		if err != nil {
+			return err
+		}
+	}
+	localOnly := len(selections) != 0
+	if !localOnly || !c.localOnly {
+		// On first use, remove any earlier workspace projections, including
+		// from a warm publisher. Subsequent local syncs need only local rows.
+		global, err := c.stores.ReleaseStore.ChannelSelections(ctx)
+		if err != nil {
+			return err
+		}
+		selections = append(global, selections...)
 	}
 	manifest, err := c.config.Publisher.Snapshot()
 	if err != nil {
@@ -991,7 +1054,7 @@ func (c *Controller) reconcile(ctx context.Context) error {
 	for _, selected := range selections {
 		channel := selected.Channel
 		compiled := contract.Compilation{}
-		if channel.ActiveBundleHash != "" {
+		if channel.ActiveBundleHash != "" && (!localOnly || channel.Key.Scope == contract.ScopeNamespace) {
 			bundle := selected.Bundle
 			var readErr error
 			available := true
@@ -1032,6 +1095,7 @@ func (c *Controller) reconcile(ctx context.Context) error {
 		manifest.Hash = ""
 	}
 	if len(selections) == 0 {
+		c.localOnly = localOnly
 		return c.installActive(nil)
 	}
 	current, err := c.config.Publisher.Snapshot()
@@ -1057,13 +1121,12 @@ func (c *Controller) reconcile(ctx context.Context) error {
 	}
 	samePolicies := len(current.Policies) == 0 && len(manifest.Policies) == 0 || reflect.DeepEqual(current.Policies, manifest.Policies)
 	sameCohorts := len(currentCohorts) == 0 && len(manifest.Cohorts) == 0 || reflect.DeepEqual(currentCohorts, manifest.Cohorts)
-	if samePolicies && sameCohorts {
-		return c.installActive(active)
+	if !samePolicies || !sameCohorts {
+		if _, err = c.config.Publisher.ReplaceCatalog(ctx, manifest.Policies, manifest.Cohorts, current.Generation); err != nil {
+			return err
+		}
 	}
-	_, err = c.config.Publisher.ReplaceCatalog(ctx, manifest.Policies, manifest.Cohorts, current.Generation)
-	if err != nil {
-		return err
-	}
+	c.localOnly = localOnly
 	return c.installActive(active)
 }
 

@@ -24,20 +24,16 @@ func (s *channelStores) forScope(scope string) (ReleaseStore, error) {
 	return nil, contract.ErrInvalid
 }
 
-func (s *channelStores) allSelections(ctx context.Context, activeOnly bool) ([]ActiveSelection, error) {
-	read := ReleaseStore.ChannelSelections
-	if activeOnly {
-		read = ReleaseStore.ActiveSelections
+// A committed local pointer owns this namespace even when its policy or
+// artifacts are unavailable. Unpublished channel rows never select a family.
+func (s *channelStores) effectiveSelections(ctx context.Context) ([]ActiveSelection, error) {
+	if s.namespace != nil {
+		local, err := s.namespace.ActiveSelections(ctx)
+		if err != nil || len(local) != 0 {
+			return local, err
+		}
 	}
-	rows, err := read(s.ReleaseStore, ctx)
-	if err != nil || s.namespace == nil {
-		return rows, err
-	}
-	local, err := read(s.namespace, ctx)
-	if err != nil {
-		return nil, err
-	}
-	return append(rows, local...), nil
+	return s.ReleaseStore.ActiveSelections(ctx)
 }
 
 func (s *channelStores) Pending(ctx context.Context) ([]contract.PendingRevision, error) {
