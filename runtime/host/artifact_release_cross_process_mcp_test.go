@@ -73,6 +73,9 @@ func TestRemoteReleaseCommitReachesOtherProducerMCPConsumer(t *testing.T) {
 	var publisherA *sdkrelease.Controller
 	testDynamicHost(t, true, false, dynamicHostExtension{skipDefaultChecks: true,
 		configure: func(config *Config) {
+			// Both simulated processes open independent connections to this
+			// fixture database while the background release reader is active.
+			config.Studio.DSN += "?_pragma=busy_timeout(5000)&_pragma=journal_mode(WAL)"
 			config.Access = &ResourceAccessConfig{Tenant: "team", Provider: identity.provider}
 			config.ForgeProvider = provider
 			config.ArtifactCohorts = catalogB
