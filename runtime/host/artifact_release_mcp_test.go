@@ -2,8 +2,11 @@ package host
 
 import (
 	"context"
+	"encoding/json"
+	"fmt"
 	"testing"
 
+	"github.com/stretchr/testify/require"
 	"github.com/viant/datly-studio/sdk/artifactrelease"
 	"github.com/viant/forge/backend/artifactcohort"
 	contract "github.com/viant/forge/backend/artifactrelease"
@@ -12,7 +15,10 @@ import (
 	protoserver "github.com/viant/mcp-protocol/server"
 )
 
-type releaseManagerFixture struct{ listed string }
+type releaseManagerFixture struct {
+	listed       string
+	promotionErr error
+}
 
 var _ artifactrelease.Manager = (*releaseManagerFixture)(nil)
 
@@ -26,8 +32,8 @@ func (*releaseManagerFixture) Candidates(context.Context, contract.CandidatesInp
 func (*releaseManagerFixture) Publish(context.Context, contract.PublishInput) (contract.Result, error) {
 	return contract.Result{}, nil
 }
-func (*releaseManagerFixture) Promote(context.Context, contract.PromoteInput) (contract.Result, error) {
-	return contract.Result{}, nil
+func (f *releaseManagerFixture) Promote(context.Context, contract.PromoteInput) (contract.Result, error) {
+	return contract.Result{}, f.promotionErr
 }
 func (*releaseManagerFixture) History(context.Context, contract.HistoryInput) (contract.HistoryOutput, error) {
 	return contract.HistoryOutput{}, nil
@@ -68,6 +74,18 @@ func TestArtifactReleaseToolsAreOptInAndUseTypedDTO(t *testing.T) {
 	if callErr != nil || result == nil || result.IsError == nil || !*result.IsError || manager.listed != "demo" {
 		t.Fatal("invalid namespace reached manager")
 	}
+	manager.promotionErr = fmt.Errorf("internal detail: %w", &artifactrelease.NamespaceReleaseRequired{Namespace: "demo"})
+	request.Request.Params.Name = contract.MethodPromote
+	request.Request.Params.Arguments = map[string]any{"namespace": "demo", "name": "standard", "scope": "global", "expectedRevision": 1, "bundleHash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}
+	result, callErr = base.CallTool(ctx, request)
+	require.Nil(t, callErr)
+	require.True(t, *result.IsError)
+	var wire map[string]any
+	require.NoError(t, json.Unmarshal([]byte(result.Content[0].(schema.TextContent).Text), &wire))
+	require.Equal(t, artifactrelease.NamespaceReleaseRequiredCode, wire["code"])
+	require.Equal(t, float64(409), wire["status"])
+	require.Contains(t, wire["message"], `scope="namespace"`)
+	require.NotContains(t, wire["message"], "internal detail")
 	capabilities := schema.ServerCapabilities{}
 	artifactReleaseCapability(&capabilities)
 	if capabilities.Extensions[artifactReleaseCapabilityName]["schemaVersion"] != 1 {

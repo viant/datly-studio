@@ -3,8 +3,11 @@ package host
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"net/http"
 
+	sdkrelease "github.com/viant/datly-studio/sdk/artifactrelease"
 	contract "github.com/viant/forge/backend/artifactrelease"
 	"github.com/viant/jsonrpc"
 	"github.com/viant/mcp-protocol/schema"
@@ -23,10 +26,15 @@ func artifactReleaseCapability(c *schema.ServerCapabilities) {
 	}
 }
 
-func releaseFailure() *schema.CallToolResult {
+func releaseFailure(err error) *schema.CallToolResult {
 	failed := true
-	value := map[string]string{"code": "release_unavailable", "message": "release operation unavailable"}
-	return &schema.CallToolResult{IsError: &failed, StructuredContent: value, Content: []schema.CallToolResultContentElem{schema.TextContent{Type: "text", Text: `{"code":"release_unavailable","message":"release operation unavailable"}`}}}
+	value := map[string]any{"code": "release_unavailable", "message": "release operation unavailable"}
+	var local *sdkrelease.NamespaceReleaseRequired
+	if errors.As(err, &local) {
+		value = map[string]any{"code": sdkrelease.NamespaceReleaseRequiredCode, "message": local.Error(), "status": http.StatusConflict}
+	}
+	raw, _ := json.Marshal(value)
+	return &schema.CallToolResult{IsError: &failed, StructuredContent: value, Content: []schema.CallToolResultContentElem{schema.TextContent{Type: "text", Text: string(raw)}}}
 }
 
 // registerReleaseTools is opt-in. The manager resolves the verified editor and
@@ -47,15 +55,15 @@ func (s *Service) registerReleaseTools(base *protoserver.DefaultHandler) error {
 		}
 		base.Registry.RegisterToolWithSchema(name, "Manage a named published artifact release", input, nil, func(ctx context.Context, request *schema.CallToolRequest) (*schema.CallToolResult, *jsonrpc.Error) {
 			if request == nil {
-				return releaseFailure(), nil
+				return releaseFailure(nil), nil
 			}
 			value, err := run(ctx, request.Params.Arguments)
 			if err != nil {
-				return releaseFailure(), nil
+				return releaseFailure(err), nil
 			}
 			raw, err := json.Marshal(value)
 			if err != nil {
-				return releaseFailure(), nil
+				return releaseFailure(err), nil
 			}
 			failed := false
 			return &schema.CallToolResult{IsError: &failed, StructuredContent: value, Content: []schema.CallToolResultContentElem{schema.TextContent{Type: "text", Text: string(raw)}}}, nil

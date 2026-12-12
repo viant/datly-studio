@@ -533,7 +533,7 @@ func TestControllerPublishesExactBundleAndRollsBackWithoutRecompiling(t *testing
 		var physicalScopes int
 		require.NoError(t, db.QueryRowContext(ctx, "SELECT COUNT(DISTINCT scope_id) FROM artifact_release_channels WHERE name = ? AND scope_id IN (?, ?)", legacyInput.Name, scope.ID(), scope.NamespaceChannelID()).Scan(&physicalScopes))
 		require.Equal(t, 2, physicalScopes)
-		for _, tc := range []struct{ scope, hash string }{{"", legacy.Bundle.Hash}, {contract.ScopeGlobal, legacy.Bundle.Hash}, {contract.ScopeNamespace, local.Bundle.Hash}} {
+		for _, tc := range []struct{ scope, hash string }{{"", local.Bundle.Hash}, {contract.ScopeGlobal, legacy.Bundle.Hash}, {contract.ScopeNamespace, local.Bundle.Hash}} {
 			list, err := controller.List(ctx, contract.ListInput{Namespace: "demo", Scope: tc.scope})
 			require.NoError(t, err)
 			var matches []string
@@ -542,7 +542,7 @@ func TestControllerPublishesExactBundleAndRollsBackWithoutRecompiling(t *testing
 					matches = append(matches, row.Channel.ActiveBundleHash)
 				}
 			}
-			if tc.scope == contract.ScopeNamespace {
+			if tc.scope != contract.ScopeGlobal {
 				require.Equal(t, []string{tc.hash}, matches)
 			} else {
 				require.Empty(t, matches)
@@ -579,6 +579,9 @@ func TestControllerPublishesExactBundleAndRollsBackWithoutRecompiling(t *testing
 		checkLocal(restarted)
 		_, err = controller.Promote(ctx, contract.PromoteInput{Namespace: "demo", Name: legacyInput.Name, ExpectedRevision: legacy.Channel.Revision, BundleHash: legacy.Bundle.Hash})
 		require.ErrorIs(t, err, contract.ErrConflict)
+		var required *sdkrelease.NamespaceReleaseRequired
+		require.ErrorAs(t, err, &required)
+		require.Equal(t, "demo", required.Namespace)
 		unavailable = root(2)
 		_, err = controller.SyncOnce(ctx)
 		require.NoError(t, err)

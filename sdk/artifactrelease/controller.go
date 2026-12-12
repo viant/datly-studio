@@ -510,21 +510,31 @@ func (c *Controller) check(ctx context.Context, namespace, action string) error 
 	return c.config.Authorize(ctx, action)
 }
 
+// Unscoped management reads follow the effective family. Keep the decision
+// under the same gate as the read so a cutover cannot mix the two families.
+func (c *Controller) readScope(scope string) string {
+	if scope == "" && c.localOnly {
+		scope = contract.ScopeNamespace
+	}
+	return scope
+}
+
 func (c *Controller) List(ctx context.Context, in contract.ListInput) (contract.ListOutput, error) {
 	if err := in.Validate(); err != nil {
 		return contract.ListOutput{}, err
-	}
-	store, scopeErr := c.stores.forScope(in.Scope)
-	if scopeErr != nil {
-		return contract.ListOutput{}, scopeErr
 	}
 	if err := c.check(ctx, in.Namespace, "list"); err != nil {
 		return contract.ListOutput{}, err
 	}
 	out := contract.ListOutput{Channels: []contract.Result{}}
 	err := c.gate.Read(func() error {
-		if c.localOnly && in.Scope != contract.ScopeNamespace {
+		if c.localOnly && in.Scope == contract.ScopeGlobal {
 			return nil
+		}
+		scope := c.readScope(in.Scope)
+		store, err := c.stores.forScope(scope)
+		if err != nil {
+			return err
 		}
 		manifest, manifestErr := c.config.Publisher.Snapshot()
 		if manifestErr != nil {
@@ -764,10 +774,24 @@ func (c *Controller) promotionPreflight(namespace, scope, operation string) func
 	}
 }
 
+// NamespaceReleaseRequired is returned to an authorized writer whose target
+// namespace has already activated local releases.
+type NamespaceReleaseRequired struct {
+	Namespace string
+}
+
+const NamespaceReleaseRequiredCode = "namespace_release_required"
+
+func (e *NamespaceReleaseRequired) Error() string {
+	return fmt.Sprintf("Namespace %q uses local releases. Call releases/list with namespace=%q and scope=%q. Retry with scope=%q and expectedRevision set to the current local channel revision (0 when publishing a new channel).", e.Namespace, e.Namespace, contract.ScopeNamespace, contract.ScopeNamespace)
+}
+
+func (*NamespaceReleaseRequired) Unwrap() error { return contract.ErrConflict }
+
 // Called under the release gate, before preparing a write and again at staging.
 func (c *Controller) checkReleaseScope(scope string) error {
 	if c.localOnly && scope != contract.ScopeNamespace {
-		return fmt.Errorf("namespace uses local releases: %w", contract.ErrConflict)
+		return &NamespaceReleaseRequired{Namespace: c.config.Scope.Namespace}
 	}
 	return nil
 }
@@ -779,16 +803,17 @@ func (c *Controller) History(ctx context.Context, in contract.HistoryInput) (con
 	if in.SourceNamespace != "" && in.SourceNamespace != c.config.Scope.Namespace {
 		return contract.HistoryOutput{}, contract.ErrInvalid
 	}
-	store, scopeErr := c.stores.forScope(in.Scope)
-	if scopeErr != nil {
-		return contract.HistoryOutput{}, scopeErr
-	}
 	if err := c.check(ctx, in.Namespace, "history"); err != nil {
 		return contract.HistoryOutput{}, err
 	}
 	out := contract.HistoryOutput{Entries: []contract.HistoryEntry{}}
 	err := c.gate.Read(func() error {
-		items, err := store.History(ctx, c.key(in.Name, in.Scope))
+		scope := c.readScope(in.Scope)
+		store, err := c.stores.forScope(scope)
+		if err != nil {
+			return err
+		}
+		items, err := store.History(ctx, c.key(in.Name, scope))
 		if err != nil {
 			return err
 		}

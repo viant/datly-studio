@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/stretchr/testify/require"
 	"github.com/viant/authz"
 	"github.com/viant/authz/oauth"
 	"github.com/viant/datly-studio/internal/datatest"
@@ -36,6 +37,22 @@ func TestRemoteReleaseCommitReachesOtherProducerMCPConsumer(t *testing.T) {
 	rootBody := closedWindowForCohort(t, "cross-process")
 	root := artifactcohort.RootRef{URI: "window://demo/home", Kind: "window", Version: 1, Hash: artifactcohort.Hash(rootBody)}
 	artifact := &artifactcohort.Artifact{Root: root, Payload: rootBody}
+	localBody := closedWindowForCohort(t, "local-update")
+	localRoot := artifactcohort.RootRef{URI: root.URI, Kind: root.Kind, Version: 2, Hash: artifactcohort.Hash(localBody)}
+	artifacts := map[artifactcohort.RootRef]*artifactcohort.Artifact{
+		root: artifact, localRoot: {Root: localRoot, Payload: localBody},
+	}
+	readArtifacts := func(_ context.Context, refs []artifactcohort.RootRef) ([]*artifactcohort.Artifact, error) {
+		result := make([]*artifactcohort.Artifact, 0, len(refs))
+		for _, ref := range refs {
+			item, ok := artifacts[ref]
+			if !ok {
+				return nil, artifactcohort.ErrInvalid
+			}
+			result = append(result, item)
+		}
+		return result, nil
+	}
 	policyResource := authz.Resource{Tenant: "team", Kind: "policy", ID: "readers", Version: "logical"}
 	policyRef := authz.NamedReference{Resource: policyResource, Revision: 1}
 	policy := authz.Document{Resource: policyResource, Revision: 1, Policies: map[string]authz.Policy{authz.NamedDefinitionAction: {Mode: "definition", Definition: &authz.NamedDefinition{DisplayName: "Readers", Policies: map[string]authz.Policy{
@@ -92,17 +109,15 @@ func TestRemoteReleaseCommitReachesOtherProducerMCPConsumer(t *testing.T) {
 					},
 					Authorize:  func(context.Context, string) error { return nil },
 					Candidates: func(context.Context) ([]contract.Candidate, error) { return []contract.Candidate{{Root: root}}, nil },
-					Prepare: func(context.Context, []artifactcohort.RootRef) ([]*artifactcohort.Artifact, error) {
-						return []*artifactcohort.Artifact{artifact}, nil
-					},
+					Prepare:    readArtifacts,
 					CompileBindings: func(context.Context, contract.Bundle, []*artifactcohort.Artifact) ([]releasevalue.ComponentBinding, error) {
 						return nil, nil
 					},
-					RestoreArtifacts: func(context.Context, []artifactcohort.RootRef) ([]*artifactcohort.Artifact, error) {
+					RestoreArtifacts: func(ctx context.Context, refs []artifactcohort.RootRef) ([]*artifactcohort.Artifact, error) {
 						if second {
 							restoredB.Add(1)
 						}
-						return []*artifactcohort.Artifact{artifact}, nil
+						return readArtifacts(ctx, refs)
 					},
 					AvailableRoot: func(context.Context, artifactcohort.RootRef) error {
 						if second {
@@ -251,18 +266,60 @@ func TestRemoteReleaseCommitReachesOtherProducerMCPConsumer(t *testing.T) {
 			if counted.fetchCount(root.URI) != 1 || reopenedStore.Hydrations() != 1 {
 				t.Fatalf("unchanged consumer restart fetched=%d hydrated=%d", counted.fetchCount(root.URI), reopenedStore.Hydrations())
 			}
+			// Migrate the exact active pins and audience, then edit the local
+			// release. All reads below use the already-open client and session.
+			metadata, err := artifactcohort.NewMetadataSource(replica, []string{"demo"})
+			require.NoError(t, err)
+			awaitManifest := func() {
+				t.Helper()
+				manifest, err := publisherA.Publisher().Snapshot()
+				require.NoError(t, err)
+				require.Eventually(t, func() bool {
+					return replica.KnownHash() == manifest.Hash && replica.PartitionReady(artifactcohort.PartitionKey("demo", "window")) && replica.PartitionReady(artifactcohort.PartitionKey("demo", "policy"))
+				}, 5*time.Second, 5*time.Millisecond)
+			}
+			local := contract.PublishInput{Namespace: "demo", Scope: contract.ScopeNamespace, Name: "standard", Policies: []authz.NamedReference{policyRef}, Roots: []artifactcohort.RootRef{root}}
+			result, err := publisherA.Publish(ownerCtx, local)
+			require.NoError(t, err)
+			awaitManifest()
+			current, err := metadata.Get(ownerCtx, root.URI)
+			require.NoError(t, err)
+			require.Equal(t, root.Hash, current.ContentFingerprint)
+			require.Equal(t, 1, counted.fetchCount(root.URI), "moving the same pin should reuse its cached bytes")
+
+			local.ExpectedRevision = result.Channel.Revision
+			local.Roots = []artifactcohort.RootRef{localRoot}
+			_, err = publisherA.Publish(ownerCtx, local)
+			require.NoError(t, err)
+			awaitManifest()
+			denied, err := client.CallTool(ownerCtx, &schema.CallToolRequestParams{Name: artifactcohort.MethodFetch, Arguments: map[string]any{"tenant": "team", "root": root}}, mcpclient.WithNoRetry())
+			require.NoError(t, err)
+			require.NotNil(t, denied.IsError)
+			require.True(t, *denied.IsError)
+			rows, err := metadata.List(ownerCtx, "window", "demo")
+			require.NoError(t, err)
+			require.Len(t, rows, 1)
+			require.Equal(t, localRoot.Hash, rows[0].ContentFingerprint)
+			accepted, err := caller.Fetch(ownerCtx, artifactcohort.FetchInput{Tenant: "team", Root: localRoot})
+			require.NoError(t, err)
+			require.Equal(t, localRoot, accepted.Root)
+			current, err = metadata.Get(ownerCtx, root.URI)
+			require.NoError(t, err)
+			require.Equal(t, localRoot.Hash, current.ContentFingerprint)
+			priorFetches := counted.fetchCount(root.URI)
+			priorNotifications := notifiedB.Load()
 			sourceAvailable.Store(false)
 			deadline = time.Now().Add(3 * time.Second)
 			for time.Now().Before(deadline) {
-				if _, openErr := replica.Open(ownerCtx, root.URI); openErr != nil && notifiedB.Load() >= 2 {
+				if _, openErr := replica.Open(ownerCtx, root.URI); openErr != nil && notifiedB.Load() > priorNotifications {
 					break
 				}
 				time.Sleep(5 * time.Millisecond)
 			}
-			if _, openErr := replica.Open(ownerCtx, root.URI); openErr == nil || notifiedB.Load() != 2 {
+			if _, openErr := replica.Open(ownerCtx, root.URI); openErr == nil || notifiedB.Load() != priorNotifications+1 {
 				t.Fatalf("other producer did not withdraw root: %v notifications=%d", openErr, notifiedB.Load())
 			}
-			if counted.fetchCount(root.URI) != 1 {
+			if counted.fetchCount(root.URI) != priorFetches {
 				t.Fatal("withdrawal downloaded unchanged artifact")
 			}
 		},

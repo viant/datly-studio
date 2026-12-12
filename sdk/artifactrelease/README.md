@@ -27,4 +27,6 @@ namespace across its workspace. The controller withdraws the workspace
 channel grants in the same manifest update. Drafts and failed first
 activations leave the previous selection intact. If a local audience or
 artifact later becomes unavailable, its withdrawal cannot restore a workspace
-grant. Workspace channel history remains available for inspection.
+grant. Unscoped release lists and history follow the active family. Explicit global
+history remains available for inspection. After cutover, publishers must use
+the namespace scope and its revision when updating the channel.
