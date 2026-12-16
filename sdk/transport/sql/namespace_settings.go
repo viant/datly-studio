@@ -31,10 +31,10 @@ func (t *Transport) namespaceSettings(ctx context.Context, operation string, inp
 		return &sdk.Error{Code: sdk.ErrorForbidden, Message: "verified Studio identity is required"}
 	}
 	// Recheck current persisted role grants, independent of global edit authority.
-	canEdit := namespacevisibility.IsAdministrator(ctx, principal.Subject)
+	canEdit := namespacevisibility.IsAdministrator(ctx, principal.Subject) || managesStoredNamespace(ctx, principal.Subject, namespace)
 	if operation == sdk.OperationNamespaceSettingsUpdate {
 		if !canEdit {
-			return &sdk.Error{Code: sdk.ErrorForbidden, Message: "namespace settings require the namespace administrator role"}
+			return &sdk.Error{Code: sdk.ErrorForbidden, Message: "namespace settings require an administrator or assigned namespace manager"}
 		}
 		if in.Input.ETag <= 0 {
 			return invalid(errors.New("positive namespace etag is required"))

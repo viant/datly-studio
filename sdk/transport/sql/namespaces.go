@@ -125,10 +125,15 @@ func (t *Transport) listNamespaces(ctx context.Context, input, output any) error
 	return assign(output, page)
 }
 
+func managesStoredNamespace(ctx context.Context, subject string, current *sdk.Namespace) bool {
+	return current.Status == "active" && current.NamespaceID != "" &&
+		namespacevisibility.HasManagerRole(ctx, subject, current.ManagerRoles)
+}
+
 func (t *Transport) updateNamespace(ctx context.Context, input, output any) error {
 	principal, ok := sdk.PrincipalFromContext(ctx)
-	if !ok || !namespacevisibility.CanCreate(ctx, principal.Subject) {
-		return &sdk.Error{Code: sdk.ErrorForbidden, Message: "namespace settings require a configured administrator role"}
+	if !ok {
+		return &sdk.Error{Code: sdk.ErrorForbidden, Message: "verified Studio identity is required"}
 	}
 	var in struct {
 		Name  string                   `json:"name"`
@@ -143,6 +148,12 @@ func (t *Transport) updateNamespace(ctx context.Context, input, output any) erro
 	current, err := t.namespaceValue(ctx, in.Name)
 	if err != nil {
 		return err
+	}
+	// Check the saved roles before applying any proposed grants. Archival
+	// retains the same deployment authority as namespace deletion.
+	if !namespacevisibility.CanCreate(ctx, principal.Subject) &&
+		(!managesStoredNamespace(ctx, principal.Subject, current) || in.Input.Status != nil && *in.Input.Status != current.Status) {
+		return &sdk.Error{Code: sdk.ErrorForbidden, Message: "namespace changes require an administrator or assigned namespace manager"}
 	}
 	if in.Input.Title != nil {
 		current.Title = strings.TrimSpace(*in.Input.Title)

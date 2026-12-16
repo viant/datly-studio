@@ -125,7 +125,7 @@ func settingsAdminContext(t *testing.T, ctx context.Context) context.Context {
 	return accessprovider.WithProvider(ctx, settingsAdminProvider{subject: "owner", roles: []string{"NAMESPACE_ADMIN"}})
 }
 
-func TestOnlyNamespaceAdministratorsCanChangeOrRemoveSettings(t *testing.T) {
+func TestNamespaceSettingsRequireAdministratorWhenNoManagerIsAssigned(t *testing.T) {
 	f := newImportFixture(t)
 	admin := settingsAdminContext(t, f.ctx)
 	current, err := f.client.Namespaces().GetSettings(f.ctx, f.report.Namespace)
@@ -146,4 +146,51 @@ func TestOnlyNamespaceAdministratorsCanChangeOrRemoveSettings(t *testing.T) {
 	var count int
 	require.NoError(t, f.db.QueryRowContext(f.ctx, "SELECT COUNT(*) FROM namespace_settings").Scan(&count))
 	require.Zero(t, count)
+}
+
+func TestExplicitNamespaceManagerConfiguresOnlyTheStoredGrant(t *testing.T) {
+	f := newImportFixture(t)
+	admin := settingsAdminContext(t, f.ctx)
+	t.Setenv("STUDIO_NAMESPACE_CREATE_ROLES", "NAMESPACE_ADMIN")
+	client := f.client.Namespaces()
+	team, err := client.Create(admin, sdk.CreateNamespaceInput{
+		Name: "team", Title: "Team", ManagerRoles: []string{"TEAM_MANAGER"}, AllowedRoles: []string{"READER"},
+	})
+	require.NoError(t, err)
+	as := func(role string) context.Context {
+		ctx := sdk.WithPrincipal(f.ctx, sdk.Principal{Subject: "delegate"})
+		return accessprovider.WithProvider(ctx, settingsAdminProvider{subject: "delegate", roles: []string{role}})
+	}
+	manager, reader := as("TEAM_MANAGER"), as("READER")
+	before, err := client.GetSettings(manager, team.Name)
+	require.NoError(t, err)
+	require.True(t, before.CanEdit)
+	limit := int64(100)
+	update := sdk.UpdateNamespaceSettingsInput{ETag: before.ETag, Settings: settings.Namespace{ResourceLimits: &settings.ResourceLimits{MaxBytesProcessed: &limit}}}
+	_, err = client.UpdateSettings(reader, team.Name, update)
+	require.True(t, namespaceCode(err, sdk.ErrorForbidden))
+	saved, err := client.UpdateSettings(manager, team.Name, update)
+	require.NoError(t, err)
+	require.Equal(t, before.ETag+1, saved.ETag)
+	_, err = client.UpdateSettings(manager, team.Name, update)
+	require.True(t, namespaceCode(err, sdk.ErrorConflict))
+	proposed := []string{"READER"}
+	_, err = client.Update(reader, team.Name, sdk.UpdateNamespaceInput{ETag: saved.ETag, ManagerRoles: &proposed})
+	require.True(t, namespaceCode(err, sdk.ErrorForbidden))
+	title := "Updated"
+	after, err := client.Update(manager, team.Name, sdk.UpdateNamespaceInput{ETag: saved.ETag, Title: &title})
+	require.NoError(t, err)
+	require.Equal(t, title, after.Title)
+	_, err = client.Create(manager, sdk.CreateNamespaceInput{Name: "another", Title: "Another"})
+	require.True(t, namespaceCode(err, sdk.ErrorForbidden))
+	_, err = client.UpdateSettings(manager, f.report.Namespace, update)
+	require.Error(t, err)
+	_, err = client.Update(admin, team.Name, sdk.UpdateNamespaceInput{ETag: after.ETag, ManagerRoles: &[]string{}, AllowedRoles: &[]string{"TEAM_MANAGER"}})
+	require.NoError(t, err)
+	current, err := client.GetSettings(manager, team.Name)
+	require.NoError(t, err)
+	require.False(t, current.CanEdit)
+	update.ETag = current.ETag
+	_, err = client.UpdateSettings(manager, team.Name, update)
+	require.True(t, namespaceCode(err, sdk.ErrorForbidden))
 }

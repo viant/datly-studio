@@ -98,11 +98,16 @@ func CanView(ctx context.Context, subject, owner, visibility string, encoded *st
 // administration and implicit ownership of unrelated components.
 func IsManager(ctx context.Context, subject string, encoded *string) bool {
 	grants, err := namespaceroles.Decode(encoded)
-	if err != nil || len(grants.Manage) == 0 {
+	return err == nil && HasManagerRole(ctx, subject, grants.Manage)
+}
+
+// HasManagerRole checks the explicit grants from an already decoded namespace row.
+func HasManagerRole(ctx context.Context, subject string, managerRoles []string) bool {
+	if len(managerRoles) == 0 {
 		return false
 	}
 	roles, err := verifiedRoles(ctx, subject)
-	return err == nil && namespaceroles.Matches(grants.Manage, roles)
+	return err == nil && namespaceroles.Matches(managerRoles, roles)
 }
 
 // AddComponentManagers grants authoring through the component's actual active
