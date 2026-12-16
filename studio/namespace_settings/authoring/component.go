@@ -120,9 +120,13 @@ func (h *handler) Exec(ctx context.Context, session xhandler.Session, input *Inp
 		return public(403, "Studio namespace access denied")
 	}
 	namespace := rows.Namespaces[0]
-	output.CanEdit = namespacevisibility.IsAdministrator(ctx, input.Jwt.Subject)
+	if namespace.Name != input.Name || namespace.OwnerId == "" {
+		return public(403, "Studio namespace access denied")
+	}
+	output.CanEdit = namespacevisibility.IsAdministrator(ctx, input.Jwt.Subject) ||
+		(namespace.Status == "active" && namespacevisibility.IsManager(ctx, input.Jwt.Subject, namespace.AllowedRolesJson))
 	if h.write && !output.CanEdit {
-		return public(403, "namespace settings require the namespace administrator role")
+		return public(403, "namespace settings require an administrator or assigned namespace manager")
 	}
 
 	output.ETag = namespace.Etag

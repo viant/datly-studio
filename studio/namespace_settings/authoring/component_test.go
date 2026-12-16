@@ -34,7 +34,7 @@ import (
 
 func TestNativeHTTPSettingsAuthorizePersistAndRejectStaleWrite(t *testing.T) {
 	t.Setenv("STUDIO_NAMESPACE_ADMIN_ROLE", "NAMESPACE_ADMIN")
-	ctx := accessprovider.WithProvider(context.Background(), settingsProvider{})
+	ctx := context.Background()
 	db := datatest.OpenSQLite(t, "settings_native_http", "studio")
 	notifications := 0
 	refreshFailure := false
@@ -62,7 +62,7 @@ func TestNativeHTTPSettingsAuthorizePersistAndRejectStaleWrite(t *testing.T) {
 		return nil
 	}))
 	jwt := datatest.NewJWTFixture(t)
-	require.NoError(t, datatest.Hydrate(ctx, db, datatest.Table{Name: "namespaces", Rows: []datatest.Row{{"owner_id": "owner", "name": "alpha", "title": "Alpha", "status": "active", "etag": 1, "created_at": "2026-10-28 00:00:00", "updated_at": "2026-10-28 00:00:00"}}}))
+	require.NoError(t, datatest.Hydrate(ctx, db, datatest.Table{Name: "namespaces", Rows: []datatest.Row{{"owner_id": "owner", "name": "alpha", "title": "Alpha", "allowed_roles_json": `{"manage":["TEAM_MANAGER"],"view":["READER"]}`, "status": "active", "etag": 1, "created_at": "2026-10-28 00:00:00", "updated_at": "2026-10-28 00:00:00"}}}))
 	resources := resource.New()
 	require.NoError(t, resources.Register(namespaces.NamespaceDatlyResourceNamespace, namespaces.NamespaceDatlyResources))
 	require.NoError(t, resources.Register(read.SettingsDatlyResourceNamespace, read.SettingsDatlyResources))
@@ -107,14 +107,21 @@ func TestNativeHTTPSettingsAuthorizePersistAndRejectStaleWrite(t *testing.T) {
 	httpHandler := gateway.NewHandler(runtime, nil, "test")
 	call := func(subject, path, body string) *httptest.ResponseRecorder {
 		request := httptest.NewRequest(http.MethodPost, "/v1/studio/sdk/namespaces."+path, bytes.NewBufferString(body))
-		request = request.WithContext(ctx)
+		request = request.WithContext(accessprovider.WithProvider(ctx, settingsProvider{subject: subject}))
 		request.Header.Set("Content-Type", "application/json")
 		request.Header.Set("Authorization", jwt.Bearer(t, subject))
 		response := httptest.NewRecorder()
 		httpHandler.ServeHTTP(response, request)
 		return response
 	}
-	response := call("owner", "settings_update", `{"name":"alpha","input":{"etag":1,"settings":{"security":{"requireInternalComponents":true},"resourceLimits":{"maxBytesProcessed":123}}}}`)
+	response := call("reader", "settings_update", `{"name":"alpha","input":{"etag":1,"settings":{"resourceLimits":{"maxBytesProcessed":500}}}}`)
+	require.Equal(t, 403, response.Code, response.Body.String())
+	response = call("delegate", "settings_get", `{"name":"alpha"}`)
+	require.Equal(t, 200, response.Code, response.Body.String())
+	var access Output
+	require.NoError(t, json.Unmarshal(response.Body.Bytes(), &access))
+	require.True(t, access.CanEdit)
+	response = call("delegate", "settings_update", `{"name":"alpha","input":{"etag":1,"settings":{"security":{"requireInternalComponents":true},"resourceLimits":{"maxBytesProcessed":123}}}}`)
 	require.Equal(t, 200, response.Code, response.Body.String())
 	require.Equal(t, 1, notifications)
 	var output Output
@@ -158,8 +165,9 @@ func TestNativeHTTPSettingsAuthorizePersistAndRejectStaleWrite(t *testing.T) {
 
 }
 
-type settingsProvider struct{}
+type settingsProvider struct{ subject string }
 
-func (settingsProvider) Resolve(context.Context) (authz.Facts, error) {
-	return authz.Facts{Subject: "owner", Issuer: "settings-test", Tenant: "settings-test", Roles: []string{"NAMESPACE_ADMIN"}, ValidUntil: time.Now().Add(time.Minute)}, nil
+func (p settingsProvider) Resolve(context.Context) (authz.Facts, error) {
+	roles := map[string][]string{"owner": {"NAMESPACE_ADMIN"}, "delegate": {"TEAM_MANAGER"}, "reader": {"READER"}}
+	return authz.Facts{Subject: p.subject, Issuer: "settings-test", Tenant: "settings-test", Roles: roles[p.subject], ValidUntil: time.Now().Add(time.Minute)}, nil
 }
