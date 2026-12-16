@@ -1007,7 +1007,7 @@ func (t *Transport) createReport(ctx context.Context, input, output any) error {
 	if hasPrincipal && in.OwnerID != principal.Subject {
 		selected, ok := selectedNamespace(ctx)
 		encoded, encodeErr := (namespaceroles.Grants{Manage: selected.ManagerRoles}).Encode()
-		if !ok || encodeErr != nil || selected.OwnerID != in.OwnerID || !namespacevisibility.IsManager(ctx, principal.Subject, &encoded) {
+		if !ok || encodeErr != nil || selected.OwnerID != in.OwnerID || !namespacevisibility.CanManage(ctx, principal.Subject, selected.OwnerID, &encoded) {
 			return &sdk.Error{Code: sdk.ErrorForbidden, Message: "cannot create another principal's report"}
 		}
 	}

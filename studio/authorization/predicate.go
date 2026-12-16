@@ -370,7 +370,7 @@ WHERE studio_auth_owner.id = a.report_id
   AND studio_auth_owner.owner_id = ?
   AND studio_auth_owner.deleted_at IS NULL)`, Placeholders: []any{principal}}
 	ctx = oauth.WithBearer(ctx, strings.TrimPrefix(p.Authorization, "Bearer "))
-	criteria, err = namespacevisibility.AddComponentManagers(ctx, p.Connectors, principal, "a.report_id", criteria)
+	criteria, err = namespacevisibility.AddComponentManagers(ctx, p.Connectors, principal, "a.report_id", criteria, false)
 	if err != nil {
 		return nil, err
 	}
@@ -444,7 +444,7 @@ func (p *InputBinding) report(ctx context.Context, idColumn, permission string) 
 	if err != nil {
 		return nil, err
 	}
-	return namespacevisibility.AddComponentManagers(ctx, p.ManagerConnectors, principal, idColumn, criteria)
+	return namespacevisibility.AddComponentManagers(ctx, p.ManagerConnectors, principal, idColumn, criteria, permission != permissionPublish)
 }
 
 func reportCriteria(ctx context.Context, input any, reportIDColumn, permission string) (*xpredicate.Criteria, error) {
@@ -582,7 +582,9 @@ func AuthorizeReport(ctx context.Context, provider connector.Provider, claims *j
 		if readErr == nil {
 			defer reader.Close(context.Background())
 			row, readErr := reader.Read(ctx, reportID, principal)
-			if readErr == nil && row != nil && namespacevisibility.IsManager(ctx, principal, row.NamespaceRoles) {
+			if readErr == nil && row != nil && ((permission == permissionView && row.CanView) ||
+				(permission == permissionEdit && row.CanEdit) ||
+				(permission == permissionPublish && row.CanPublish)) {
 				return nil
 			}
 		}

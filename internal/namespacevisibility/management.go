@@ -105,16 +105,25 @@ func IsManager(ctx context.Context, subject string, encoded *string) bool {
 	return err == nil && namespaceroles.Matches(grants.Manage, roles)
 }
 
-// AddComponentManagers extends authoring access for the component's actual
-// namespace. Resource execution policies and the caller's selection still apply.
-func AddComponentManagers(ctx context.Context, connectors connector.Provider, subject, idColumn string, criteria *xpredicate.Criteria) (*xpredicate.Criteria, error) {
-	roles, err := verifiedRoles(ctx, subject)
-	if err != nil || len(roles) == 0 {
-		return criteria, nil
-	}
-	granted, err := roleCriteria(ctx, connectors, "n", roles, true)
-	if err != nil {
+// AddComponentManagers grants authoring through the component's actual active
+// namespace. Run and ACL checks retain their explicit manager grants only.
+func AddComponentManagers(ctx context.Context, connectors connector.Provider, subject, idColumn string, criteria *xpredicate.Criteria, authoring bool) (*xpredicate.Criteria, error) {
+	if err := ctx.Err(); err != nil {
 		return nil, err
+	}
+	granted := &xpredicate.Criteria{Expression: "1=1"}
+	if !authoring || !IsAdministrator(ctx, subject) {
+		roles, err := verifiedRoles(ctx, subject)
+		if ctx.Err() != nil {
+			return nil, ctx.Err()
+		}
+		if err != nil || len(roles) == 0 {
+			return criteria, nil
+		}
+		granted, err = roleCriteria(ctx, connectors, "n", roles, true)
+		if err != nil {
+			return nil, err
+		}
 	}
 	criteria.Expression = "(" + criteria.Expression + ` OR EXISTS (
  SELECT 1 FROM components managed_component

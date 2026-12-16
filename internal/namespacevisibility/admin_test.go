@@ -8,6 +8,7 @@ import (
 	"github.com/viant/authz/oauth"
 	"github.com/viant/datly-studio/runtime/accessprovider"
 	xexec "github.com/viant/xdatly/exec"
+	xpredicate "github.com/viant/xdatly/predicate"
 	"strings"
 	"testing"
 	"time"
@@ -144,5 +145,32 @@ func TestNamespaceAdministratorAcceptsEitherConfiguredRole(t *testing.T) {
 				t.Fatal("configured administrator alternatives differ")
 			}
 		})
+	}
+}
+
+func TestComponentAuthoringReusesInvocationAdministrator(t *testing.T) {
+	t.Setenv("STUDIO_NAMESPACE_ADMIN_ROLE", "DATA_ADMIN")
+	provider := &countedRoleProvider{facts: authz.Facts{Subject: "operator", Tenant: "one", Issuer: "idp", Roles: []string{"DATA_ADMIN"}, ValidUntil: time.Now().Add(time.Minute)}}
+	base := accessprovider.WithProvider(t.Context(), provider)
+	scope := func() context.Context { return oauth.WithBearer(xexec.WithContext(base, xexec.New()), "credential") }
+	ctx := scope()
+	for _, col := range []string{"r.id", "v.report_id"} {
+		criteria, err := AddComponentManagers(ctx, nil, "operator", col, &xpredicate.Criteria{Expression: "owner_id=?"}, true)
+		if err != nil || !strings.Contains(criteria.Expression, "managed_component.id="+col) || !strings.Contains(criteria.Expression, "n.status='active'") {
+			t.Fatalf("missing active component constraint: %v %v", criteria, err)
+		}
+	}
+	if !IsAdministrator(ctx, "operator") || provider.reads != 1 {
+		t.Fatalf("authoring reloaded identity: %d reads", provider.reads)
+	}
+	provider.facts.Roles = nil
+	criteria, err := AddComponentManagers(scope(), nil, "operator", "r.id", &xpredicate.Criteria{Expression: "original"}, true)
+	if err != nil || criteria.Expression != "original" || provider.reads != 2 {
+		t.Fatalf("revocation was not respected: %v %v reads=%d", criteria, err, provider.reads)
+	}
+	canceled, cancel := context.WithCancel(ctx)
+	cancel()
+	if _, err := AddComponentManagers(canceled, nil, "operator", "r.id", &xpredicate.Criteria{}, true); !errors.Is(err, context.Canceled) {
+		t.Fatalf("lost cancellation: %v", err)
 	}
 }

@@ -62,7 +62,7 @@ WHERE studio_sdk_acl.report_id = r.id
 		ctx = oauth.WithBearer(ctx, strings.TrimPrefix(p.Authorization, "Bearer "))
 	}
 	var err error
-	criteria, err = namespacevisibility.AddComponentManagers(ctx, p.Connectors, principal, "r.id", criteria)
+	criteria, err = namespacevisibility.AddComponentManagers(ctx, p.Connectors, principal, "r.id", criteria, true)
 	if err != nil {
 		return nil, err
 	}

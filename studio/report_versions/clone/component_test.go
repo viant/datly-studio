@@ -37,7 +37,17 @@ import (
 )
 
 func TestNativeClonePreservesPolicyAndRejectsStaleSource(t *testing.T) {
-	ctx := context.Background()
+	testNativeClone(t, "alice", "")
+}
+
+func TestNativeAdministratorClonePreservesPolicyAndRejectsStaleSource(t *testing.T) {
+	testNativeClone(t, "operator", "DATA_ADMIN")
+}
+
+func testNativeClone(t *testing.T, actor, adminRole string) {
+	t.Helper()
+	t.Setenv("STUDIO_NAMESPACE_ADMIN_ROLE", "AUTHORING_ADMIN,DATA_ADMIN")
+	ctx := t.Context()
 	dbPath := filepath.Join(t.TempDir(), "studio.db")
 	dsn := "file:" + dbPath + "?cache=shared"
 	db := datatest.OpenSQLite(t, "clone_policy", "studio")
@@ -130,7 +140,14 @@ func TestNativeClonePreservesPolicyAndRejectsStaleSource(t *testing.T) {
 	if _, err := versionclone.Snapshot(ctx, &accesscatalog.Store{DB: db, Invoker: server}, &policystore.Store{DB: db, Invoker: server}, "r1", namespace, 1); err != nil {
 		t.Fatalf("source policy snapshot: %v", err)
 	}
-	bearer := jwt.BearerWithClaimsAndKeyID(t, jwtv5.MapClaims{"sub": "alice", "iss": "clone-test", "aud": "studio", "tenant": "tenant", "exp": time.Now().Add(time.Hour).Unix()}, "fixture")
+	credential := func(subject, role string) string {
+		claims := jwtv5.MapClaims{"sub": subject, "iss": "clone-test", "aud": "studio", "tenant": "tenant", "exp": time.Now().Add(time.Hour).Unix()}
+		if role != "" {
+			claims["roles"] = []string{role}
+		}
+		return jwt.BearerWithClaimsAndKeyID(t, claims, "fixture")
+	}
+	bearer := credential(actor, adminRole)
 	call := func(revision int64) *httptest.ResponseRecorder {
 		body, _ := json.Marshal(map[string]any{"reportId": "r1", "versionNo": 1, "expectedSourceRevision": revision})
 		req := httptest.NewRequest(http.MethodPost, "/v1/studio/sdk/versions.clone", bytes.NewReader(body))
@@ -140,6 +157,15 @@ func TestNativeClonePreservesPolicyAndRejectsStaleSource(t *testing.T) {
 		result := httptest.NewRecorder()
 		server.ServeHTTP(result, req)
 		return result
+	}
+	if adminRole != "" {
+		for _, role := range []string{"", "data_admin", "VIEWER"} {
+			bearer = credential(actor, role)
+			if denied := call(1); denied.Code != http.StatusForbidden {
+				t.Fatalf("clone without verified admin role returned %d", denied.Code)
+			}
+		}
+		bearer = credential(actor, adminRole)
 	}
 	stale := call(2)
 	if stale.Code != 409 {
@@ -233,7 +259,7 @@ func TestNativeClonePreservesPolicyAndRejectsStaleSource(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	clientCtx := sdk.WithNamespaceSelection(sdk.WithVerifiedCredential(sdk.WithPrincipal(ctx, sdk.Principal{Subject: "alice"}), sdk.VerifiedCredential{Bearer: bearer, Claims: parsed.Claims}), namespace)
+	clientCtx := sdk.WithNamespaceSelection(sdk.WithVerifiedCredential(sdk.WithPrincipal(ctx, sdk.Principal{Subject: actor}), sdk.VerifiedCredential{Bearer: bearer, Claims: parsed.Claims}), namespace)
 	third, err := client.Versions().Clone(clientCtx, "r1", sdk.CloneVersionInput{VersionNo: 1, ExpectedSourceRevision: 1})
 	if err != nil || third.VersionNo != 3 {
 		t.Fatalf("in-process SDK clone failed: %+v %v", third, err)
@@ -321,5 +347,14 @@ func TestNativeClonePreservesPolicyAndRejectsStaleSource(t *testing.T) {
 		}
 	}
 	load(6)
-
+	if adminRole != "" {
+		var owner string
+		if err := db.QueryRowContext(ctx, "SELECT owner_id FROM components WHERE id='r1'").Scan(&owner); err != nil || owner != "alice" {
+			t.Fatalf("clone changed component ownership: %q %v", owner, err)
+		}
+		bearer = credential(actor, "VIEWER")
+		if denied := call(1); denied.Code != http.StatusForbidden {
+			t.Fatalf("clone after admin role revocation returned %d", denied.Code)
+		}
+	}
 }

@@ -45,7 +45,7 @@ func (p *RunNamespaceRead) Compute(ctx context.Context, _ any) (*xpredicate.Crit
 	if err != nil {
 		return nil, err
 	}
-	criteria, err = namespacevisibility.AddComponentManagers(ctx, p.Connectors, subject, "r.id", criteria)
+	criteria, err = namespacevisibility.AddComponentManagers(ctx, p.Connectors, subject, "r.id", criteria, false)
 	if err != nil {
 		return nil, err
 	}

@@ -117,9 +117,17 @@ func read(ctx context.Context, invoker dexec.ComponentInvoker, target dexec.Comp
 // applyNamespaceManager applies the stored component namespace's management
 // grant to an already identity-checked capability row.
 func applyNamespaceManager(ctx context.Context, subject string, row *stored.ReportCapability) {
-	if namespacevisibility.IsManager(ctx, subject, row.NamespaceRoles) {
-		row.CanView, row.CanRun, row.CanEdit, row.CanPublish, row.CanUseDql = true, true, true, true, true
+	// The capability reader joins only active namespaces. A missing join
+	// cannot supply authoring rights, even to an administrator.
+	if row.NamespaceRoles == nil || row.OwnerId == subject {
+		return
 	}
+	if namespacevisibility.IsManager(ctx, subject, row.NamespaceRoles) {
+		row.CanRun, row.CanPublish = true, true
+	} else if !namespacevisibility.IsAdministrator(ctx, subject) {
+		return
+	}
+	row.CanView, row.CanEdit, row.CanUseDql = true, true, true
 }
 
 func (reader *Reader) Close(ctx context.Context) error {

@@ -59,7 +59,14 @@ administration across owners. The role is optional and disabled when unset. Its
 value must match a role returned by the configured, verified authorization
 provider; request bodies and browser fields cannot grant it. Expired identity,
 missing roles, differently cased names and provider failures do not grant the
-administrator capability. Component execution remains governed by its own policy.
+administrator capability.
+
+Administrators can list, inspect, create, clone and edit components in active
+namespaces across owners. Namespace selection still constrains the component,
+and the namespace owner retains ownership. This role alone grants no component
+execution, publication or ACL management rights. Those checks continue to use
+their existing grants. A namespace creation role alone grants no component
+authoring rights.
 
 ### Namespace manager delegation
 

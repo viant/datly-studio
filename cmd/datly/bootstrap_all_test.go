@@ -3514,6 +3514,37 @@ SELECT rows.*, type(rows,'Row') FROM (%s WHERE id='preview-fixture') rows`, comp
 			}
 		}
 		call("/v1/studio/sdk/versions.inspect", inspectionInput, "OTHER_MANAGER", http.StatusNotFound)
+		t.Setenv("STUDIO_NAMESPACE_ADMIN_ROLE", "ADMIN,DATA_ADMIN")
+		const admin = "DATA_ADMIN"
+		listed := call("/v1/studio/sdk/components.list", map[string]any{}, admin, http.StatusOK)
+		if !strings.Contains(listed.Body.String(), component.ID) {
+			t.Fatal("administrator list omitted the selected namespace component")
+		}
+		call("/v1/studio/sdk/components.get", map[string]any{"id": component.ID}, admin, http.StatusOK)
+		source := call("/v1/studio/sdk/versions.get", map[string]any{"reportId": component.ID, "versionNo": 1}, admin, http.StatusOK)
+		if !strings.Contains(source.Body.String(), managedSQL) {
+			t.Fatal("administrator did not receive the component source")
+		}
+		inspection = call("/v1/studio/sdk/versions.inspect", inspectionInput, admin, http.StatusOK)
+		var inspected sdk.ReaderInspection
+		if err := json.Unmarshal(inspection.Body.Bytes(), &inspected); err != nil || !strings.Contains(inspected.DQL, managedSQL) {
+			t.Fatalf("administrator could not inspect source: %v", err)
+		}
+		caps := inspected.Capabilities
+		if !caps.CanView || !caps.CanEdit || !caps.CanUseDQL || caps.CanRun || caps.CanPublish || caps.CanManageACL {
+			t.Fatalf("unexpected administrator capabilities: %+v", caps)
+		}
+		call("/v1/studio/sdk/acl.list", map[string]any{"reportId": component.ID}, admin, http.StatusForbidden)
+		for _, operation := range []string{"preview.execute", "versions.test_view"} {
+			payload := map[string]any{"reportId": component.ID, "versionNo": 1, "view": "rows", "input": map[string]any{"limit": 10}}
+			call("/v1/studio/sdk/"+operation, payload, admin, http.StatusForbidden)
+		}
+		adminCreated := call("/v1/studio/sdk/components.create", map[string]any{"slug": "admin-created", "title": "Created by administrator", "defaultConnectorName": "manager_source"}, admin, http.StatusOK)
+		if !strings.Contains(adminCreated.Body.String(), `"ownerId":"alice"`) {
+			t.Fatal("administrator creation changed namespace ownership")
+		}
+		t.Setenv("STUDIO_NAMESPACE_ADMIN_ROLE", "")
+		call("/v1/studio/sdk/versions.inspect", inspectionInput, admin, http.StatusNotFound)
 		for _, operation := range []string{"preview.execute", "versions.test_view"} {
 			payload := map[string]any{"reportId": component.ID, "versionNo": 1, "view": "rows", "input": map[string]any{"limit": 10}}
 			run := call("/v1/studio/sdk/"+operation, payload, "COMPONENT_MANAGER", http.StatusOK)

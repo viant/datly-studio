@@ -129,7 +129,7 @@ func (*createHandler) Exec(ctx context.Context, session xhandler.Session, input 
 		if err != nil {
 			return err
 		}
-		if row == nil || (row.OwnerId != input.Jwt.Subject && !namespacevisibility.IsManager(ctx, input.Jwt.Subject, row.AllowedRolesJson)) {
+		if row == nil || !namespacevisibility.CanManage(ctx, input.Jwt.Subject, row.OwnerId, row.AllowedRolesJson) {
 			return publisherguard.PublicError(403, "selected namespace is unavailable")
 		}
 		if input.Namespace != "" && input.Namespace != row.Name {
