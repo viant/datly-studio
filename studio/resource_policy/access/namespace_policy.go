@@ -5,7 +5,43 @@ import (
 	"github.com/viant/authz"
 	store "github.com/viant/authz/component/store/sql"
 	"github.com/viant/datly-studio/internal/namespacepolicy"
+	"time"
 )
+
+// Reuse the exact namespace reader and the shared administration CAS.
+func componentManagerAdministration(ctx context.Context, service *authz.Service, namespaceID *string, resource authz.Resource) (*authz.Administration, func(), error) {
+	noop := func() {}
+	if resource.Kind != "component" {
+		return nil, noop, nil
+	}
+	store, ok := service.Store.(*store.Store)
+	if !ok {
+		return nil, noop, authz.ErrUnavailable
+	}
+	facts, err := service.Provider.Resolve(ctx)
+	if err != nil {
+		return nil, noop, err
+	}
+	if facts.Subject == "" || facts.Issuer == "" || facts.Tenant != resource.Tenant || !facts.ValidUntil.After(time.Now()) {
+		return nil, noop, authz.ErrDenied
+	}
+	reader, err := namespacepolicy.NewReader(store.DB)
+	if err != nil {
+		return nil, noop, err
+	}
+	close := func() { _ = reader.Close(context.WithoutCancel(ctx)) }
+	allowed, err := reader.CanManageComponent(ctx, facts, resource, namespaceID)
+	if err != nil || !allowed {
+		close()
+		return nil, noop, err
+	}
+	return &authz.Administration{Store: service.Store, Provider: service.Provider, EditorCheck: func(ctx context.Context, current authz.Facts, target authz.Resource) (bool, error) {
+		if target != resource || current.Subject != facts.Subject || current.Tenant != facts.Tenant || current.Issuer != facts.Issuer {
+			return false, nil
+		}
+		return reader.CanManageComponent(ctx, current, target, namespaceID)
+	}}, close, nil
+}
 
 // Namespace defaults are administered by the current owner/delegated managers,
 // not by an editable manageAccess rule or a deployment-wide policy-editor role.

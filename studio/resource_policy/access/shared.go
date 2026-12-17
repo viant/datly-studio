@@ -174,16 +174,27 @@ func (*authorizationHandler) Exec(ctx context.Context, session xhandler.Session,
 		}
 		input.Resource.Tenant = facts.Tenant
 	}
-	if err := checkResourceNamespace(requestCtx, service, input.NamespaceId, input.Resource, input.Auth, input.Jwt); err != nil {
-		return err
-	}
 	if input.Resource.Kind == "component" {
+		if input.Auth == nil || input.Auth.Auth == nil || input.Auth.Auth.Subject != input.Jwt.Subject {
+			return publicError(403, "Verified Studio identity is required")
+		}
 		reader, err := namespacepolicy.NewReader(service.Store.(*store.Store).DB)
 		if err != nil {
 			return err
 		}
 		defer reader.Close(context.WithoutCancel(ctx))
+		if input.NamespaceId != nil {
+			actual, err := reader.Namespace(requestCtx, input.Resource.ID)
+			if err != nil {
+				return mapError(err)
+			}
+			if actual != *input.NamespaceId {
+				return publicError(403, "Resource belongs to a different namespace")
+			}
+		}
 		service.Store = &namespacepolicy.Store{Store: service.Store, Namespace: reader.Namespace}
+	} else if err := checkResourceNamespace(requestCtx, service, input.NamespaceId, input.Resource, input.Auth, input.Jwt); err != nil {
+		return err
 	}
 	return sharedapi.NewCheck().Exec(requestCtx, sharedSession(session, service), &sharedapi.CheckInput{JWT: input.Jwt, Resource: input.Resource, Action: input.Action, Selection: input.Selection}, output)
 }

@@ -407,6 +407,64 @@ func TestNativePermissionCatalogNamespaceHTTPAndMCP(t *testing.T) {
 			t.Fatalf("shared foreign %s MCP accepted", operation.name)
 		}
 	}
+	t.Run("assigned manager saves a component grant and the consumer loses it on revocation", func(t *testing.T) {
+		if _, err := db.Exec(`UPDATE namespaces SET allowed_roles_json='{"view":["READER"],"manage":["TEAM_MANAGER"]}' WHERE name='alpha'`); err != nil {
+			t.Fatal(err)
+		}
+		defer func() { factoryProvider.subject, factoryProvider.roles = "owner", nil }()
+		call := func(subject, role, toolName string, input map[string]any, ok bool) []byte {
+			t.Helper()
+			factoryProvider.subject, factoryProvider.roles = subject, []string{role}
+			tool, exists := service.Registry().ToolRegistry.Get(toolName)
+			if !exists {
+				t.Fatalf("missing tool %s", toolName)
+			}
+			token := jwt.BearerWithClaims(t, jwtv5.MapClaims{"sub": subject, "iss": "test", "aud": "studio", "tenant": "tenant", "exp": time.Now().Add(time.Hour).Unix()})
+			request := context.WithValue(ctx, authorization.TokenKey, &authorization.Token{Token: token})
+			input["namespaceId"] = namespaceaccess.ID("owner", "alpha")
+			result, err := tool.Handler(request, &schema.CallToolRequest{Method: schema.MethodToolsCall, Params: schema.CallToolRequestParams{Name: toolName, Arguments: input}})
+			success := err == nil && result != nil && (result.IsError == nil || !*result.IsError)
+			if success != ok {
+				t.Fatalf("%s for %s success=%t, want %t, result=%+v err=%v", toolName, subject, success, ok, result, err)
+			}
+			if !success {
+				return nil
+			}
+			raw, _ := json.Marshal(result.StructuredContent)
+			return raw
+		}
+		target := func(id string) map[string]any {
+			return map[string]any{"kind": "component", "id": id, "version": "1", "tenant": "tenant"}
+		}
+		manager := "manager"
+		if raw := call(manager, "TEAM_MANAGER", "studio.sdk.access.context", target("alpha"), true); !strings.Contains(string(raw), `"canManage":true`) {
+			t.Fatalf("manager cannot edit: %s", raw)
+		}
+		call(manager, "TEAM_MANAGER", "studio.sdk.access.get", target("beta"), false)
+		capture := call(manager, "TEAM_MANAGER", "studio.sdk.access.get", target("alpha"), true)
+		var old authz.Document
+		if err := json.Unmarshal(capture, &old); err != nil || old.Revision < 1 {
+			t.Fatalf("load editor document: %s %v", capture, err)
+		}
+		policies := map[string]authz.Policy{}
+		for k, v := range old.Policies {
+			policies[k] = v
+		}
+		policies["execute"] = authz.Policy{Mode: "protected", Rule: &authz.Rule{Kind: "role", Value: "READER"}}
+		replace := func(revision int64, policies map[string]authz.Policy) map[string]any {
+			return map[string]any{"resource": target("alpha"), "revision": revision, "policies": policies}
+		}
+		call("reader", "READER", "authz.sdk.authorization.check", map[string]any{"resource": target("alpha"), "action": "execute"}, false)
+		call("reader", "READER", "studio.sdk.access.replace", replace(old.Revision, policies), false)
+		call(manager, "TEAM_MANAGER", "studio.sdk.access.replace", replace(old.Revision, policies), true)
+		call(manager, "TEAM_MANAGER", "studio.sdk.access.replace", replace(old.Revision, policies), false)
+		raw := call("reader", "READER", "authz.sdk.authorization.check", map[string]any{"resource": target("alpha"), "action": "execute"}, true)
+		if !strings.Contains(string(raw), `"bounded":false`) {
+			t.Fatalf("saved rule did not admit consumer: %s", raw)
+		}
+		call(manager, "TEAM_MANAGER", "studio.sdk.access.replace", replace(old.Revision+1, old.Policies), true)
+		call("reader", "READER", "authz.sdk.authorization.check", map[string]any{"resource": target("alpha"), "action": "execute"}, false)
+	})
 	if factoryProvider.calls == 0 {
 		t.Fatal("native HTTP handlers did not resolve the registered startup factory")
 	}

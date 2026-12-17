@@ -102,4 +102,24 @@ func (r *Reader) CanManage(ctx context.Context, facts authz.Facts, resource auth
 	return row.Status == "active" && (row.OwnerId == facts.Subject || namespaceroles.Matches(grants.Manage, facts.Roles)), nil
 }
 
+// CanManageComponent checks the current role grant on the component's stored
+// namespace. The request's namespace is only a constraint on that lookup.
+func (r *Reader) CanManageComponent(ctx context.Context, facts authz.Facts, resource authz.Resource, namespaceID *string) (bool, error) {
+	if resource.Kind != "component" || resource.Tenant != facts.Tenant || facts.Subject == "" || resource.ID == "" {
+		return false, nil
+	}
+	row, err := r.read(ctx, "", resource.ID)
+	if err == sql.ErrNoRows {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	if row.Status != "active" || namespaceID != nil && *namespaceID != row.NamespaceId {
+		return false, nil
+	}
+	grants, err := namespaceroles.Decode(row.RolesJson)
+	return err == nil && namespaceroles.Matches(grants.Manage, facts.Roles), err
+}
+
 func (r *Reader) Close(ctx context.Context) error { return r.runtime.Shutdown(ctx) }

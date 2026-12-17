@@ -153,6 +153,20 @@ func (*getHandler) Exec(ctx context.Context, session xhandler.Session, input *Re
 		output.Response = &document
 		return nil
 	}
+	manager, release, err := componentManagerAdministration(requestCtx, service, input.NamespaceId, input.Resource)
+	if err != nil {
+		return mapError(err)
+	}
+	defer release()
+	if manager != nil {
+		document, err := manager.Get(requestCtx, input.Resource)
+		if err != nil {
+			return mapError(err)
+		}
+		output.Response = &document
+		return nil
+	}
+
 	value := &sharedapi.PolicyOutput{}
 	if err := sharedapi.NewGet().Exec(requestCtx, sharedSession(session, service), &sharedapi.PolicyInput{JWT: input.Jwt, Resource: input.Resource}, value); err != nil {
 		return err
@@ -190,6 +204,19 @@ func (*contextHandler) Exec(ctx context.Context, session xhandler.Session, input
 		output.Response, err = verifiedEditorContext(requestCtx, service)
 		return err
 	}
+	manager, release, err := componentManagerAdministration(requestCtx, service, input.NamespaceId, input.Resource)
+	if err != nil {
+		return mapError(err)
+	}
+	defer release()
+	if manager != nil {
+		if _, err := manager.Get(requestCtx, input.Resource); err != nil {
+			return mapError(err)
+		}
+		output.Response, err = verifiedEditorContext(requestCtx, service)
+		return err
+	}
+
 	value := &sharedapi.PolicyContextOutput{}
 	if err := sharedapi.NewPolicyContext().Exec(requestCtx, sharedSession(session, service), &sharedapi.PolicyInput{JWT: input.Jwt, Resource: input.Resource}, value); err != nil {
 		return err
@@ -221,6 +248,20 @@ func (*replaceHandler) Exec(ctx context.Context, session xhandler.Session, input
 		output.Response = &document
 		return nil
 	}
+	manager, release, err := componentManagerAdministration(requestCtx, service, input.NamespaceId, input.Document.Resource)
+	if err != nil {
+		return mapError(err)
+	}
+	defer release()
+	if manager != nil {
+		document, err := manager.Replace(requestCtx, input.Document)
+		if err != nil {
+			return mapError(err)
+		}
+		output.Response = &document
+		return nil
+	}
+
 	value := &sharedapi.PolicyOutput{}
 	if err := sharedapi.NewReplace().Exec(requestCtx, sharedSession(session, service), &sharedapi.WriteInput{JWT: input.Jwt, Document: input.Document}, value); err != nil {
 		return err
