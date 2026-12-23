@@ -67,6 +67,7 @@ import (
 type verifiedClaimsKey struct{}
 
 type Service struct {
+	componentTools         *componentTools
 	predicates             *predicatecatalog.Catalog
 	codecs                 xcodec.Factory
 	windowExecutionProof   types.WindowTargetProof
@@ -201,6 +202,10 @@ func New(ctx context.Context, config Config) (*Service, error) {
 		_ = result.Close(ctx)
 		return nil, fmt.Errorf("runtime report capabilities: %w", err)
 	}
+	if err := result.initComponentTools(ctx); err != nil {
+		_ = result.Close(context.WithoutCancel(ctx))
+		return nil, err
+	}
 	return result, nil
 }
 
@@ -226,6 +231,7 @@ func (s *Service) reload(ctx context.Context, candidate *int64) error {
 		s.diagnosticMu.Lock()
 		s.readerDiagnostics = failures
 		s.diagnosticMu.Unlock()
+		err = s.componentTools.refresh(ctx, true)
 	}
 	return err
 }
@@ -243,6 +249,13 @@ func (s *Service) compileObserved(ctx context.Context, seed *typecatalog.Catalog
 	// can omit a failed family while retaining independent healthy families.
 	if candidate != nil || s.config.NamespaceID == "" {
 		failures = nil
+	}
+	// Warm the namespace policy graph once for the whole generation. Exact
+	// revision compilation must not re-read every sibling component policy.
+	if len(definitions) > 0 && s.config.NamespaceID != "" && s.config.Access != nil {
+		if _, prepareErr := s.definitionStore.readCatalogPolicyGraph(ctx, s.config.Access.Tenant, s.config.NamespaceID); prepareErr != nil {
+			slog.WarnContext(ctx, "Studio discovery policy index preparation failed", "namespaceId", s.config.NamespaceID, "error", prepareErr)
+		}
 	}
 	build, err := s.compileDefinitionsObserved(ctx, seed, definitions, failures)
 	if err != nil {
@@ -766,11 +779,6 @@ func (s *Service) compileDefinitionsObserved(ctx context.Context, seed *typecata
 	// component dependency; the context component is server-owned and
 	// registered in the same generation at that component's concrete route.
 	authorizer := s.publishedAuthorizer(versionByReport)
-	if len(versionByReport) > 0 && s.config.NamespaceID != "" && s.config.Access != nil {
-		if _, prepareErr := s.definitionStore.readCatalogPolicyGraph(ctx, s.config.Access.Tenant, s.config.NamespaceID); prepareErr != nil {
-			slog.WarnContext(ctx, "Studio discovery policy index preparation failed", "namespaceId", s.config.NamespaceID, "error", prepareErr)
-		}
-	}
 	accessContexts, bindsAccessContext, contextErr := authorizer.accessContexts(registrations, reportByComponent, versionByReport)
 	if contextErr != nil {
 		err = contextErr
@@ -1026,6 +1034,7 @@ func reportForResourceURI(prefixes map[string]string, uri string) string {
 }
 
 type definition struct {
+	specHash                                                      string
 	sourceRevision                                                int64
 	authoredDQL                                                   string
 	owner, namespace, namespaceID                                 string
@@ -1077,7 +1086,11 @@ func (s *Service) Start(ctx context.Context) error {
 	routes.HandleFunc("/_studio/cache/invalidate", s.cacheInvalidateHTTP)
 	routes.Handle("/", browserHTTPCORS(s.config.HTTP.CORS, s.authenticated(s.manager)))
 	httpServer := hardenedHTTPServer(s.config.HTTP.Address, routes)
-	protocol, err := mcpserver.New(mcpserver.Config{Source: s.manager, Implementation: schema.Implementation{Name: "datly-studio-dynamic", Version: "1"}, Transport: mcpserver.TransportConfig{Kind: mcpserver.TransportStreamable, Address: s.config.MCP.Address, CORS: s.config.MCP.CORS}})
+	var source mcpserver.Source = s.manager
+	if s.componentTools != nil {
+		source = &namespaceRuntimeSource{runtime: s}
+	}
+	protocol, err := mcpserver.New(mcpserver.Config{Source: source, Implementation: schema.Implementation{Name: "datly-studio-dynamic", Version: "1"}, Transport: mcpserver.TransportConfig{Kind: mcpserver.TransportStreamable, Address: s.config.MCP.Address, CORS: s.config.MCP.CORS}})
 	if err != nil {
 		return err
 	}
@@ -1344,7 +1357,7 @@ func (s *Service) Close(ctx context.Context) error {
 		}
 	}
 	result = errors.Join(result, s.closePrimitiveMetadata(ctx))
-	result = errors.Join(result, s.studio.Close())
+	result = errors.Join(result, s.componentTools.Close(ctx), s.studio.Close())
 	return result
 }
 

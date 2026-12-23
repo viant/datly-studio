@@ -9,6 +9,7 @@ import (
 	sdkrelease "github.com/viant/datly-studio/sdk/artifactrelease"
 	releasevalue "github.com/viant/datly-studio/sdk/artifactrelease/value"
 	"github.com/viant/forge/backend/artifactcohort"
+	"github.com/viant/forge/backend/artifactrelease"
 	windowprotocol "github.com/viant/forge/backend/window/contract"
 )
 
@@ -96,11 +97,14 @@ func (s *Service) admitReleasedComponent(ctx context.Context, ref ComponentRefer
 	}
 	for _, root := range roots {
 		hash, grantErr := controller.AdmitRoot(ctx, root)
-		if grantErr != nil {
+		if errors.Is(grantErr, artifactcohort.ErrDenied) {
 			continue
 		}
+		if grantErr != nil {
+			return releaseComponentLease{}, grantErr
+		}
 		if hash != manifest {
-			return releaseComponentLease{}, authz.ErrDenied
+			return releaseComponentLease{}, artifactrelease.ErrConflict
 		}
 		return releaseComponentLease{Root: root, ManifestHash: hash, ComponentID: ref.ID, Revision: ref.Revision}, nil
 	}

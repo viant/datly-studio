@@ -7,7 +7,9 @@ import (
 	"fmt"
 	"net/http"
 
+	"github.com/viant/authz"
 	sdkrelease "github.com/viant/datly-studio/sdk/artifactrelease"
+	"github.com/viant/forge/backend/artifactcohort"
 	contract "github.com/viant/forge/backend/artifactrelease"
 	"github.com/viant/jsonrpc"
 	"github.com/viant/mcp-protocol/schema"
@@ -28,11 +30,28 @@ func artifactReleaseCapability(c *schema.ServerCapabilities) {
 
 func releaseFailure(err error) *schema.CallToolResult {
 	failed := true
-	value := map[string]any{"code": "release_unavailable", "message": "release operation unavailable"}
 	var local *sdkrelease.NamespaceReleaseRequired
-	if errors.As(err, &local) {
-		value = map[string]any{"code": sdkrelease.NamespaceReleaseRequiredCode, "message": local.Error(), "status": http.StatusConflict}
+	var priority *sdkrelease.PriorityConflict
+	code, message, status := "release_unavailable", "release operation unavailable", http.StatusServiceUnavailable
+	switch {
+	case errors.Is(err, context.Canceled):
+		code, message, status = "canceled", "request canceled", http.StatusRequestTimeout
+	case errors.Is(err, context.DeadlineExceeded):
+		code, message, status = "deadline_exceeded", "request deadline exceeded", http.StatusGatewayTimeout
+	case errors.As(err, &local):
+		code, message, status = sdkrelease.NamespaceReleaseRequiredCode, local.Error(), http.StatusConflict
+	case errors.As(err, &priority):
+		code, message, status = "release_priority_conflict", priority.Error(), http.StatusConflict
+	case errors.Is(err, contract.ErrConflict), errors.Is(err, artifactcohort.ErrConflict), errors.Is(err, authz.ErrConflict):
+		code, message, status = "conflict", "Release changed. Reload before retrying.", http.StatusConflict
+	case errors.Is(err, authz.ErrIdentityDenied):
+		code, message, status = "unauthorized", "authentication required", http.StatusUnauthorized
+	case errors.Is(err, authz.ErrDenied), errors.Is(err, artifactcohort.ErrDenied):
+		code, message, status = "forbidden", "release operation denied", http.StatusForbidden
+	case errors.Is(err, contract.ErrInvalid), errors.Is(err, contract.ErrBoundedMembership):
+		code, message, status = "invalid", "Check the release scope, revisions and audience.", http.StatusBadRequest
 	}
+	value := map[string]any{"code": code, "message": message, "status": status}
 	raw, _ := json.Marshal(value)
 	return &schema.CallToolResult{IsError: &failed, StructuredContent: value, Content: []schema.CallToolResultContentElem{schema.TextContent{Type: "text", Text: string(raw)}}}
 }
@@ -55,7 +74,7 @@ func (s *Service) registerReleaseTools(base *protoserver.DefaultHandler) error {
 		}
 		base.Registry.RegisterToolWithSchema(name, "Manage a named published artifact release", input, nil, func(ctx context.Context, request *schema.CallToolRequest) (*schema.CallToolResult, *jsonrpc.Error) {
 			if request == nil {
-				return releaseFailure(nil), nil
+				return releaseFailure(contract.ErrInvalid), nil
 			}
 			value, err := run(ctx, request.Params.Arguments)
 			if err != nil {

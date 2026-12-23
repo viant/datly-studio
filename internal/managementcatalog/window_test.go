@@ -25,7 +25,8 @@ func TestNamespaceWindowPortableContract(t *testing.T) {
 			// datasources, the workbench version-deletion datasource, and three
 			// warmup-schedule datasources (get, save, delete), plus the two
 			// namespace picker datasources used during connector creation.
-			if len(definitions) != 278 || definitions[1].URI != "window://"+namespace+"/namespaces" {
+			// Five access reads and four revision management operations augment 279 definitions.
+			if len(definitions) != 288 || definitions[1].URI != "window://"+namespace+"/namespaces" {
 				t.Fatalf("unexpected resource count: %d", len(definitions))
 			}
 			var envelope types.WindowResourceEnvelope
@@ -178,6 +179,22 @@ func TestPortableWorkbenchBindsChildWindowsToProducerNamespace(t *testing.T) {
 		spec := variant.Window.View.Content.ReaderWorkbench
 		if spec == nil || spec.ResourceNamespace != "custom-admin" || len(spec.Operations) == 0 {
 			t.Fatal("workbench lost its authored bindings or child resource namespace")
+		}
+		for name, ref := range map[string]string{
+			"getNamespace": "workbench_namespace", "getResourceAccess": "workbench_policy",
+			"checkCurrentAccess": "workbench_authorization", "listReleasePolicies": "workbench_release_policies",
+			"listReleaseChannels": "workbench_release_channels",
+		} {
+			op, ok := spec.Operations[name]
+			if !ok || op.Mutation || op.DataSourceRef != ref {
+				t.Fatalf("incorrect read-only access binding %s: %+v", name, op)
+			}
+		}
+		for _, name := range []string{"publishRevisionAssignment", "createNamedPolicy"} {
+			op, ok := spec.Operations[name]
+			if !ok || !op.Mutation {
+				t.Fatalf("missing managed revision mutation %s", name)
+			}
 		}
 		edit, ok := spec.Operations["applyVersionEdit"]
 		if !ok || !edit.Mutation || edit.DataSourceRef != "workbench_apply_version_edit" {

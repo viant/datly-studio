@@ -13,21 +13,33 @@ import (
 // invocation. Datly owns relation batching; this adapter only validates and
 // decodes the already-related values into the controller contract.
 func (s *Store) ActiveSelections(ctx context.Context) ([]releasevalue.ActiveSelection, error) {
-	return s.channelSelections(ctx, true)
+	return s.channelSelections(ctx, true, "")
 }
 
 // ChannelSelections includes unpublished channels and their optional committed
 // metadata in the same native snapshot graph used by ActiveSelections.
 func (s *Store) ChannelSelections(ctx context.Context) ([]releasevalue.ActiveSelection, error) {
-	return s.channelSelections(ctx, false)
+	return s.channelSelections(ctx, false, "")
 }
 
-func (s *Store) channelSelections(ctx context.Context, activeOnly bool) ([]releasevalue.ActiveSelection, error) {
+// NamedChannelSelections binds the existing native snapshot name predicate.
+// The full relation graph and its scope checks are shared with List.
+func (s *Store) NamedChannelSelections(ctx context.Context, name string) ([]releasevalue.ActiveSelection, error) {
+	if name == "" {
+		return nil, contract.ErrInvalid
+	}
+	return s.channelSelections(ctx, false, name)
+}
+
+func (s *Store) channelSelections(ctx context.Context, activeOnly bool, name string) ([]releasevalue.ActiveSelection, error) {
 	if !s.ready(ctx) {
 		return nil, contract.ErrInvalid
 	}
 	input := new(snapshotview.Input)
 	input.SetScopeId(s.scopeID)
+	if name != "" {
+		input.SetName(name)
+	}
 	if activeOnly {
 		input.SetActiveOnly(true)
 	}
@@ -36,7 +48,7 @@ func (s *Store) channelSelections(ctx context.Context, activeOnly bool) ([]relea
 		return nil, err
 	}
 	output, ok := value.(*snapshotview.Output)
-	if !ok || output == nil {
+	if !ok || output == nil || (name != "" && len(output.Data) > 1) {
 		return nil, contract.ErrInvalid
 	}
 	result := make([]releasevalue.ActiveSelection, 0, len(output.Data))
@@ -45,7 +57,7 @@ func (s *Store) channelSelections(ctx context.Context, activeOnly bool) ([]relea
 			return nil, contract.ErrInvalid
 		}
 		selected, err := s.channel(row)
-		if err != nil || !s.owns(selected.Key) {
+		if err != nil || !s.owns(selected.Key) || (name != "" && selected.Key.Name != name) {
 			return nil, contract.ErrInvalid
 		}
 		if selected.ActiveBundleHash == "" {

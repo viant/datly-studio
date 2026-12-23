@@ -9,6 +9,7 @@ import (
 	"github.com/viant/datly-studio/studio/artifact_release/bundle"
 	"github.com/viant/datly-studio/studio/artifact_release/channels"
 	"github.com/viant/datly-studio/studio/artifact_release/complete"
+	versions "github.com/viant/datly-studio/studio/artifact_release/component_versions"
 	"github.com/viant/datly-studio/studio/artifact_release/create_channel"
 	"github.com/viant/datly-studio/studio/artifact_release/fail"
 	"github.com/viant/datly-studio/studio/artifact_release/history"
@@ -41,7 +42,7 @@ func New(ctx context.Context, db *sql.DB) (*Runtime, error) {
 	if ctx == nil || ctx.Err() != nil || db == nil {
 		return nil, fmt.Errorf("native release connector is required")
 	}
-	holders := []any{stage.StageComponent{}, complete.CompleteComponent{}, fail.FailComponent{}, snapshot.SnapshotComponent{}, bundle.BundleComponent{}, intent.IntentComponent{}, channels.ChannelsComponent{}, history.HistoryComponent{}, create_channel.CreateChannelComponent{}, put_bundle.PutBundleComponent{}}
+	holders := []any{versions.VersionsComponent{}, stage.StageComponent{}, complete.CompleteComponent{}, fail.FailComponent{}, snapshot.SnapshotComponent{}, bundle.BundleComponent{}, intent.IntentComponent{}, channels.ChannelsComponent{}, history.HistoryComponent{}, create_channel.CreateChannelComponent{}, put_bundle.PutBundleComponent{}}
 	reflected, err := bootstrap.ReflectPackages(bootstrap.LinkedPackagePaths(holders))
 	if err != nil {
 		return nil, err

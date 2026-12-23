@@ -189,6 +189,60 @@ window:
                 arg: 1
             responseSelector: tools
             responseDefault: []
+          getNamespace:
+            dataSourceRef: workbench_namespace
+            parameters:
+              name:
+                arg: 0
+          getResourceAccess:
+            dataSourceRef: workbench_policy
+            parameters:
+              resource:
+                arg: 0
+            responseSelector: document
+          checkCurrentAccess:
+            dataSourceRef: workbench_authorization
+            parameters:
+              resource:
+                arg: 0
+              action:
+                arg: 1
+            responseSelector: decision
+          listReleasePolicies:
+            dataSourceRef: workbench_release_policies
+            parameters:
+              operation:
+                value: releaseChoices
+            responseSelector: policies
+            responseDefault: []
+          listReleaseChannels:
+            dataSourceRef: workbench_release_channels
+            parameters:
+              namespace:
+                arg: 0
+              componentId:
+                arg: 1
+          listRevisionDestinations:
+            dataSourceRef: workbench_revision_destinations
+            parameters: {}
+            spreadArg: 0
+          getRevisionCandidate:
+            dataSourceRef: workbench_revision_candidate
+            parameters: {}
+            spreadArg: 0
+          publishRevisionAssignment:
+            dataSourceRef: workbench_revision_publish
+            parameters: {}
+            spreadArg: 0
+            mutation: true
+          createNamedPolicy:
+            dataSourceRef: workbench_revision_create
+            parameters:
+              operation: {value: create}
+              id: {arg: 0}
+              definition: {arg: 1}
+            responseSelector: policy
+            mutation: true
           listACL:
             dataSourceRef: workbench_list_a_c_l
             parameters: *a4
@@ -550,6 +604,78 @@ dataSources:
       kind: mcp_protocol
       service: runtime
       method: tools/list
+    cache:
+      enabled: false
+  workbench_namespace:
+    id: workbench_namespace
+    cardinality: object
+    backend:
+      kind: mcp_tool
+      method: studio.sdk.namespaces.get
+    cache:
+      enabled: false
+  workbench_policy:
+    id: workbench_policy
+    cardinality: object
+    backend:
+      kind: mcp_tool
+      method: authz.sdk.policies.get
+    cache:
+      enabled: false
+  workbench_authorization:
+    id: workbench_authorization
+    cardinality: object
+    backend:
+      kind: mcp_tool
+      method: authz.sdk.authorization.check
+    cache:
+      enabled: false
+  workbench_release_policies:
+    id: workbench_release_policies
+    cardinality: object
+    backend:
+      kind: mcp_tool
+      method: authz.sdk.namedPolicies.manage
+    cache:
+      enabled: false
+  workbench_release_channels:
+    id: workbench_release_channels
+    cardinality: object
+    backend:
+      kind: mcp_tool
+      method: releases/list
+    cache:
+      enabled: false
+  workbench_revision_destinations:
+    id: workbench_revision_destinations
+    cardinality: object
+    backend:
+      kind: mcp_tool
+      method: releases/list
+    cache:
+      enabled: false
+  workbench_revision_candidate:
+    id: workbench_revision_candidate
+    cardinality: object
+    backend:
+      kind: mcp_tool
+      method: releases/candidates
+    cache:
+      enabled: false
+  workbench_revision_publish:
+    id: workbench_revision_publish
+    cardinality: object
+    backend:
+      kind: mcp_tool
+      method: releases/publish
+    cache:
+      enabled: false
+  workbench_revision_create:
+    id: workbench_revision_create
+    cardinality: object
+    backend:
+      kind: mcp_tool
+      method: authz.sdk.namedPolicies.manage
     cache:
       enabled: false
   workbench_list_a_c_l:

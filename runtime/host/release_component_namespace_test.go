@@ -34,12 +34,16 @@ func configurePrivateReleaseNamespace(ctx context.Context, t *testing.T, host *S
 	if _, err := host.studio.ExecContext(ctx, `UPDATE components SET namespace='demo',namespace_id=? WHERE id='records'`, id); err != nil {
 		t.Fatal(err)
 	}
-	host.config.NamespaceID = id
-	host.config.namespaceDefinitions = &namespacemcp.DefinitionIndex{}
-	host.config.namespaceDefinitions.Replace([]namespacemcp.Definition{{NamespaceID: id, Name: "demo", OwnerID: "owner", Active: true, Enabled: true, Visibility: "private", AllowedRoles: []string{"studio_viewer"}}})
+	return configureReleaseRuntime(&host.config, id)
+}
+
+func configureReleaseRuntime(config *Config, id string) *privateReleaseDependencies {
+	config.NamespaceID = id
+	config.namespaceDefinitions = &namespacemcp.DefinitionIndex{}
+	config.namespaceDefinitions.Replace([]namespacemcp.Definition{{NamespaceID: id, Name: "demo", OwnerID: "owner", Active: true, Enabled: true, Visibility: "private", AllowedRoles: []string{"studio_viewer"}}})
 	state := &privateReleaseDependencies{}
 	state.revision.Store(1)
-	host.config.ExactBuildDependencyResolver = func(context.Context, string, ComponentReference) (*ExactBuildDependencies, error) {
+	config.ExactBuildDependencyResolver = func(context.Context, string, ComponentReference) (*ExactBuildDependencies, error) {
 		state.calls.Add(1)
 		return &ExactBuildDependencies{ContentFingerprint: identity.ContentFingerprint([]byte("support-" + strconv.FormatInt(state.revision.Load(), 10))), Shutdown: func(context.Context) error { state.closed.Add(1); return nil }}, nil
 	}

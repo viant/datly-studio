@@ -158,20 +158,7 @@ SELECT rows.*,type(rows,'Row') FROM (SELECT 1 AS id) rows`
 		return string(body)
 	}
 	call := func(endpoint namespacemcp.Endpoint) string { return callRPC(endpoint, "tools/list", map[string]any{}) }
-	decodeRPC := func(body string) map[string]json.RawMessage {
-		t.Helper()
-		for _, line := range strings.Split(body, "\n") {
-			if strings.HasPrefix(line, "data:") {
-				body = strings.TrimSpace(strings.TrimPrefix(line, "data:"))
-				break
-			}
-		}
-		var result map[string]json.RawMessage
-		if err := json.Unmarshal([]byte(body), &result); err != nil {
-			t.Fatal(err)
-		}
-		return result
-	}
+	decodeRPC := func(body string) map[string]json.RawMessage { return decodeHostRPC(t, body) }
 	guideEndpoint, exists := manager.Get(ids["guides"])
 	if !exists {
 		t.Fatal("resource-only namespace listener missing")
@@ -435,4 +422,19 @@ func TestNamespaceRuntimeConfigPublicOrigin(t *testing.T) {
 			}
 		})
 	}
+}
+
+func decodeHostRPC(t *testing.T, body string) map[string]json.RawMessage {
+	t.Helper()
+	for _, line := range strings.Split(body, "\n") {
+		if strings.HasPrefix(line, "data:") {
+			body = strings.TrimSpace(strings.TrimPrefix(line, "data:"))
+			break
+		}
+	}
+	var result map[string]json.RawMessage
+	if err := json.Unmarshal([]byte(body), &result); err != nil {
+		t.Fatal(err)
+	}
+	return result
 }

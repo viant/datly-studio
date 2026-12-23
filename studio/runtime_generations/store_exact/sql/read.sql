@@ -1,4 +1,4 @@
-SELECT r.id AS report_id,r.owner_id,r.namespace,r.namespace_id,v.resource_check_enabled,v.source_revision, v.version_no, r.component_scope, r.component_name,
+SELECT r.id AS report_id,r.owner_id,r.namespace,r.namespace_id,v.resource_check_enabled,v.source_revision,v.spec_hash, v.version_no, r.component_scope, r.component_name,
        CASE WHEN HEX(SUBSTR(g.name,1,7))=HEX('scoped:') THEN SUBSTR(g.name,73) ELSE r.default_connector_name END AS default_connector_name, c.driver, c.dsn_template,
        COALESCE(c.secret_ref, '') AS secret_ref,
        COALESCE(v.generated_dql, '') AS generated_dql,

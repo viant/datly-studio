@@ -20,3 +20,10 @@ Physical table sources mark writable nodes. Parenthesized table sources mark
 read-only snapshots. The Stage/Complete/Fail graphs deliberately use narrow
 physical projections so that reserving or completing an operation cannot rewrite
 unrelated channel metadata or immutable bundle/binding data.
+
+The component_versions reader lists validated, active component revisions for
+one exact namespace. Its optional component ID filter batches preparation.
+An exact single-revision read additionally binds versionNo. Candidate hashes
+exclude UI labels and source text. Keep the namespace ID, component ID,
+version number, source revision and spec hash in the immutable descriptor.
+Regenerate with the same get command used for the other internal readers.

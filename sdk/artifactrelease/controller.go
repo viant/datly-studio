@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"reflect"
+	"slices"
 	"sort"
 	"sync"
 	"time"
@@ -25,7 +26,10 @@ import (
 // derive scope, editor authority, policy heads and closed artifact bytes from
 // server-owned state; no browser field can supply those capabilities.
 type ControllerConfig struct {
-	Scope releasevalue.Scope
+	// ExactCandidate is the producer's keyed candidate read. A missing resolver
+	// must never fall back to enumerating the namespace.
+	ExactCandidate func(context.Context, identity.ResourceURI, uint64) (contract.Candidate, error)
+	Scope          releasevalue.Scope
 	// ProjectionTenant is the configured recipient identity tenant on the wire.
 	// Empty keeps the storage tenant. Named policy heads and dependency records
 	// always stay in Scope.Tenant.
@@ -65,7 +69,8 @@ type Controller struct {
 	active           ActiveSnapshot
 	localOnly        bool // guarded by the projection gate, derived from committed local pointers
 	activeGeneration uint64
-	activeByRoot     map[artifactcohort.RootRef][]ActiveSelection
+	activeChannels   map[contract.Key]contract.Channel
+	activeAudiences  map[string][]rootAudience
 	activeComponents map[componentSourceKey][]artifactcohort.RootRef
 	activeResources  map[string][]ActiveRootSelection
 	activeRoots      []artifactcohort.RootRef
@@ -141,49 +146,62 @@ func (c *Controller) ResourceSelections(ctx context.Context, uri string) ([]Acti
 		if c.activeGeneration != c.config.Publisher.Generation() {
 			return contract.ErrConflict
 		}
-		raw, err := json.Marshal(c.activeResources[uri])
-		if err != nil {
-			return err
+		// Only the policies slice needs detaching. No JSON round trip or
+		// whole-catalog copy is needed for this keyed request.
+		out = slices.Clone(c.activeResources[uri])
+		for i := range out {
+			out[i].Channel.Policies = slices.Clone(out[i].Channel.Policies)
 		}
-		return json.Unmarshal(raw, &out)
+		return nil
 	})
 	return out, err
 }
 
-func manifestSelectsChannel(manifest artifactcohort.Manifest, channel contract.Channel, bundle contract.Bundle, projectionTenant string) bool {
-	names := make([]string, 0, len(channel.Policies)+1)
-	if channel.Public {
-		names = append(names, contract.ReleasePublicCohortName(channel.Key))
+// Index the installed publication exactly once per generation. Management
+// readback and activation use the same tenant and cohort identity.
+func (c *Controller) projectedCohorts(manifest artifactcohort.Manifest) map[string]artifactcohort.Cohort {
+	out := make(map[string]artifactcohort.Cohort, len(manifest.Cohorts))
+	tenant := c.projectionTenant()
+	for _, cohort := range manifest.Cohorts {
+		if cohort.Tenant == tenant {
+			out[cohort.Name] = cohort
+		}
 	}
-	for _, ref := range channel.Policies {
-		names = append(names, contract.ReleaseCohortName(channel.Key, ref))
-	}
-	for _, name := range names {
-		matched := false
-		for _, cohort := range manifest.Cohorts {
-			if cohort.Tenant != projectionTenant || cohort.Name != name || cohort.Public != channel.Public {
-				continue
-			}
-			if len(cohort.Roots) != len(bundle.Roots) {
-				return false
-			}
-			roots := map[string]artifactcohort.RootRef{}
-			for _, root := range cohort.Roots {
+	return out
+}
+
+func manifestSelectsChannel(cohorts map[string]artifactcohort.Cohort, channel contract.Channel, bundle contract.Bundle) bool {
+	var roots map[string]artifactcohort.RootRef
+	matches := func(name string) bool {
+		cohort, ok := cohorts[name]
+		if !ok || cohort.Public != channel.Public || len(cohort.Roots) != len(bundle.Roots) {
+			return false
+		}
+		if slices.Equal(cohort.Roots, bundle.Roots) {
+			return true
+		}
+		if roots == nil {
+			roots = make(map[string]artifactcohort.RootRef, len(bundle.Roots))
+			for _, root := range bundle.Roots {
 				roots[root.URI] = root
 			}
-			for _, root := range bundle.Roots {
-				if roots[root.URI] != root {
-					return false
-				}
-			}
-			matched = true
-			break
 		}
-		if !matched {
+		for _, root := range cohort.Roots {
+			if roots[root.URI] != root {
+				return false
+			}
+		}
+		return true
+	}
+	if channel.Public {
+		return matches(contract.ReleasePublicCohortName(channel.Key))
+	}
+	for _, ref := range channel.Policies {
+		if !matches(contract.ReleaseCohortName(channel.Key, ref)) {
 			return false
 		}
 	}
-	return true
+	return len(channel.Policies) > 0
 }
 
 func (c *Controller) FenceSnapshot(ctx context.Context, manifestHash string) error {
@@ -194,54 +212,131 @@ func (c *Controller) FenceSnapshot(ctx context.Context, manifestHash string) err
 		return err
 	}
 	return c.gate.Read(func() error {
-		current, err := c.config.Publisher.Snapshot()
-		if err != nil {
-			return err
-		}
-		if current.Hash != manifestHash {
+		// The active hash and generation are installed together under this
+		// gate. A completion check must never copy the entire publication.
+		if c.activeGeneration != c.config.Publisher.Generation() || c.active.ManifestHash != manifestHash {
 			return contract.ErrConflict
 		}
 		return nil
 	})
 }
 
-// AdmitRoot admits only the exact revision selected by an active channel and
-// its current named audience. The returned manifest hash fences data release.
-func (c *Controller) AdmitRoot(ctx context.Context, root artifactcohort.RootRef) (string, error) {
-	if c.config.AdmitAudience == nil {
-		return "", contract.ErrInvalid
+// rootAudience is the existing projected grant, ordered by the execute
+// priority compiled by Forge. Each policy on a channel is an independent
+// audience. Never apply a higher priority from a policy the caller lacks.
+type rootAudience struct {
+	singleSubject string
+	selection     ActiveRootSelection
+	policy        authz.NamedReference
+	priority      int
+}
+
+// SelectRoot returns the highest admitted revision of one logical resource.
+// No matching release is an empty selection. The hash belongs to the same
+// snapshot and must be fenced before returning any protected data.
+func (c *Controller) SelectRoot(ctx context.Context, uri string) (artifactcohort.RootRef, string, error) {
+	var selected artifactcohort.RootRef
+	if c == nil || ctx == nil || c.config.AdmitAudience == nil || uri == "" {
+		return selected, "", contract.ErrInvalid
+	}
+	if err := ctx.Err(); err != nil {
+		return selected, "", err
 	}
 	if err := c.check(ctx, c.config.Scope.Namespace, "use"); err != nil {
-		return "", err
+		return selected, "", err
 	}
-	var selections []ActiveSelection
+	return c.selectRoot(ctx, uri, nil)
+}
+
+// A management request can ask for the same decision plus its audience
+// explanation. This adds no allocations to ordinary tool calls.
+func (c *Controller) selectRoot(ctx context.Context, uri string, details *contract.ListOutput) (artifactcohort.RootRef, string, error) {
+	var selected artifactcohort.RootRef
+	var candidates []rootAudience
 	var hash string
 	err := c.gate.Read(func() error {
 		if c.activeGeneration != c.config.Publisher.Generation() {
 			return contract.ErrConflict
 		}
-		selections = c.activeByRoot[root]
+		candidates = c.activeAudiences[uri]
 		hash = c.active.ManifestHash
 		return nil
 	})
 	if err != nil {
+		return selected, "", err
+	}
+	if details != nil {
+		for _, item := range candidates {
+			audience := contract.ComponentAudience{Name: item.selection.Channel.Key.Name, Version: item.selection.Root.Version, Priority: item.priority, Public: item.selection.Channel.Public}
+			if !audience.Public {
+				ref := item.policy
+				audience.Policy = &ref
+			}
+			details.ComponentAudiences = append(details.ComponentAudiences, audience)
+		}
+	}
+	var priority int
+	if len(candidates) > 1 {
+		// All competing policies in this selection see one verified principal.
+		// A completion fence starts a fresh selection with fresh facts.
+		ctx = context.WithValue(ctx, audienceCheckKey{}, &audienceCheck{publisher: c.config.Publisher})
+	}
+	for position, candidate := range candidates {
+		if selected.URI != "" && candidate.priority < priority {
+			break
+		}
+		if candidate.selection.Root == selected {
+			continue
+		}
+		if err := ctx.Err(); err != nil {
+			return artifactcohort.RootRef{}, "", err
+		}
+		channel := candidate.selection.Channel
+		if !channel.Public {
+			allowed, err := c.config.AdmitAudience(ctx, channel, candidate.policy)
+			if err != nil {
+				return artifactcohort.RootRef{}, "", err
+			}
+			if !allowed {
+				continue
+			}
+		}
+		if selected.URI != "" {
+			return artifactcohort.RootRef{}, "", contract.ErrConflict
+		}
+		selected, priority = candidate.selection.Root, candidate.priority
+		if details != nil {
+			details.ComponentAudiences[position].Selected = true
+		}
+	}
+	if err := ctx.Err(); err != nil {
+		return artifactcohort.RootRef{}, "", err
+	}
+	// Audience evaluation may have raced publication. No actor decisions survive
+	// this operation. Recheck the existing gate, without copying the manifest.
+	err = c.gate.Read(func() error {
+		if c.activeGeneration != c.config.Publisher.Generation() || c.active.ManifestHash != hash {
+			return contract.ErrConflict
+		}
+		return nil
+	})
+	if err != nil {
+		return artifactcohort.RootRef{}, "", err
+	}
+	return selected, hash, nil
+}
+
+// AdmitRoot is the exact counterpart of selection. A caller cannot request
+// an older, lower-priority release by supplying its otherwise valid pin.
+func (c *Controller) AdmitRoot(ctx context.Context, root artifactcohort.RootRef) (string, error) {
+	selected, hash, err := c.SelectRoot(ctx, root.URI)
+	if err != nil {
 		return "", err
 	}
-	for _, selection := range selections {
-		if selection.Channel.Public {
-			return hash, nil
-		}
-		for _, ref := range selection.Channel.Policies {
-			allowed, err := c.config.AdmitAudience(ctx, selection.Channel, ref)
-			if err != nil {
-				return "", err
-			}
-			if allowed {
-				return hash, nil
-			}
-		}
+	if selected != root || selected.URI == "" {
+		return "", artifactcohort.ErrDenied
 	}
-	return "", contract.ErrInvalid
+	return hash, nil
 }
 
 func (c *Controller) FenceRoot(ctx context.Context, root artifactcohort.RootRef, manifestHash string) error {
@@ -497,8 +592,11 @@ func (c *Controller) withdrawDerived(ctx context.Context, key contract.Key) erro
 }
 
 func (c *Controller) check(ctx context.Context, namespace, action string) error {
-	if c == nil || ctx == nil || ctx.Err() != nil || namespace != c.config.Scope.Namespace {
+	if c == nil || ctx == nil || namespace != c.config.Scope.Namespace {
 		return contract.ErrInvalid
+	}
+	if err := ctx.Err(); err != nil {
+		return err
 	}
 	actual, err := c.config.VerifyScope(ctx)
 	if err != nil {
@@ -527,6 +625,20 @@ func (c *Controller) List(ctx context.Context, in contract.ListInput) (contract.
 		return contract.ListOutput{}, err
 	}
 	out := contract.ListOutput{Channels: []contract.Result{}}
+	if in.ComponentID != "" {
+		uri, err := ComponentURI(in.Namespace, in.ComponentID)
+		if err != nil {
+			return contract.ListOutput{}, err
+		}
+		out.ComponentID = in.ComponentID
+		if err := c.check(ctx, in.Namespace, "use"); err != nil {
+			return contract.ListOutput{}, err
+		}
+		if _, _, err = c.selectRoot(ctx, uri, &out); err != nil {
+			return contract.ListOutput{}, err
+		}
+		return out, nil
+	}
 	err := c.gate.Read(func() error {
 		if c.localOnly && in.Scope == contract.ScopeGlobal {
 			return nil
@@ -536,11 +648,32 @@ func (c *Controller) List(ctx context.Context, in contract.ListInput) (contract.
 		if err != nil {
 			return err
 		}
-		manifest, manifestErr := c.config.Publisher.Snapshot()
-		if manifestErr != nil {
-			return manifestErr
+		// Validate the exact projection indexed at installation. Never clone the
+		// entire catalog or walk unrelated cohorts to confirm a single write.
+		generation := c.config.Publisher.Generation()
+		if c.activeGeneration != generation {
+			return contract.ErrConflict
 		}
-		selections, err := store.ChannelSelections(ctx)
+		var selections []ActiveSelection
+		if in.Name == "" {
+			selections, err = store.ChannelSelections(ctx)
+		} else if reader, ok := store.(interface {
+			NamedChannelSelections(context.Context, string) ([]ActiveSelection, error)
+		}); ok {
+			selections, err = reader.NamedChannelSelections(ctx, in.Name)
+		} else {
+			// Older custom stores expose exact key reads but no snapshot selector.
+			key := c.key(in.Name, scope)
+			var item ActiveSelection
+			item.Channel, err = store.Channel(ctx, key)
+			if err == nil && item.Channel.ActiveBundleHash != "" {
+				item.Bundle, err = store.Bundle(ctx, item.Channel.ActiveBundleHash)
+				if err == nil && !item.Channel.Public {
+					item.Dependencies, err = store.ActiveDependencies(ctx, key)
+				}
+			}
+			selections = []ActiveSelection{item}
+		}
 		if err != nil {
 			return err
 		}
@@ -552,7 +685,9 @@ func (c *Controller) List(ctx context.Context, in contract.ListInput) (contract.
 				bundle := selected.Bundle
 				result.Bundle = &bundle
 				status, active = contract.StatusActive, true
-				if !manifestSelectsChannel(manifest, channel, bundle, c.projectionTenant()) {
+				if bundle.Inactive {
+					status, active = contract.StatusInactive, false
+				} else if projected, ok := c.activeChannels[channel.Key]; !ok || projected.Revision != channel.Revision || projected.ActiveBundleHash != channel.ActiveBundleHash || projected.Public != channel.Public || !slices.Equal(projected.Policies, channel.Policies) {
 					status, active = contract.StatusFailed, false
 				}
 				for _, root := range bundle.Roots {
@@ -568,6 +703,12 @@ func (c *Controller) List(ctx context.Context, in contract.ListInput) (contract.
 			}
 			result.Status, result.Activated = status, active
 			out.Channels = append(out.Channels, result)
+		}
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		if generation != c.config.Publisher.Generation() {
+			return contract.ErrConflict
 		}
 		return nil
 	})
@@ -588,7 +729,27 @@ func (c *Controller) Candidates(ctx context.Context, in contract.CandidatesInput
 	// The producer callback may read its own release admission index. Never
 	// hold Gate's read lock across that callback: a queued reconciliation writer
 	// would block a nested read while waiting for this read to finish.
-	items, err := c.config.Candidates(ctx)
+	var items []contract.Candidate
+	var err error
+	if in.URI != "" {
+		if c.config.ExactCandidate == nil {
+			return out, contract.ErrInvalid
+		}
+		uri, parseErr := identity.ParseResourceURI(in.URI)
+		if parseErr != nil {
+			return out, contract.ErrInvalid
+		}
+		item, readErr := c.config.ExactCandidate(ctx, uri, in.Version)
+		if readErr != nil {
+			return out, readErr
+		}
+		if item.Root.URI != in.URI || item.Root.Kind != uri.Kind || item.Root.Version != in.Version || item.Root.Hash == "" {
+			return out, contract.ErrConflict
+		}
+		items = []contract.Candidate{item}
+	} else {
+		items, err = c.config.Candidates(ctx)
+	}
 	if err != nil {
 		return out, err
 	}
@@ -621,6 +782,52 @@ func (c *Controller) Candidates(ctx context.Context, in contract.CandidatesInput
 	return out, nil
 }
 
+func (c *Controller) preparePublication(ctx context.Context, in contract.PublishInput) (contract.Bundle, []releasevalue.ComponentBinding, error) {
+	if in.Inactive {
+		bundle, err := contract.InactiveBundle(in.Namespace)
+		return bundle, nil, err
+	}
+	// Preparation is producer-side strict closure validation. RetainBatch only
+	// stores exact historical bytes; it never advances a follow pointer.
+	artifacts, err := c.config.Prepare(ctx, in.Roots)
+	if err != nil {
+		return contract.Bundle{}, nil, err
+	}
+	if len(artifacts) != len(in.Roots) {
+		return contract.Bundle{}, nil, contract.ErrInvalid
+	}
+	requested := map[string]bool{}
+	for _, ref := range in.Roots {
+		requested[artifactcohort.RootKey(ref)] = true
+	}
+	for _, artifact := range artifacts {
+		if artifact == nil || !requested[artifactcohort.RootKey(artifact.Root)] || artifactcohort.ValidateArtifact(artifact) != nil {
+			return contract.Bundle{}, nil, contract.ErrInvalid
+		}
+		if err := c.config.AvailableRoot(ctx, artifact.Root); err != nil {
+			return contract.Bundle{}, nil, err
+		}
+		delete(requested, artifactcohort.RootKey(artifact.Root))
+	}
+	if len(requested) != 0 {
+		return contract.Bundle{}, nil, contract.ErrInvalid
+	}
+	if _, err = c.config.Publisher.RetainBatch(ctx, artifacts, c.config.ValidateArtifact); err != nil {
+		return contract.Bundle{}, nil, err
+	}
+	bundle, err := contract.NewBundle(ctx, in.Namespace, in.Roots, func(_ context.Context, ref artifactcohort.RootRef) (*artifactcohort.Artifact, error) {
+		return c.config.Publisher.Get(ref)
+	})
+	if err != nil {
+		return contract.Bundle{}, nil, err
+	}
+	bindings, err := c.config.CompileBindings(ctx, bundle, artifacts)
+	if err != nil {
+		return contract.Bundle{}, nil, err
+	}
+	return bundle, bindings, nil
+}
+
 func (c *Controller) Publish(ctx context.Context, in contract.PublishInput) (contract.Result, error) {
 	if err := in.Validate(); err != nil {
 		return contract.Result{}, err
@@ -635,41 +842,7 @@ func (c *Controller) Publish(ctx context.Context, in contract.PublishInput) (con
 	if err := c.gate.Read(func() error { return c.checkReleaseScope(in.Scope) }); err != nil {
 		return contract.Result{}, err
 	}
-	// Preparation is producer-side strict closure validation. RetainBatch only
-	// stores exact historical bytes; it never advances a follow pointer.
-	artifacts, err := c.config.Prepare(ctx, in.Roots)
-	if err != nil {
-		return contract.Result{}, err
-	}
-	if len(artifacts) != len(in.Roots) {
-		return contract.Result{}, contract.ErrInvalid
-	}
-	requested := map[string]bool{}
-	for _, ref := range in.Roots {
-		requested[artifactcohort.RootKey(ref)] = true
-	}
-	for _, artifact := range artifacts {
-		if artifact == nil || !requested[artifactcohort.RootKey(artifact.Root)] || artifactcohort.ValidateArtifact(artifact) != nil {
-			return contract.Result{}, contract.ErrInvalid
-		}
-		if err := c.config.AvailableRoot(ctx, artifact.Root); err != nil {
-			return contract.Result{}, err
-		}
-		delete(requested, artifactcohort.RootKey(artifact.Root))
-	}
-	if len(requested) != 0 {
-		return contract.Result{}, contract.ErrInvalid
-	}
-	if _, err = c.config.Publisher.RetainBatch(ctx, artifacts, c.config.ValidateArtifact); err != nil {
-		return contract.Result{}, err
-	}
-	bundle, err := contract.NewBundle(ctx, in.Namespace, in.Roots, func(_ context.Context, ref artifactcohort.RootRef) (*artifactcohort.Artifact, error) {
-		return c.config.Publisher.Get(ref)
-	})
-	if err != nil {
-		return contract.Result{}, err
-	}
-	bindings, err := c.config.CompileBindings(ctx, bundle, artifacts)
+	bundle, bindings, err := c.preparePublication(ctx, in)
 	if err != nil {
 		return contract.Result{}, err
 	}
@@ -707,11 +880,14 @@ func (c *Controller) Publish(ctx context.Context, in contract.PublishInput) (con
 	stage := func(ctx context.Context, current, next contract.Channel, bundle contract.Bundle) (string, error) {
 		return store.StageRevisionWithBindingsAndDependencies(ctx, current, next, bundle, bindings, compiled.Dependencies)
 	}
-	if err = c.gate.PromoteWithStage(ctx, current, next, bundle, c.promotionPreflight(in.Namespace, in.Scope, "publish"), stage); err != nil {
+	if err = c.gate.PromoteWithStage(ctx, current, next, bundle, c.promotionPreflight(next.Key, "publish", compiled), stage); err != nil {
 		return contract.Result{}, err
 	}
 	if c.config.Notify != nil {
 		c.config.Notify(ctx)
+	}
+	if bundle.Inactive {
+		return contract.Result{Channel: next, Bundle: &bundle, Status: contract.StatusInactive}, nil
 	}
 	return contract.Result{Channel: next, Bundle: &bundle, Status: contract.StatusActive, Activated: true}, nil
 }
@@ -737,6 +913,9 @@ func (c *Controller) Promote(ctx context.Context, in contract.PromoteInput) (con
 	if err != nil {
 		return contract.Result{}, err
 	}
+	if bundle.Inactive {
+		return contract.Result{}, contract.ErrInvalid
+	}
 	bindings, err := store.BundleBindings(ctx, bundle)
 	if err != nil {
 		return contract.Result{}, err
@@ -756,7 +935,7 @@ func (c *Controller) Promote(ctx context.Context, in contract.PromoteInput) (con
 	stage := func(ctx context.Context, current, next contract.Channel, bundle contract.Bundle) (string, error) {
 		return store.StageRevisionWithBindingsAndDependencies(ctx, current, next, bundle, bindings, compiled.Dependencies)
 	}
-	if err = c.gate.PromoteWithStage(ctx, current, next, bundle, c.promotionPreflight(in.Namespace, in.Scope, "promote"), stage); err != nil {
+	if err = c.gate.PromoteWithStage(ctx, current, next, bundle, c.promotionPreflight(next.Key, "promote", compiled), stage); err != nil {
 		return contract.Result{}, err
 	}
 	if c.config.Notify != nil {
@@ -765,14 +944,74 @@ func (c *Controller) Promote(ctx context.Context, in contract.PromoteInput) (con
 	return contract.Result{Channel: next, Bundle: &bundle, Status: contract.StatusActive, Activated: true}, nil
 }
 
-func (c *Controller) promotionPreflight(namespace, scope, operation string) func(context.Context) error {
+// An explicit author cannot overlap a different explicit author. All other
+// rule combinations may overlap, including different role names. This is a
+// publication conflict check only. Authz still evaluates every actual grant.
+func singleSubject(doc authz.Document) string {
+	rule := doc.Policies[artifactcohort.PolicyAction].Rule
+	if rule == nil {
+		return ""
+	}
+	if rule.Kind == "subject" {
+		return rule.Value
+	}
+	if rule.Kind != "all" || len(rule.Rules) == 0 {
+		return ""
+	}
+	id := rule.Rules[0].Value
+	for _, part := range rule.Rules {
+		if part.Kind != "subject" || part.Value != id {
+			return ""
+		}
+	}
+	return id
+}
+
+func (c *Controller) promotionPreflight(key contract.Key, operation string, compiled contract.Compilation) func(context.Context) error {
 	return func(ctx context.Context) error {
-		if err := c.check(ctx, namespace, operation); err != nil {
+		if err := c.check(ctx, key.Namespace, operation); err != nil {
 			return err
 		}
-		return c.checkReleaseScope(scope)
+		if err := c.checkReleaseScope(key.Scope); err != nil {
+			return err
+		}
+		// Gate holds its writer lock here. A namespace cutover withdraws the
+		// old family as a unit. Only simultaneous assignments can conflict.
+		if key.Scope == contract.ScopeNamespace && !c.localOnly {
+			return nil
+		}
+		for i, grant := range compiled.Cohorts {
+			subject := ""
+			if !grant.Public {
+				if i >= len(compiled.Policies) || compiled.Policies[i].Resource != grant.PolicyResource {
+					return contract.ErrInvalid
+				}
+				subject = singleSubject(compiled.Policies[i])
+			}
+			for _, root := range grant.Roots {
+				for _, prior := range c.activeAudiences[root.URI] {
+					if prior.priority != grant.Priority || prior.selection.Channel.Key == key || prior.selection.Root == root {
+						continue
+					}
+					if subject != "" && prior.singleSubject != "" && subject != prior.singleSubject {
+						continue
+					}
+					return &PriorityConflict{Priority: grant.Priority}
+				}
+			}
+		}
+		return nil
 	}
 }
+
+// PriorityConflict describes the ambiguous rank without revealing a
+// competing role, subject, artifact or channel to the caller.
+type PriorityConflict struct{ Priority int }
+
+func (e *PriorityConflict) Error() string {
+	return fmt.Sprintf("Different revisions may reach the same caller at priority %d. Choose a different release priority.", e.Priority)
+}
+func (*PriorityConflict) Unwrap() error { return contract.ErrConflict }
 
 // NamespaceReleaseRequired is returned to an authorized writer whose target
 // namespace has already activated local releases.
@@ -998,7 +1237,9 @@ func (c *Controller) project(ctx context.Context, item contract.PendingRevision)
 			next = append(next, selected)
 		}
 	}
-	next = append(next, ActiveSelection{Channel: item.Next, Bundle: bundle, Bindings: bindings, Dependencies: compiled.Dependencies})
+	if !bundle.Inactive {
+		next = append(next, ActiveSelection{Channel: item.Next, Bundle: bundle, Bindings: bindings, Dependencies: compiled.Dependencies})
+	}
 	c.localOnly = local
 	return c.installActive(next)
 }
@@ -1009,13 +1250,14 @@ func (c *Controller) refreshProjectedSelections() error {
 	if err != nil {
 		return err
 	}
+	cohorts := c.projectedCohorts(manifest)
 	next := make([]ActiveSelection, 0, len(c.active.Selections))
 	for _, selection := range c.active.Selections {
-		if manifestSelectsChannel(manifest, selection.Channel, selection.Bundle, c.projectionTenant()) {
+		if manifestSelectsChannel(cohorts, selection.Channel, selection.Bundle) {
 			next = append(next, selection)
 		}
 	}
-	c.setActive(manifest, next)
+	c.setProjected(manifest, next, cohorts)
 	return nil
 }
 
@@ -1030,16 +1272,54 @@ func (c *Controller) installActive(selections []ActiveSelection) error {
 
 // Construct the exact-root index only under the publication gate.
 func (c *Controller) setActive(manifest artifactcohort.Manifest, selections []ActiveSelection) {
-	byRoot := make(map[artifactcohort.RootRef][]ActiveSelection)
+	c.setProjected(manifest, selections, c.projectedCohorts(manifest))
+}
+func (c *Controller) setProjected(manifest artifactcohort.Manifest, selections []ActiveSelection, cohorts map[string]artifactcohort.Cohort) {
+	// Reconciliation reads persisted channels by name, while publication
+	// appends the latest change. Keep the same snapshot order so the gate
+	// does not emit a false list-changed notification on an unchanged sync.
+	selections = append([]ActiveSelection(nil), selections...)
+	sort.Slice(selections, func(i, j int) bool { return selections[i].Channel.Key.Name < selections[j].Channel.Key.Name })
+	byRoot := make(map[artifactcohort.RootRef]struct{})
+	byAudience := make(map[string][]rootAudience)
+	subjects := make(map[authz.Resource]string)
+	for _, doc := range manifest.Policies {
+		if subject := singleSubject(doc); subject != "" {
+			subjects[doc.Resource] = subject
+		}
+	}
 	byResource := make(map[string][]ActiveRootSelection)
+	channels := make(map[contract.Key]contract.Channel, len(selections))
 	for _, selected := range selections {
+		channel := selected.Channel
+		if manifestSelectsChannel(cohorts, channel, selected.Bundle) {
+			channels[channel.Key] = channel
+		}
+		grants := make([]rootAudience, 0, len(channel.Policies))
+		if channel.Public {
+			grants = append(grants, rootAudience{priority: cohorts[contract.ReleasePublicCohortName(channel.Key)].Priority})
+		} else {
+			for _, ref := range channel.Policies {
+				cohort := cohorts[contract.ReleaseCohortName(channel.Key, ref)]
+				grants = append(grants, rootAudience{policy: ref, priority: cohort.Priority, singleSubject: subjects[cohort.PolicyResource]})
+			}
+		}
 		for _, root := range selected.Bundle.Roots {
-			byRoot[root] = append(byRoot[root], selected)
-			byResource[root.URI] = append(byResource[root.URI], ActiveRootSelection{Root: root, Channel: selected.Channel})
+			byRoot[root] = struct{}{}
+			entry := ActiveRootSelection{Root: root, Channel: channel}
+			byResource[root.URI] = append(byResource[root.URI], entry)
+			for _, grant := range grants {
+				grant.selection = entry
+				byAudience[root.URI] = append(byAudience[root.URI], grant)
+			}
 		}
 	}
 	c.active = ActiveSnapshot{ManifestHash: manifest.Hash, Selections: selections}
-	c.activeByRoot = byRoot
+	for _, grants := range byAudience {
+		sort.SliceStable(grants, func(i, j int) bool { return grants[i].priority > grants[j].priority })
+	}
+	c.activeChannels = channels
+	c.activeAudiences = byAudience
 	c.activeComponents = indexComponentRoots(selections)
 	c.activeResources = byResource
 	roots := make([]artifactcohort.RootRef, 0, len(byRoot))
@@ -1144,7 +1424,10 @@ func (c *Controller) reconcile(ctx context.Context) error {
 	for i := range manifest.Cohorts {
 		manifest.Cohorts[i].Hash, manifest.Cohorts[i].PolicyHash = "", ""
 	}
-	samePolicies := len(current.Policies) == 0 && len(manifest.Policies) == 0 || reflect.DeepEqual(current.Policies, manifest.Policies)
+	// SQL enumerates channels by name, while activation retains policy
+	// documents in publication order. Reordering identical heads must not
+	// invalidate in-flight executions or the replica's warm admission.
+	samePolicies := samePolicyHeads(current.Policies, manifest.Policies)
 	sameCohorts := len(currentCohorts) == 0 && len(manifest.Cohorts) == 0 || reflect.DeepEqual(currentCohorts, manifest.Cohorts)
 	if !samePolicies || !sameCohorts {
 		if _, err = c.config.Publisher.ReplaceCatalog(ctx, manifest.Policies, manifest.Cohorts, current.Generation); err != nil {
@@ -1165,4 +1448,25 @@ func validateRootPartition(ref artifactcohort.RootRef, namespace string) error {
 
 func sortCandidates(items []contract.Candidate) {
 	sort.Slice(items, func(i, j int) bool { return items[i].Root.URI < items[j].Root.URI })
+}
+
+func samePolicyHeads(left, right []authz.Document) bool {
+	if len(left) != len(right) {
+		return false
+	}
+	if reflect.DeepEqual(left, right) {
+		return true
+	}
+	byResource := make(map[authz.Resource]authz.Document, len(left))
+	for _, doc := range left {
+		byResource[doc.Resource] = doc
+	}
+	for _, doc := range right {
+		current, ok := byResource[doc.Resource]
+		if !ok || !reflect.DeepEqual(current, doc) {
+			return false
+		}
+		delete(byResource, doc.Resource)
+	}
+	return len(byResource) == 0
 }

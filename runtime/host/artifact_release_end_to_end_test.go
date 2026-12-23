@@ -39,6 +39,10 @@ func TestNamedReleaseMCPWindowFreshRowsAndRollback(t *testing.T) {
 }
 
 func testNamedReleaseMCPWindowFreshRowsAndRollback(t *testing.T, privateNamespace bool) {
+	runWindowReleaseFixture(t, privateNamespace, nil)
+}
+
+func runWindowReleaseFixture(t *testing.T, privateNamespace bool, matrix *releaseMatrix) {
 	f := newStockOAuthFixture(t)
 	ownerToken := f.token(t, f.private, "owner", []string{"publisher"}, time.Now().Add(time.Minute))
 	recipientToken := f.token(t, f.private, "recipient", []string{"release_reader"}, time.Now().Add(time.Minute))
@@ -83,6 +87,9 @@ func testNamedReleaseMCPWindowFreshRowsAndRollback(t *testing.T, privateNamespac
 		if privateNamespace {
 			privateDependencies = configurePrivateReleaseNamespace(ctx, t, host)
 		}
+		if matrix != nil && matrix.bounded {
+			prepareBoundedRecords(ctx, t, host)
+		}
 		manager, observed, err := host.componentRuntimeWithAuthority(ctx, component, false)
 		if err != nil {
 			t.Fatal(err)
@@ -101,6 +108,14 @@ func testNamedReleaseMCPWindowFreshRowsAndRollback(t *testing.T, privateNamespac
 		}
 		second = &artifactcohort.Artifact{Root: artifactcohort.RootRef{URI: first.Root.URI, Kind: "window", Version: 2, Hash: artifactcohort.Hash(payload)}, Payload: payload}
 		ownerOnly := authz.Document{Resource: authz.Resource{Tenant: "team", Kind: "component", ID: "records", Version: "1"}, Revision: 1, Policies: map[string]authz.Policy{"describe": {Mode: "protected", Rule: &authz.Rule{Kind: "subject", Value: "owner"}}, "execute": {Mode: "protected", Rule: &authz.Rule{Kind: "subject", Value: "owner"}}}}
+		if matrix != nil && matrix.direct {
+			access := authz.Policy{Mode: "protected", Rule: &authz.Rule{Kind: "role", Value: "studio_viewer"}}
+			ownerOnly.Policies = map[string]authz.Policy{"discover": access, "describe": access, "execute": access}
+			if matrix.bounded {
+				access.EntityType = "project"
+				ownerOnly.Policies["execute"] = access
+			}
+		}
 		store, err := authz.NewStaticStore([]authz.Document{ownerOnly})
 		if err != nil {
 			t.Fatal(err)
@@ -222,11 +237,25 @@ func testNamedReleaseMCPWindowFreshRowsAndRollback(t *testing.T, privateNamespac
 			AdmitAudience: sdkrelease.AudienceEvaluator(catalog.Publisher, f.provider, nil),
 			Notify:        func(ctx context.Context) { notifications.Add(1); catalog.NotifyListChanged(ctx) },
 		}
+		if matrix != nil {
+			matrix.prepare(ctx, t, host, component, ownerOnly, artifacts, &controllerConfig)
+		}
 		controller, err = sdkrelease.NewController(controllerConfig)
 		if err != nil {
 			t.Fatal(err)
 		}
 		host.config.ReleaseManagement = controller
+		if matrix != nil && matrix.direct {
+			host.config.ComponentReleases = func(context.Context, string) (*ComponentReleases, error) {
+				return &ComponentReleases{Namespace: "demo", Catalog: catalog, SelectRoot: func(ctx context.Context, uri string) (artifactcohort.RootRef, string, error) {
+					matrix.lookups.Add(1)
+					return controller.SelectRoot(ctx, uri)
+				}}, nil
+			}
+			if err := host.initComponentTools(ctx); err != nil {
+				t.Fatal(err)
+			}
+		}
 	}, verify: func(host *Service, address string) {
 		ctx := context.Background()
 		var token atomic.Value
@@ -256,7 +285,12 @@ func testNamedReleaseMCPWindowFreshRowsAndRollback(t *testing.T, privateNamespac
 		if _, err = client.Initialize(ctx); err != nil {
 			t.Fatal(err)
 		}
-		listener := artifactcohort.NewNotificationHandler(ctx, nil)
+		var listener *artifactcohort.NotificationHandler
+		if matrix != nil {
+			listener = artifactcohort.NewNotificationHandler(ctx, &matrix.events)
+		} else {
+			listener = artifactcohort.NewNotificationHandler(ctx, nil)
+		}
 		defer listener.Close()
 		stateful, err := streamable.New(ctx, "http://"+address+"/forge/mcp", streamable.WithHandler(mcpclient.NewHandler(listener)), streamable.WithHTTPClient(&http.Client{Transport: studioBearerTransport{token: &token}}), streamable.WithProtocolVersion(schema.LegacyProtocolVersion), streamable.WithRequestHeaderProvider(func(_ context.Context, body []byte, headers http.Header) error {
 			var request struct {
@@ -298,6 +332,10 @@ func testNamedReleaseMCPWindowFreshRowsAndRollback(t *testing.T, privateNamespac
 		}
 		if err = replica.Sync(ctx); err != nil {
 			t.Fatal(err)
+		}
+		if matrix != nil {
+			matrix.verify(ctx, t, host, f, client, replica, controller)
+			return
 		}
 		publish := func(artifact *artifactcohort.Artifact, expected uint64) contract.Result {
 			t.Helper()

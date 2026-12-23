@@ -3,11 +3,33 @@ package artifactrelease
 import (
 	"context"
 	"errors"
+	"sync"
 
 	"github.com/viant/authz"
 	"github.com/viant/forge/backend/artifactcohort"
 	contract "github.com/viant/forge/backend/artifactrelease"
 )
+
+type audienceCheckKey struct{}
+type audienceCheck struct {
+	publisher *artifactcohort.Publisher
+	once      sync.Once
+	facts     authz.Facts
+	err       error
+}
+
+type audienceFacts struct {
+	provider authz.Provider
+	check    *audienceCheck
+}
+
+func (f audienceFacts) Resolve(ctx context.Context) (authz.Facts, error) {
+	if err := ctx.Err(); err != nil {
+		return authz.Facts{}, err
+	}
+	f.check.once.Do(func() { f.check.facts, f.check.err = f.provider.Resolve(ctx) })
+	return f.check.facts, f.check.err
+}
 
 // AudienceEvaluator uses the same Authz engine and verified Facts provider as
 // ordinary producer policy checks. It examines only the derived cohort join
@@ -37,7 +59,11 @@ func AudienceEvaluator(publisher *artifactcohort.Publisher, provider authz.Provi
 		if !found {
 			return false, nil
 		}
-		service := &authz.Service{Store: store, Provider: provider, Decisions: decisions}
+		current := provider
+		if check, ok := ctx.Value(audienceCheckKey{}).(*audienceCheck); ok && check.publisher == publisher {
+			current = audienceFacts{provider: provider, check: check}
+		}
+		service := &authz.Service{Store: store, Provider: current, Decisions: decisions}
 		decision, _, revision, err := service.AuthorizeWithStatus(ctx, authz.Request{Resource: resource, Action: artifactcohort.PolicyAction})
 		if errors.Is(err, authz.ErrDenied) || errors.Is(err, authz.ErrIdentityDenied) {
 			return false, nil

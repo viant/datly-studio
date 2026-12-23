@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/require"
+	"github.com/viant/authz"
 	"github.com/viant/datly-studio/sdk/artifactrelease"
 	"github.com/viant/forge/backend/artifactcohort"
 	contract "github.com/viant/forge/backend/artifactrelease"
@@ -90,5 +91,26 @@ func TestArtifactReleaseToolsAreOptInAndUseTypedDTO(t *testing.T) {
 	artifactReleaseCapability(&capabilities)
 	if capabilities.Extensions[artifactReleaseCapabilityName]["schemaVersion"] != 1 {
 		t.Fatal("release capability missing")
+	}
+}
+
+func TestReleaseFailureKeepsTransportCategories(t *testing.T) {
+	for _, tc := range []struct {
+		cause  error
+		code   string
+		status int
+	}{
+		{context.Canceled, "canceled", 408}, {context.DeadlineExceeded, "deadline_exceeded", 504},
+		{authz.ErrIdentityDenied, "unauthorized", 401}, {authz.ErrDenied, "forbidden", 403},
+		{contract.ErrInvalid, "invalid", 400}, {contract.ErrConflict, "conflict", 409},
+		{&artifactrelease.PriorityConflict{Priority: 100}, "release_priority_conflict", 409},
+		{artifactcohort.ErrUnavailable, "release_unavailable", 503},
+	} {
+		result := releaseFailure(fmt.Errorf("internal detail: %w", tc.cause))
+		var wire map[string]any
+		require.NoError(t, json.Unmarshal([]byte(result.Content[0].(schema.TextContent).Text), &wire))
+		require.Equal(t, tc.code, wire["code"])
+		require.EqualValues(t, tc.status, wire["status"])
+		require.NotContains(t, wire["message"], "internal detail")
 	}
 }

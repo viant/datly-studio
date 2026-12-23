@@ -69,3 +69,12 @@ test('failed writes do not invalidate other windows',async()=>{
  const transport=managementWindowTransport(api,{dataSource:{save:{backend:{kind:'mcp_tool',method:'studio.sdk.connectors.update'}}}});
  await assert.rejects(()=>transport({dataSourceRef:'save'}),/write failed/);stop();
 });
+
+test('component access reads the selected namespace release inventory without forwarding an injected scope',async()=>{
+ const calls=[];
+ const api={callReleaseTool:async(...args)=>{calls.push(args);return {channels:[]}}};
+ const transport=managementWindowTransport(api,{dataSource:{releases:{backend:{kind:'mcp_tool',method:'releases/list'}}}});
+ await assert.rejects(()=>transport({dataSourceRef:'releases'}),/namespace/);
+ await transport({dataSourceRef:'releases',options:{inputParameters:{namespace:'demo',componentId:'reader',scope:'global',actor:'forged'}}});
+ assert.deepEqual(calls,[['releases/list',{namespace:'demo',componentId:'reader'}]]);
+});

@@ -74,6 +74,23 @@ func TestActiveSelectionsUsesOneGraphAndRejectsBrokenRelations(t *testing.T) {
 			require.Equal(t, bundle, result[0].Bundle)
 		})
 	}
+	t.Run("one named channel uses one scoped graph", func(t *testing.T) {
+		calls := 0
+		store, err := New(selectionInvoker(func(_ context.Context, request exec.ComponentRequest) (any, error) {
+			calls++
+			in := request.Input.(*snapshotview.Input)
+			require.Equal(t, scope.ID(), in.ScopeId)
+			require.True(t, in.Has.Name)
+			require.Equal(t, "next", in.Name)
+			return &snapshotview.Output{Data: []*snapshotview.ReleaseChannel{row("next")}}, nil
+		}), scope, func(context.Context) (string, error) { return "actor", nil })
+		require.NoError(t, err)
+		selected, err := store.NamedChannelSelections(t.Context(), "next")
+		require.NoError(t, err)
+		require.Len(t, selected, 1)
+		require.Equal(t, bundle, selected[0].Bundle)
+		require.Equal(t, 1, calls)
+	})
 	t.Run("unpublished channel stays in complete graph", func(t *testing.T) {
 		unpublished := row("unpublished")
 		unpublished.Revision = 0

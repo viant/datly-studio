@@ -33,6 +33,28 @@ export function managementWindowTransport(api, metadata, onOperationCompleted, o
     }
 
     if (source.backend?.kind !== 'mcp_tool' || typeof method !== 'string' || !method) throw new Error('Unsupported management datasource operation.');
+    // Keep every release operation on the existing, authenticated namespace
+    // transport. A metadata document cannot inject a host or select a caller.
+    if (typeof api.callReleaseTool === 'function' && ['releases/list','releases/candidates','releases/publish'].includes(method)) {
+      const input=options.inputParameters||{};
+      const {namespace,componentId}=input;
+      if (!namespace) throw new Error('Select a namespace to inspect releases.');
+      if(method==='releases/list'){
+        if(dataSourceRef==='workbench_revision_destinations')return api.callReleaseTool(method,{namespace,...(input.name ? {name:input.name} : {})});
+        if (typeof componentId !== 'string' || !componentId.trim()) throw new Error('Select a component to inspect releases.');
+        return api.callReleaseTool(method, {namespace,componentId});
+      }
+      if(method==='releases/candidates') {
+        const {uri,version}=input;
+        if(!uri||!Number.isSafeInteger(version)||version<1)throw new Error('Choose an exact revision.');
+        return api.callReleaseTool(method,{namespace,uri,version});
+      }
+      const {name,description,roots,policies,expectedRevision,scope,inactive}=input;
+      const result=await api.callReleaseTool(method,{namespace,name,description,roots,policies,expectedRevision,...(scope?{scope}:{}),...(inactive===true?{inactive}:{} )});
+      notifyManagementOperation(api,method,origin);
+      await onOperationCompleted?.(method,result);
+      return result;
+    }
     if (typeof api.invokeManagementTool === 'function') {
       const result = await api.invokeManagementTool(method, options.inputParameters || {}, {signal: options.signal});
       notifyManagementOperation(api, method.replace(/^studio\.sdk\./, ''), origin);

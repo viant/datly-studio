@@ -10,6 +10,7 @@ export default function ReleaseWorkspace({api, namespace, scope, initialChannel,
       return api.callReleaseTool(method,input);
     },
     listPolicies: () => api.listReleasePolicies(),
+    createNamedPolicy: api.createNamedPolicy?.bind(api),
   }),[api,namespace,scope]);
   return <ReleaseManager api={adapter} channelKey={{namespace,scope}} initialChannel={initialChannel} onEditInNamespace={onEditInNamespace}/>;
 }

@@ -45,9 +45,9 @@ func newStockOAuthFixture(t *testing.T) *stockOAuthFixture {
 	return &stockOAuthFixture{private: private, other: other, provider: provider}
 }
 
-func (f *stockOAuthFixture) token(t *testing.T, key ed25519.PrivateKey, subject string, roles []string, expires time.Time) string {
+func (f *stockOAuthFixture) token(t *testing.T, key ed25519.PrivateKey, subject string, roles []string, expires time.Time, entities ...authz.Entity) string {
 	t.Helper()
-	claims := oauth.Claims{RegisteredClaims: jwtv5.RegisteredClaims{Issuer: "https://fixture.identity", Audience: jwtv5.ClaimStrings{"forge-stock-test"}, Subject: subject,
+	claims := oauth.Claims{AllowedEntities: entities, RegisteredClaims: jwtv5.RegisteredClaims{Issuer: "https://fixture.identity", Audience: jwtv5.ClaimStrings{"forge-stock-test"}, Subject: subject,
 		ExpiresAt: jwtv5.NewNumericDate(expires), IssuedAt: jwtv5.NewNumericDate(time.Now().Add(-time.Second))}, AccountID: "21", Tenant: "team", Roles: roles, Exposures: []string{}}
 	token, err := jwtv5.NewWithClaims(jwtv5.SigningMethodEdDSA, claims).SignedString(key)
 	if err != nil {
