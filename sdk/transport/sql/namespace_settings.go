@@ -42,6 +42,9 @@ func (t *Transport) namespaceSettings(ctx context.Context, operation string, inp
 		if namespace.ETag != in.Input.ETag {
 			return &sdk.Error{Code: sdk.ErrorConflict, Message: "namespace etag does not match"}
 		}
+		if err = t.Reporting.ValidateChange(namespace.Name, in.Input.Settings.Reporting, in.Input.RemoveKeys); err != nil {
+			return invalid(err)
+		}
 		if err = t.Predicates.ValidateSecuritySettings(in.Input.Settings.Security); err != nil {
 			return invalid(err)
 		}
@@ -66,5 +69,9 @@ func (t *Transport) namespaceSettings(ctx context.Context, operation string, inp
 	if err != nil {
 		return err
 	}
-	return assign(output, &sdk.NamespaceSettingsResult{CanEdit: canEdit, Settings: value, ETag: namespace.ETag})
+	fixed, managed := t.Reporting.Managed[namespace.Name]
+	if managed {
+		value.Reporting = &fixed
+	}
+	return assign(output, &sdk.NamespaceSettingsResult{ReportingManaged: managed, CanEdit: canEdit, Settings: value, ETag: namespace.ETag})
 }

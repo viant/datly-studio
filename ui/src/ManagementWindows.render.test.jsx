@@ -20,7 +20,10 @@ for(const [screenName,openButton,nameLabel,titleLabel] of [['connectors','New co
    await user.click(screen.getByRole('button',{name:'Expand Advanced configuration',exact:true}));
    await user.click(screen.getByLabelText('YAML configuration (Driver / DSN / Secret.URL / Secret.Key)',{exact:true}));await user.paste('Driver: mysql\nDSN: "${Username}:${Password}@tcp(127.0.0.1:3306)/example"\nSecret:\n  URL: file:///tmp/mysql.enc\n  Key: blowfish://default');
    await user.click(screen.getByRole('button',{name:'Apply YAML',exact:true}));
-  } else await user.click(screen.getByLabelText('Expose MCP',{exact:true}));
+  } else {
+   await user.click(screen.getByRole('tab',{name:'MCP exposure'}));
+   await user.click(screen.getByLabelText('Expose MCP',{exact:true}));
+  }
   await user.click(screen.getByRole('button',{name:'Save',exact:true}));
   const prefix=screenName==='connectors'?'connector':'namespace';await waitFor(()=>expect(calls.some(request=>request.dataSourceRef===prefix+'_create')).toBe(true));
   const input=calls.find(request=>request.dataSourceRef===prefix+'_create').options.inputParameters;

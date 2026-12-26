@@ -33,16 +33,21 @@ type ComponentReleases struct {
 }
 
 type componentTools struct {
-	service     *Service
-	owner       *ComponentReleases
-	unsubscribe func()
-	refreshMu   sync.Mutex
-	mu          sync.RWMutex
-	active      *componentToolGeneration
-	closed      bool
-	failure     error
+	service        *Service
+	owner          *ComponentReleases
+	unsubscribe    func()
+	refreshMu      sync.Mutex
+	mu             sync.RWMutex
+	active         *componentToolGeneration
+	closed         bool
+	failure        error
+	reportsBlocked bool
 }
 type componentToolGeneration struct {
+	host           *Service
+	baseReports    *reportBuild
+	releaseReports map[artifactcohort.RootRef]*reportBuild
+	reports        reportIndex
 	*mcp.Service
 	registry            *protocol.Registry
 	owner               *ComponentReleases
@@ -53,14 +58,19 @@ type componentToolGeneration struct {
 }
 
 func (s *Service) initComponentTools(ctx context.Context) error {
-	if s.config.ComponentReleases == nil || s.config.NamespaceID == "" {
+	if s.config.NamespaceID == "" {
 		return nil
 	}
-	owner, err := s.config.ComponentReleases(ctx, s.config.NamespaceID)
+	var owner *ComponentReleases
+	var err error
+	if s.config.ComponentReleases != nil {
+		owner, err = s.config.ComponentReleases(ctx, s.config.NamespaceID)
+	}
 	if err != nil {
 		return err
 	}
 	if owner == nil {
+		s.componentTools = &componentTools{service: s, unsubscribe: func() {}}
 		return nil
 	}
 	if owner.Namespace == "" || owner.Catalog == nil || owner.Catalog.Publisher == nil || owner.SelectRoot == nil || s.resourceAccess == nil {
@@ -76,7 +86,7 @@ func (p *componentTools) Notify(ctx context.Context, event *jsonrpc.Notification
 	if event == nil || event.Method != artifactcohort.NotificationListChanged {
 		return nil
 	}
-	err := p.refresh(ctx, false)
+	err := p.refresh(ctx, nil)
 	if err != nil {
 		slog.ErrorContext(ctx, "component publication refresh failed", "namespace", p.owner.Namespace, "errorType", fmt.Sprintf("%T", err))
 	}
@@ -113,7 +123,7 @@ func (g *componentToolGeneration) retire(ctx context.Context, next *componentToo
 
 // Preparation runs on generation load and existing catalog notifications.
 // Reusing a pin after an audience-only edit never retains a caller or decision.
-func (p *componentTools) refresh(ctx context.Context, baseChanged bool) (err error) {
+func (p *componentTools) refresh(ctx context.Context, reports *reportBuild) (err error) {
 	if p == nil {
 		return nil
 	}
@@ -125,7 +135,14 @@ func (p *componentTools) refresh(ctx context.Context, baseChanged bool) (err err
 	p.mu.RLock()
 	old := p.active
 	p.mu.RUnlock()
-	next := &componentToolGeneration{owner: p.owner, versions: map[artifactcohort.RootRef]*application.Manager{}, byName: map[string]string{}}
+	baseChanged := reports != nil
+	if !baseChanged {
+		if old == nil {
+			return nil
+		}
+		reports = old.baseReports
+	}
+	next := &componentToolGeneration{host: p.service, baseReports: reports, releaseReports: map[artifactcohort.RootRef]*reportBuild{}, owner: p.owner, versions: map[artifactcohort.RootRef]*application.Manager{}, byName: map[string]string{}}
 	defer func() {
 		p.mu.Lock()
 		p.failure = err
@@ -135,6 +152,9 @@ func (p *componentTools) refresh(ctx context.Context, baseChanged bool) (err err
 			return
 		}
 		p.active = next
+		if baseChanged {
+			p.reportsBlocked = false
+		}
 		p.mu.Unlock()
 		err = old.retire(ctx, next)
 	}()
@@ -145,6 +165,9 @@ func (p *componentTools) refresh(ctx context.Context, baseChanged bool) (err err
 	var ok bool
 	if next.Service, ok = base.(*mcp.Service); !ok {
 		return fmt.Errorf("native component catalog required")
+	}
+	if p.owner == nil {
+		return next.compose(ctx)
 	}
 	manifest, err := p.owner.Catalog.Discover(ctx)
 	if err != nil {
@@ -159,6 +182,7 @@ func (p *componentTools) refresh(ctx context.Context, baseChanged bool) (err err
 			}
 			if !baseChanged && old != nil && old.versions[ref] != nil {
 				next.versions[ref] = old.versions[ref]
+				next.releaseReports[ref] = old.releaseReports[ref]
 				continue
 			}
 			artifact, e := p.owner.Catalog.Publisher.Get(ref)
@@ -173,7 +197,9 @@ func (p *componentTools) refresh(ctx context.Context, baseChanged bool) (err err
 			if e != nil || uri != ref.URI || pin.NamespaceID != p.service.config.NamespaceID || pin.Version < 1 || uint64(pin.Version) != ref.Version {
 				return contract.ErrInvalid
 			}
-			manager, e := p.service.prepareComponentVersion(ctx, pin)
+			version := &reportBuild{config: reports.config, namespace: reports.namespace}
+			manager, e := p.service.prepareComponentVersion(ctx, pin, version)
+			next.releaseReports[ref] = version
 			if e != nil {
 				return fmt.Errorf("prepare released component v%d: %w", ref.Version, e)
 			}
@@ -183,7 +209,7 @@ func (p *componentTools) refresh(ctx context.Context, baseChanged bool) (err err
 	return next.compose(ctx)
 }
 
-func (s *Service) prepareComponentVersion(ctx context.Context, pin release.ComponentRevision) (*application.Manager, error) {
+func (s *Service) prepareComponentVersion(ctx context.Context, pin release.ComponentRevision, reporting *reportBuild) (*application.Manager, error) {
 	source, err := s.exactDefinition(ctx, pin.ComponentID, pin.Version)
 	if err != nil {
 		return nil, err
@@ -200,10 +226,14 @@ func (s *Service) prepareComponentVersion(ctx context.Context, pin release.Compo
 		return nil, err
 	}
 	err = manager.Reload(ctx, application.Request{Revision: uint64(pin.Version), Compile: func(ctx context.Context, seed *typecatalog.Catalog) (*application.Build, error) {
-		build, e := s.compileDefinitions(ctx, seed, []definition{source})
+		if reporting == nil {
+			reporting = &reportBuild{}
+		}
+		build, e := s.compileDefinitions(ctx, seed, []definition{source}, reporting.capture)
 		if e != nil {
 			return nil, e
 		}
+
 		ref := ComponentReference{Kind: "dynamic", ID: pin.ComponentID, Revision: strconv.Itoa(pin.Version)}
 		for _, component := range build.Components {
 			if component.Component != nil && len(component.Component.Routes) > 0 {
@@ -219,6 +249,9 @@ func (s *Service) prepareComponentVersion(ctx context.Context, pin release.Compo
 				e = errors.Join(e, build.Shutdown(context.WithoutCancel(ctx)))
 			}
 			return nil, e
+		}
+		if e = reporting.prepare(ctx, manager, build); e != nil {
+			return nil, errors.Join(e, build.Shutdown(context.WithoutCancel(ctx)))
 		}
 		return build, nil
 	}})
@@ -243,7 +276,7 @@ func componentIdentity(tool schema.Tool) (mcp.ToolSourceIdentity, bool) {
 }
 func (g *componentToolGeneration) compose(ctx context.Context) error {
 	base := g.Service.Registry()
-	if len(g.versions) == 0 {
+	if len(g.versions) == 0 && !g.baseReports.config.Enabled {
 		g.registry = base
 		return nil
 	}
@@ -261,8 +294,11 @@ func (g *componentToolGeneration) compose(ctx context.Context) error {
 	for ref := range g.versions {
 		families[ref.URI] = true
 	}
+	if err := g.indexReports(families); err != nil {
+		return err
+	}
 	base.ToolRegistry.Range(func(name string, entry *protocol.ToolEntry) bool {
-		if identity, ok := componentIdentity(entry.Metadata); ok {
+		if identity, ok := componentIdentity(entry.Metadata); ok && g.owner != nil {
 			uri, err := release.ComponentURI(g.owner.Namespace, identity.ReportID)
 			if err == nil && families[uri] {
 				return true
@@ -300,12 +336,12 @@ func (g *componentToolGeneration) compose(ctx context.Context) error {
 			g.byName[name] = uri
 			registry.RegisterTool(&protocol.ToolEntry{Metadata: schema.Tool{Name: name}, Handler: g.call})
 		}
-		if !found {
+		if !found && len(g.releaseReports[ref].sources) == 0 {
 			return fmt.Errorf("released component declares no MCP tool: %w", contract.ErrInvalid)
 		}
 	}
 	g.registry = registry
-	return nil
+	return g.composeReporting()
 }
 func (g *componentToolGeneration) Registry() *protocol.Registry { return g.registry }
 
@@ -377,6 +413,9 @@ func (g *componentToolGeneration) resolve(ctx context.Context, name string) (con
 	return pinned, native, entry, nil
 }
 func (g *componentToolGeneration) AuthorizeCatalogTool(ctx context.Context, name, action string) error {
+	if g.reports.tools[name] {
+		return g.reportAccess(ctx)
+	}
 	if g.byName[name] == "" {
 		return g.Service.AuthorizeCatalogTool(ctx, name, action)
 	}
@@ -388,6 +427,9 @@ func (g *componentToolGeneration) AuthorizeCatalogTool(ctx context.Context, name
 	return s.AuthorizeCatalogTool(pinned, name, action)
 }
 func (g *componentToolGeneration) DescribeTool(ctx context.Context, tool schema.Tool) (schema.Tool, bool, error) {
+	if g.reports.tools[tool.Name] {
+		return tool, true, nil
+	}
 	if g.byName[tool.Name] == "" {
 		return g.Service.DescribeTool(ctx, tool)
 	}
@@ -433,14 +475,14 @@ func (s *namespaceRuntimeSource) PinOwned(ctx context.Context) (context.Context,
 	p.mu.RLock()
 	active, failure := p.active, p.failure
 	p.mu.RUnlock()
-	if failure != nil || active == nil || active.Service != base || p.owner.Catalog.Publisher.Generation() != active.publisherGeneration {
+	if failure != nil || active == nil || active.Service != base || (p.owner != nil && p.owner.Catalog.Publisher.Generation() != active.publisherGeneration) {
 		server.Release(pinned)
 		if failure == nil {
 			failure = artifactcohort.ErrUnavailable
 		}
 		return ctx, nil, failure
 	}
-	if len(active.versions) == 0 {
+	if len(active.versions) == 0 && len(active.reports.tools) == 0 {
 		return pinned, base, nil
 	}
 	return context.WithValue(pinned, releaseLookupKey{}, &releaseLookups{generation: active}), active, nil

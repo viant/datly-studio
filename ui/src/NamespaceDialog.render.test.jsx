@@ -103,3 +103,28 @@ test('ordinary namespace owner cannot mutate policy settings in the UI',async()=
  const user=userEvent.setup();mount({settings:{settings:{},etag:3,canEdit:false}});await user.click(await screen.findByRole('button',{name:'Security and resource limits',exact:true}));await screen.findByRole('dialog',{name:'Namespace security and resource limits'});
  expect(screen.queryByRole('button',{name:'Save limits and security',exact:true})).toBeNull();expect(screen.queryByRole('button',{name:'Add package',exact:true})).toBeNull();
 });
+
+test('Reporting loads and updates only local reporting at the reviewed namespace revision',async()=>{
+ const user=userEvent.setup(),api=mount();await edit(user);
+ await user.click(screen.getByRole('tab',{name:'MCP exposure'}));
+ expect(await screen.findByLabelText('Expose MCP')).toBeTruthy();
+ await user.click(screen.getByRole('tab',{name:'Reporting'}));
+ const input=await screen.findByLabelText('Internal reader handler (Go package and struct)');
+ await waitFor(()=>expect(input.value).toMatch(/reporting.DefaultHandler$/));
+ await user.click(screen.getByLabelText('Enable internal reader reporting'));
+ await user.type(screen.getByLabelText('Namespace tool prefix'),'ops_');
+ const run=screen.getByLabelText('Run report',{exact:true});
+ await user.clear(run);await user.type(run,'ops_run_now');
+ await waitFor(()=>expect(screen.getByLabelText('Report tool preview').value).toBe('ops_list_reports · ops_describe_report · ops_run_now'));
+ await user.click(screen.getByRole('button',{name:'Save',exact:true}));
+ await waitFor(()=>expect(api.fetchMCPDataSource.mock.calls.filter(([source])=>source.backend.method==='studio.sdk.namespaces.settings_update').map(([,body])=>body)).toEqual([{name:original.name,input:{etag:3,settings:{reporting:{enabled:true,toolPrefix:'ops_',handler:'',tools:{list:'list_reports',describe:'describe_report',run:'ops_run_now'}}}}}]));
+ expect(api.fetchMCPDataSource.mock.calls.some(([s])=>s.backend.method==='studio.sdk.namespaces.update')).toBe(false);
+});
+test('Deployment-managed reporting remains read-only',async()=>{
+ const user=userEvent.setup(),api=mount({settings:{canEdit:true,etag:3,reportingManaged:true,settings:{reporting:{enabled:true,handler:'example.org/app/reports.Handler'}}}});
+ await edit(user);await user.click(screen.getByRole('tab',{name:'Reporting'}));
+ const input=await screen.findByLabelText('Internal reader handler (Go package and struct)');
+ await waitFor(()=>expect(input.value).toBe('example.org/app/reports.Handler'));
+ expect(input.readOnly||input.disabled).toBe(true);
+ expect(api.fetchMCPDataSource.mock.calls.some(([s])=>s.backend.method==='studio.sdk.namespaces.settings_update')).toBe(false);
+});

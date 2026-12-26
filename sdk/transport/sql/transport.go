@@ -14,6 +14,7 @@ import (
 	"github.com/viant/datly-studio/internal/connectorkey"
 	"github.com/viant/datly-studio/internal/predicatepolicy"
 	"github.com/viant/datly-studio/internal/settingstore"
+	"github.com/viant/datly-studio/runtime/reporting"
 	resourcecheckstore "github.com/viant/datly-studio/studio/report_versions/store_resource_check"
 	"github.com/viant/datly-studio/studio/settings"
 	"reflect"
@@ -171,6 +172,7 @@ type CandidateContractInspector interface {
 }
 
 type Transport struct {
+	Reporting reporting.Config `yaml:"-" json:"-"`
 	// ReaderCaches is trusted host configuration, never operation input. Only
 	// enabled storage map keys are advertised to the native Reader Builder.
 	ReaderCaches map[string]*spec.CacheSettings

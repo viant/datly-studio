@@ -77,9 +77,10 @@ type NamespacePage struct {
 }
 
 type NamespaceSettingsResult struct {
-	CanEdit  bool                `json:"canEdit"`
-	Settings *settings.Namespace `json:"settings"`
-	ETag     int64               `json:"etag"`
+	ReportingManaged bool                `json:"reportingManaged,omitempty"`
+	CanEdit          bool                `json:"canEdit"`
+	Settings         *settings.Namespace `json:"settings"`
+	ETag             int64               `json:"etag"`
 }
 type UpdateNamespaceSettingsInput struct {
 	RemoveKeys []string           `json:"removeKeys,omitempty"`

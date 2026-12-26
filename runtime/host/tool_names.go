@@ -11,6 +11,7 @@ import (
 // MCPToolNames changes only the published tool's owner prefix. Verified subject,
 // component identity, package names, route targets and access policy stay intact.
 type MCPToolNames struct {
+	prefix               string
 	RemoveSubjectPhrases []string `yaml:"RemoveSubjectPhrases"`
 }
 
@@ -36,7 +37,7 @@ func (c MCPToolNames) toolName(name string) (string, error) {
 }
 
 func (c MCPToolNames) registrations(source []*registry.RegisteredComponent) ([]*registry.RegisteredComponent, error) {
-	if len(c.RemoveSubjectPhrases) == 0 {
+	if len(c.RemoveSubjectPhrases) == 0 && c.prefix == "" {
 		return source, nil
 	}
 	result := make([]*registry.RegisteredComponent, len(source))
@@ -60,6 +61,9 @@ func (c MCPToolNames) registrations(source []*registry.RegisteredComponent) ([]*
 				name, err := c.toolName(exposure.Name)
 				if err != nil {
 					return nil, err
+				}
+				if !strings.HasPrefix(name, c.prefix) {
+					name = c.prefix + name
 				}
 				key := strings.ToLower(name)
 				if names[key] {

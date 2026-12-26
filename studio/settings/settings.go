@@ -29,6 +29,7 @@ type ResourceLimits struct {
 }
 
 type Namespace struct {
+	Reporting      *Reporting      `json:"reporting,omitempty"`
 	Security       *Security       `json:"security,omitempty"`
 	ResourceLimits *ResourceLimits `json:"resourceLimits,omitempty"`
 }
@@ -37,6 +38,8 @@ type Namespace struct {
 func Decode(key string, data json.RawMessage) (any, error) {
 	var value any
 	switch key {
+	case ReportingKey:
+		value = &Reporting{}
 	case SecurityKey:
 		value = &Security{}
 	case ResourceLimitsKey:
@@ -56,6 +59,10 @@ func Decode(key string, data json.RawMessage) (any, error) {
 		return nil, fmt.Errorf("setting must contain exactly one JSON value")
 	}
 	switch v := value.(type) {
+	case *Reporting:
+		if err := v.Validate(); err != nil {
+			return nil, err
+		}
 	case *Security:
 		seen := map[string]bool{}
 		for _, p := range v.PredicatePackages {

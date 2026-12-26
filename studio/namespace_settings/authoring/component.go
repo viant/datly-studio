@@ -40,9 +40,10 @@ type Input struct {
 	Input *Options           `parameter:"Input,kind=body,in=input,dataType=*Options" json:"input,omitempty"`
 }
 type Output struct {
-	CanEdit  bool                `parameter:"CanEdit,kind=output,in=body,dataType=bool" json:"canEdit"`
-	Settings *settings.Namespace `parameter:"Settings,kind=output,in=body,dataType=*settings.Namespace" json:"settings"`
-	ETag     int64               `parameter:"ETag,kind=output,in=body,dataType=int64" json:"etag"`
+	ReportingManaged bool                `parameter:"ReportingManaged,kind=output,in=body,dataType=bool" json:"reportingManaged,omitempty"`
+	CanEdit          bool                `parameter:"CanEdit,kind=output,in=body,dataType=bool" json:"canEdit"`
+	Settings         *settings.Namespace `parameter:"Settings,kind=output,in=body,dataType=*settings.Namespace" json:"settings"`
+	ETag             int64               `parameter:"ETag,kind=output,in=body,dataType=int64" json:"etag"`
 }
 type GetComponent struct {
 	Contract xdatly.Component[Input, Output] `component:"settings_get,path=/v1/studio/sdk/namespaces.settings_get,method=POST,connector=studio,handler=NewGet" mcp:"[{\"kind\":\"tool\",\"name\":\"studio.sdk.namespaces.settings_get\",\"description\":\"Read namespace security and resource settings\"}]" caseFormat:"lc"`
@@ -148,11 +149,21 @@ func (h *handler) Exec(ctx context.Context, session xhandler.Session, input *Inp
 			return err
 		}
 		switch v := decoded.(type) {
+		case *settings.Reporting:
+			output.Settings.Reporting = v
 		case *settings.Security:
 			output.Settings.Security = v
 		case *settings.ResourceLimits:
 			output.Settings.ResourceLimits = v
 		}
+	}
+	authoring, err := host.AuthoringFromContext(ctx)
+	if err != nil {
+		return err
+	}
+	if fixed, ok := authoring.Reporting.Managed[namespace.Name]; ok {
+		output.ReportingManaged = true
+		output.Settings.Reporting = &fixed
 	}
 	if h.write {
 		if input.Input == nil || input.Input.ETag <= 0 {
@@ -161,9 +172,8 @@ func (h *handler) Exec(ctx context.Context, session xhandler.Session, input *Inp
 		if input.Input.ETag != namespace.Etag {
 			return public(409, "namespace etag does not match")
 		}
-		authoring, err := host.AuthoringFromContext(ctx)
-		if err != nil {
-			return err
+		if err = authoring.Reporting.ValidateChange(namespace.Name, input.Input.Settings.Reporting, input.Input.RemoveKeys); err != nil {
+			return public(400, err.Error())
 		}
 		if err = authoring.ValidateSecuritySettings(input.Input.Settings.Security); err != nil {
 			return public(400, err.Error())
@@ -190,6 +200,9 @@ func (h *handler) Exec(ctx context.Context, session xhandler.Session, input *Inp
 		}
 		output.ETag++
 		for _, key := range input.Input.RemoveKeys {
+			if key == settings.ReportingKey {
+				output.Settings.Reporting = nil
+			}
 			if key == settings.SecurityKey {
 				output.Settings.Security = nil
 			}
@@ -199,6 +212,9 @@ func (h *handler) Exec(ctx context.Context, session xhandler.Session, input *Inp
 		}
 		// Child writes remain buffered until the owning invocation commits. Shape the
 		// response from the authorized snapshot and explicit patch, never a stale reread.
+		if input.Input.Settings.Reporting != nil {
+			output.Settings.Reporting = input.Input.Settings.Reporting
+		}
 		if input.Input.Settings.Security != nil {
 			output.Settings.Security = input.Input.Settings.Security
 		}

@@ -266,122 +266,193 @@ window:
           equals: true
       content:
         id: namespace-form
-        items:
-          - id: name
-            label: Namespace
-            dataField: name
-            type: text
-            readOnlyWhen:
-              selector: editing
-              when: true
-          - id: title
-            label: Display title
-            dataField: title
-            readOnlyWhen:
-              selector: canManage
-              equals: false
-            type: text
-          - id: description
-            label: Description
-            dataField: description
-            readOnlyWhen:
-              selector: canManage
-              equals: false
-            type: textarea
-          - id: visibility
-            label: Visibility
-            dataField: visibility
-            readOnlyWhen:
-              selector: canManage
-              equals: false
-            type: select
-            options:
-              - value: private
-                label: Private
-              - value: public
-                label: Public
-          - id: allowedRoles
-            label: Viewer roles
-            dataField: viewerRoleRows
-            readOnlyWhen:
-              selector: canManage
-              equals: false
-            widget: arrayFields
-            scope: form
-            properties:
-              rowLabel: Viewer role
-              addLabel: Add viewer role
-              removeLabel: Remove viewer role
-              newRow: {role: ''}
-              fields:
-                - field: role
-                  label: Viewer role
-                  type: text
-          - id: managerRoles
-            label: Manager roles
-            dataField: managerRoleRows
-            readOnlyWhen:
-              selector: canManage
-              equals: false
-            widget: arrayFields
-            scope: form
-            properties:
-              rowLabel: Manager role
-              addLabel: Add manager role
-              removeLabel: Remove manager role
-              newRow: {role: ''}
-              fields:
-                - field: role
-                  label: Manager role
-                  type: text
-          - id: auditViewerRoles
-            label: Audit viewer roles
-            dataField: auditViewerRoleRows
-            readOnlyWhen:
-              selector: canManage
-              equals: false
-            widget: arrayFields
-            scope: form
-            properties:
-              rowLabel: Audit viewer role
-              addLabel: Add audit viewer role
-              removeLabel: Remove audit viewer role
-              newRow: {role: ''}
-              fields:
-                - field: role
-                  label: Audit viewer role
-                  type: text
-          - id: status
-            label: Status
-            dataField: status
-            readOnlyWhen:
-              selector: canManage
-              equals: false
-            type: select
-            options:
-              - value: active
-                label: Active
-              - value: archived
-                label: Archived
-          - id: mcpEnabled
-            label: Expose MCP
-            dataField: mcpEnabled
-            readOnlyWhen:
-              selector: canManage
-              equals: false
-            type: checkbox
-          - id: mcpPort
-            label: MCP port (0 selects automatically)
-            dataField: mcpPort
-            readOnlyWhen:
-              selector: canManage
-              equals: false
-            type: number
-          - id: outcome
-            label: Outcome
-            dataField: outcome
-            type: textarea
-            readOnly: true
+        containers:
+          - id: namespace-sections
+            tabs:
+              defaultSelectedTabId: namespace-general
+              mountPolicy: visited
+            on:
+              - event: onTabChange
+                handler: management.namespaceTab
+            containers:
+              - id: namespace-general
+                title: General
+                dataSourceRef: namespace_draft
+                fetchData: false
+                items:
+                  - id: name
+                    label: Namespace
+                    dataField: name
+                    type: text
+                    readOnlyWhen:
+                      selector: editing
+                      when: true
+                  - id: title
+                    label: Display title
+                    dataField: title
+                    readOnlyWhen:
+                      selector: canManage
+                      equals: false
+                    type: text
+                  - id: description
+                    label: Description
+                    dataField: description
+                    readOnlyWhen:
+                      selector: canManage
+                      equals: false
+                    type: textarea
+                  - id: visibility
+                    label: Visibility
+                    dataField: visibility
+                    readOnlyWhen:
+                      selector: canManage
+                      equals: false
+                    type: select
+                    options:
+                      - value: private
+                        label: Private
+                      - value: public
+                        label: Public
+                  - id: allowedRoles
+                    label: Viewer roles
+                    dataField: viewerRoleRows
+                    readOnlyWhen:
+                      selector: canManage
+                      equals: false
+                    widget: arrayFields
+                    scope: form
+                    properties:
+                      rowLabel: Viewer role
+                      addLabel: Add viewer role
+                      removeLabel: Remove viewer role
+                      newRow: {role: ''}
+                      fields:
+                        - field: role
+                          label: Viewer role
+                          type: text
+                  - id: managerRoles
+                    label: Manager roles
+                    dataField: managerRoleRows
+                    readOnlyWhen:
+                      selector: canManage
+                      equals: false
+                    widget: arrayFields
+                    scope: form
+                    properties:
+                      rowLabel: Manager role
+                      addLabel: Add manager role
+                      removeLabel: Remove manager role
+                      newRow: {role: ''}
+                      fields:
+                        - field: role
+                          label: Manager role
+                          type: text
+                  - id: auditViewerRoles
+                    label: Audit viewer roles
+                    dataField: auditViewerRoleRows
+                    readOnlyWhen:
+                      selector: canManage
+                      equals: false
+                    widget: arrayFields
+                    scope: form
+                    properties:
+                      rowLabel: Audit viewer role
+                      addLabel: Add audit viewer role
+                      removeLabel: Remove audit viewer role
+                      newRow: {role: ''}
+                      fields:
+                        - field: role
+                          label: Audit viewer role
+                          type: text
+                  - id: status
+                    label: Status
+                    dataField: status
+                    readOnlyWhen:
+                      selector: canManage
+                      equals: false
+                    type: select
+                    options:
+                      - value: active
+                        label: Active
+                      - value: archived
+                        label: Archived
+              - id: namespace-mcp
+                title: MCP exposure
+                dataSourceRef: namespace_draft
+                fetchData: false
+                items:
+                  - id: mcpEnabled
+                    label: Expose MCP
+                    dataField: mcpEnabled
+                    readOnlyWhen:
+                      selector: canManage
+                      equals: false
+                    type: checkbox
+                  - id: mcpPort
+                    label: MCP port (0 selects automatically)
+                    dataField: mcpPort
+                    readOnlyWhen:
+                      selector: canManage
+                      equals: false
+                    type: number
+              - id: namespace-reporting
+                title: Reporting
+                dataSourceRef: namespace_draft
+                fetchData: false
+                items:
+                  - id: reportStatus
+                    label: Reader eligibility
+                    dataField: reportStatus
+                    type: textarea
+                    readOnly: true
+                  - id: reportEnabled
+                    label: Enable internal reader reporting
+                    dataField: reportEnabled
+                    type: checkbox
+                    readOnlyWhen: {selector: editReports, notEquals: true}
+                  - id: reportHandler
+                    label: Internal reader handler (Go package and struct)
+                    dataField: reportHandler
+                    type: text
+                    readOnlyWhen: {selector: editReports, notEquals: true}
+                  - id: reportPrefix
+                    label: Namespace tool prefix
+                    dataField: reportPrefix
+                    type: text
+                    readOnlyWhen: {selector: editReports, notEquals: true}
+                    on: [{event: onChange, handler: management.reportPreview}]
+                  - id: reportList
+                    label: List reports
+                    dataField: reportList
+                    type: text
+                    readOnlyWhen: {selector: editReports, notEquals: true}
+                    on: [{event: onChange, handler: management.reportPreview}]
+                  - id: reportDescribe
+                    label: Describe report
+                    dataField: reportDescribe
+                    type: text
+                    readOnlyWhen: {selector: editReports, notEquals: true}
+                    on: [{event: onChange, handler: management.reportPreview}]
+                  - id: reportRun
+                    label: Run report
+                    dataField: reportRun
+                    type: text
+                    readOnlyWhen: {selector: editReports, notEquals: true}
+                    on: [{event: onChange, handler: management.reportPreview}]
+                  - id: reportNames
+                    label: Report tool preview
+                    dataField: reportNames
+                    type: textarea
+                    readOnly: true
+          - id: namespace-outcome
+            dataSourceRef: namespace_draft
+            fetchData: false
+            items:
+              - id: outcome
+                label: Outcome
+                dataField: outcome
+                type: textarea
+                readOnly: true
       actions:
         - id: reload
           label: Reload saved revision
@@ -392,7 +463,7 @@ window:
           label: Save
           close: true
           visibleWhen:
-            selector: canManage
+            selector: saveVisible
             notEquals: false
           disabledWhen:
             selector: pending

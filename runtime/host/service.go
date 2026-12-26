@@ -220,27 +220,33 @@ func (s *Service) reload(ctx context.Context, candidate *int64) error {
 	s.reloadMu.Lock()
 	defer s.reloadMu.Unlock()
 	var failures []sdk.Diagnostic
+	var reports reportBuild
 	revision := s.manager.Revision() + 1
 	if candidate != nil && *candidate > 0 && uint64(*candidate) > revision {
 		revision = uint64(*candidate)
 	}
 	err := s.manager.Reload(ctx, application.Request{Revision: revision, Compile: func(ctx context.Context, seed *typecatalog.Catalog) (*application.Build, error) {
-		return s.compileObserved(ctx, seed, candidate, &failures)
+		return s.compileObserved(ctx, seed, candidate, &failures, &reports)
 	}})
 	if err == nil {
 		s.diagnosticMu.Lock()
 		s.readerDiagnostics = failures
 		s.diagnosticMu.Unlock()
-		err = s.componentTools.refresh(ctx, true)
+		err = s.componentTools.refresh(ctx, &reports)
+	} else if candidate == nil && s.componentTools != nil {
+		// A failed refresh must never keep serving previously enabled reports.
+		s.componentTools.mu.Lock()
+		s.componentTools.reportsBlocked = true
+		s.componentTools.mu.Unlock()
 	}
 	return err
 }
 
 func (s *Service) compile(ctx context.Context, seed *typecatalog.Catalog, candidate *int64) (*application.Build, error) {
-	return s.compileObserved(ctx, seed, candidate, nil)
+	return s.compileObserved(ctx, seed, candidate, nil, nil)
 }
 
-func (s *Service) compileObserved(ctx context.Context, seed *typecatalog.Catalog, candidate *int64, failures *[]sdk.Diagnostic) (*application.Build, error) {
+func (s *Service) compileObserved(ctx context.Context, seed *typecatalog.Catalog, candidate *int64, failures *[]sdk.Diagnostic, reports *reportBuild) (*application.Build, error) {
 	definitions, err := s.definitions(ctx, candidate)
 	if err != nil {
 		return nil, err
@@ -257,11 +263,27 @@ func (s *Service) compileObserved(ctx context.Context, seed *typecatalog.Catalog
 			slog.WarnContext(ctx, "Studio discovery policy index preparation failed", "namespaceId", s.config.NamespaceID, "error", prepareErr)
 		}
 	}
-	build, err := s.compileDefinitionsObserved(ctx, seed, definitions, failures)
+	var inspectors []func(definition, *registry.RegisteredComponent, *studiors.Loaded) error
+	if reports != nil && s.componentTools != nil {
+		if err = s.reportingSettings(ctx, definitions, reports); err != nil {
+			return nil, err
+		}
+		inspectors = append(inspectors, reports.capture)
+	}
+	build, err := s.compileDefinitionsObserved(ctx, seed, definitions, failures, inspectors...)
 	if err != nil {
 		return nil, err
 	}
-	return s.extendNamespaceBuild(ctx, build)
+	build, err = s.extendNamespaceBuild(ctx, build)
+	if err != nil {
+		return nil, err
+	}
+	if reports != nil && s.componentTools != nil {
+		if err = reports.prepare(ctx, s.manager, build); err != nil {
+			return nil, errors.Join(err, build.Shutdown(context.WithoutCancel(ctx)))
+		}
+	}
+	return build, nil
 }
 
 func (s *Service) extendNamespaceBuild(ctx context.Context, build *application.Build) (*application.Build, error) {
@@ -340,10 +362,17 @@ func (s *Service) compileDefinitionsObserved(ctx context.Context, seed *typecata
 		}
 	}()
 
+	policies := make(map[string]*settings.Namespace)
 	for i := range definitions {
 		definition := &definitions[i]
-		if definition.owner != "" && definition.namespace != "" {
+		if definition.policy == nil && definition.owner != "" && definition.namespace != "" {
+			id := namespaceaccess.ID(definition.owner, definition.namespace)
+			if policy := policies[id]; policy != nil {
+				definition.policy = policy
+				continue
+			}
 			definition.policy, err = settingstore.Read(ctx, s.studio, definition.owner, definition.namespace)
+			policies[id] = definition.policy
 			if err != nil {
 				return nil, err
 			}
@@ -817,7 +846,9 @@ func (s *Service) compileDefinitionsObserved(ctx context.Context, seed *typecata
 	baseCatalogTool := authorizeCatalogTool
 	authorizeCatalogTool = func(ctx context.Context, target dexec.ComponentTarget, action string) error {
 		id := reportByComponent[target.Component]
-		if policy := publicPolicies[id]; policy == nil || !policy.AllowsPublic(nil) {
+		policy := publicPolicies[id]
+		native, _ := ctx.Value(trustedNativeInvocationKey{}).(bool)
+		if policy == nil || (!native && !policy.AllowsPublic(nil)) || (native && !policy.AllowsInternal(nil)) {
 			return access.ErrDenied
 		}
 		return baseCatalogTool(ctx, target, action)
@@ -872,7 +903,15 @@ func (s *Service) compileDefinitionsObserved(ctx context.Context, seed *typecata
 		}
 		return authorizeTarget(ctx, target)
 	}}
-	registrations, err = s.config.MCPToolNames.registrations(registrations)
+	names := s.config.MCPToolNames
+	if s.config.NamespaceID != "" && len(definitions) > 0 {
+		if fixed, ok := s.config.Reporting.Managed[definitions[0].namespace]; ok {
+			names.prefix = fixed.ToolPrefix
+		} else if p := definitions[0].policy; p != nil && p.Reporting != nil {
+			names.prefix = p.Reporting.ToolPrefix
+		}
+	}
+	registrations, err = names.registrations(registrations)
 	if err != nil {
 		return nil, err
 	}

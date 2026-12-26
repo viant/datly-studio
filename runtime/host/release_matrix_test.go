@@ -50,6 +50,7 @@ type releaseMatrix struct {
 	lookups          atomic.Int64
 	events           releaseEvents
 	direct           bool
+	reporting        bool
 	bounded          bool
 	heads            sync.Map
 	refs             map[artifactcohort.RootRef]ComponentReference
@@ -261,6 +262,18 @@ func (m *releaseMatrix) verify(ctx context.Context, t *testing.T, host *Service,
 		{"owner", []string{"reader", "draft", "variant-a", "variant-b"}, 5},
 		{"outsider", []string{"other"}, 0},
 	}
+	if m.reporting {
+		_, addr := host.Addresses()
+		for _, tc := range matrix {
+			t.Run(tc.subject, func(t *testing.T) {
+				token := f.token(t, f.private, tc.subject, append(tc.roles, "studio_viewer"), time.Now().Add(5*time.Minute), entities...)
+				before := m.lookups.Load()
+				verifyReportTools(ctx, t, addr, token, tc.want)
+				require.LessOrEqual(t, m.lookups.Load()-before, int64(6))
+			})
+		}
+		return
+	}
 	for _, tc := range matrix {
 		t.Run(tc.subject, func(t *testing.T) {
 			token := f.token(t, f.private, tc.subject, append(tc.roles, "studio_viewer"), time.Now().Add(5*time.Minute), entities...)
@@ -331,7 +344,7 @@ func (m *releaseMatrix) verify(ctx context.Context, t *testing.T, host *Service,
 	verifyDirectTool(ctx, t, address, revoked, 1)
 	verifyDirectTool(ctx, t, address, dual, 2)
 	if m.bounded {
-		_, err := host.prepareComponentVersion(ctx, release.ComponentRevision{NamespaceID: host.config.NamespaceID, ComponentID: "records", Version: 2, SourceRevision: 2, SpecHash: "stale"})
+		_, err := host.prepareComponentVersion(ctx, release.ComponentRevision{NamespaceID: host.config.NamespaceID, ComponentID: "records", Version: 2, SourceRevision: 2, SpecHash: "stale"}, nil)
 		require.ErrorIs(t, err, contract.ErrConflict)
 		foreign := f.token(t, f.private, "other-namespace", []string{"reader"}, time.Now().Add(time.Minute), entities...)
 		verifyDirectTool(ctx, t, address, foreign, 0)

@@ -107,3 +107,47 @@ ordinary namespace editor. Components offer **Check query resources against
 namespace limits** and **Save resource check** for the loaded draft. Conflicts keep
 unsaved form values visible. The shared Forge window sources serve native and
 remote hosts; there is no duplicate settings screen.
+
+## Internal reader reporting
+
+Open **Edit namespace → Reporting** for an existing namespace. MCP exposure,
+port and ordinary namespace access remain independent. Reporting defaults to
+off. A reader opts in on its own version through native DQL settings.
+
+```dql
+#setting($_ = $internal(true))
+#setting($_ = $const('StudioReportID','inventory'))
+```
+
+Use one local reader route, with no direct tool exposure. For a grouped reader,
+disable derived cube and compose tool exposure as well. The identifier must be
+unique within the namespace. A private dependency without the declaration is
+never included. Writers and custom components cannot be report sources.
+
+Use the namespace settings API with the current namespace ETag. An example
+partial settings payload follows.
+
+```json
+{"reporting":{"enabled":true,"toolPrefix":"demo_","tools":{"run":"fetch_report"}}}
+```
+
+The namespace endpoint supplies scope. The example publishes
+`demo_list_reports` with an optional limit and cursor, `demo_describe_report`
+with a reportId, and `demo_fetch_report` with a reportId and optional parameters
+object. The prefix applies once to regular reader tools too. Leave it empty to
+keep existing names. Follow nextCursor until absent, including on an empty page
+after policy filtering. Use the inputSchema from describe to build parameters.
+
+The Go type defaults to
+`github.com/viant/datly-studio/runtime/reporting.DefaultHandler`. Embedding
+hosts can provide a handler implementation in the namespace's
+`reporting.Config.Linked` list, and select its fully qualified type in
+`reporting.handler`. Hosts can lock the group through `reporting.Config.Managed`.
+A linked provider supplies the whole group. Missing or conflicting operations
+fail closed. No Go code is loaded from a setting.
+
+The native component compiler prepares the private contracts on generation
+load. Named releases select a revision through the existing release controller.
+Listing, description and execution use the current caller and native component
+policies. Removing access or changing releases never makes the unselected
+version a fallback for that request.

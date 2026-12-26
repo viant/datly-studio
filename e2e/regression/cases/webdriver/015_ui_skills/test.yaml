@@ -137,6 +137,7 @@ pipeline:
     - expect(page.locator("xpath://div[@data-forge-container-id='namespace-list']//tbody/tr")).toHaveCount(1,15000)
     - expect(page.getByRole("button", "Edit namespace")).toBeEnabled(15000)
     - page.getByRole("button", "Edit namespace").click()
+    - page.getByRole("tab", "MCP exposure").click()
     - page.getByLabel("Expose MCP").check()
     - page.getByRole("button", "Save").click()
     - expect(page.locator(".bp6-dialog")).toHaveCount(0,15000)

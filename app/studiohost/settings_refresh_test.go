@@ -16,7 +16,12 @@ type namespaceControlResult struct {
 			Revision int64
 		}
 		Settings struct {
-			Security struct{ RequireInternalComponents bool }
+			Security  struct{ RequireInternalComponents bool }
+			Reporting struct {
+				Enabled    bool
+				ToolPrefix string
+				Tools      struct{ List, Describe, Run string }
+			}
 		}
 	}
 }
@@ -66,4 +71,14 @@ func verifyNamespaceSettingsRefresh(t *testing.T, call func(string, map[string]a
 	if after.IsError || after.StructuredContent.Host.Revision <= before.StructuredContent.Host.Revision {
 		t.Fatalf("settings commit did not refresh the running generation: before=%+v after=%+v", before, after)
 	}
+	report := map[string]any{"enabled": true, "toolPrefix": "demo_", "tools": map[string]any{"run": "demo_fetch"}}
+	applied := invoke("studio.sdk.namespaces.settings_update", map[string]any{"name": "policy_probe", "input": map[string]any{"etag": updated.StructuredContent.ETag, "settings": map[string]any{"reporting": report}}})
+	read := invoke("studio.sdk.namespaces.settings_get", map[string]any{"name": "policy_probe"})
+	for _, result := range []*namespaceControlResult{applied, read} {
+		value := result.StructuredContent.Settings
+		if !value.Reporting.Enabled || value.Reporting.ToolPrefix != "demo_" || value.Reporting.Tools.Run != "demo_fetch" || !value.Security.RequireInternalComponents {
+			t.Fatalf("reporting settings did not round trip: %+v", value)
+		}
+	}
+
 }

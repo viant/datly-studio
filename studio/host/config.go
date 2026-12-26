@@ -5,6 +5,7 @@ package host
 
 import (
 	"fmt"
+	"github.com/viant/datly-studio/runtime/reporting"
 	"os"
 	"path"
 	"reflect"
@@ -30,6 +31,7 @@ const studioAuthorizationPath = "github.com/viant/datly-studio/studio/authorizat
 // into the executable by the embedding application and become selectable in
 // Studio's governed authorization-predicate catalog.
 type Config struct {
+	Reporting reporting.Config `yaml:"-" json:"-"`
 	// Observability is borrowed by dynamic execution runtimes. The supplying
 	// host owns its lifetime; authoring snapshots never shut it down.
 	Observability *druntime.Observability

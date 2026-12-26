@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"github.com/viant/datly-studio/internal/connectorsecret"
+	"github.com/viant/datly-studio/runtime/reporting"
 	"github.com/viant/datly-studio/sdk"
 	"github.com/viant/datly-studio/sdk/connectivity"
 	"github.com/viant/datly-studio/studio/sourcevalidation"
@@ -36,6 +37,7 @@ type AuthoringConfig struct {
 
 // Authoring is a detached immutable per-host compilation snapshot.
 type Authoring struct {
+	Reporting       reporting.Config
 	observability   *druntime.Observability
 	warmupTimeout   time.Duration
 	schemaSearch    *connectivity.SchemaSearch
@@ -70,7 +72,7 @@ func NewAuthoring(config AuthoringConfig) (*Authoring, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &Authoring{observability: config.Config.Observability, warmupTimeout: timeout, schemaSearch: connectivity.NewSchemaSearch(connectivity.SQLCatalog{Const: config.Const}, config.SchemaSearch), sourceValidator: config.SourceValidator, codecs: codecs, constants: config.Const, module: name, predicates: predicates, types: types, readerCaches: cloneReaderCaches(config.ReaderCaches), dependencies: config.Dependencies}, nil
+	return &Authoring{Reporting: config.Config.Reporting, observability: config.Config.Observability, warmupTimeout: timeout, schemaSearch: connectivity.NewSchemaSearch(connectivity.SQLCatalog{Const: config.Const}, config.SchemaSearch), sourceValidator: config.SourceValidator, codecs: codecs, constants: config.Const, module: name, predicates: predicates, types: types, readerCaches: cloneReaderCaches(config.ReaderCaches), dependencies: config.Dependencies}, nil
 }
 
 func (a *Authoring) Observability() *druntime.Observability { return a.observability }

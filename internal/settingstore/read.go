@@ -73,6 +73,8 @@ func Read(ctx context.Context, db *sql.DB, owner, namespace string) (*settings.N
 			return nil, err
 		}
 		switch v := decoded.(type) {
+		case *settings.Reporting:
+			result.Reporting = v
 		case *settings.Security:
 			result.Security = v
 		case *settings.ResourceLimits:
@@ -88,7 +90,7 @@ func Values(value *settings.Namespace) (map[string]json.RawMessage, error) {
 	if value == nil {
 		return result, nil
 	}
-	for key, v := range map[string]any{settings.SecurityKey: value.Security, settings.ResourceLimitsKey: value.ResourceLimits} {
+	for key, v := range map[string]any{settings.ReportingKey: value.Reporting, settings.SecurityKey: value.Security, settings.ResourceLimitsKey: value.ResourceLimits} {
 		data, err := json.Marshal(v)
 		if err != nil {
 			return nil, err
@@ -112,7 +114,7 @@ func Patch(value *settings.Namespace, removeKeys []string) (map[string]json.RawM
 	}
 	seen := map[string]bool{}
 	for _, key := range removeKeys {
-		if key != settings.SecurityKey && key != settings.ResourceLimitsKey {
+		if key != settings.ReportingKey && key != settings.SecurityKey && key != settings.ResourceLimitsKey {
 			return nil, fmt.Errorf("unsupported namespace setting %q", key)
 		}
 		if seen[key] || values[key] != nil {

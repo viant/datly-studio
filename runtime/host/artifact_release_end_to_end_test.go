@@ -90,6 +90,9 @@ func runWindowReleaseFixture(t *testing.T, privateNamespace bool, matrix *releas
 		if matrix != nil && matrix.bounded {
 			prepareBoundedRecords(ctx, t, host)
 		}
+		if matrix != nil && matrix.reporting {
+			prepareReportFixture(ctx, t, host)
+		}
 		manager, observed, err := host.componentRuntimeWithAuthority(ctx, component, false)
 		if err != nil {
 			t.Fatal(err)

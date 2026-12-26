@@ -16,6 +16,7 @@ pipeline:
       - expect(page.locator("input[aria-label='Namespace']")).toHaveValue("${caseName}",15000)
       - page.getByRole("button", "Visibility").click()
       - page.getByRole("menuitem", "Public").click()
+      - page.getByRole("tab", "MCP exposure").click()
       - page.getByLabel("Expose MCP").check()
       - page.getByRole("button", "Save").click()
       - expect(page.locator(".bp6-dialog")).toHaveCount(0,15000)

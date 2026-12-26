@@ -10,6 +10,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/viant/datly-studio/runtime/reporting"
 	"io"
 	"net"
 	"net/http"
@@ -50,6 +51,7 @@ type Endpoints struct{ HTTP, AdminMCP, NamespaceMCP, NativeHTTP string }
 // Options are trusted process bindings. Namespaces and application definitions
 // are never accepted here from browser or agent requests.
 type Options struct {
+	Reporting           reporting.Config `yaml:"-" json:"-"`
 	AuditWorkspaceAdmin func(context.Context, authz.Facts, string) (bool, error)
 	// WarmupSchedulerCredentials renews the verified service identity. Nil leaves
 	// recurring triggering disabled; schedules and manual warmup remain available.
@@ -197,6 +199,7 @@ func Serve(parent context.Context, config *hostconfig.Config, options Options) e
 		options.Native.Authoring = &authoring.AuthoringConfig{}
 	}
 	authoringConfig := *options.Native.Authoring
+	authoringConfig.Config.Reporting = options.Reporting
 	if executionObservability != nil {
 		authoringConfig.Config.Observability = executionObservability
 	}
@@ -337,6 +340,7 @@ func Serve(parent context.Context, config *hostconfig.Config, options Options) e
 	if config.PublicURL != "" {
 		runtimeConfig.Authentication.PublicMCPURL = origin
 	}
+	runtimeConfig.Reporting = options.Reporting
 	if options.ConfigureRuntime != nil {
 		if err := options.ConfigureRuntime(&runtimeConfig); err != nil {
 			return err

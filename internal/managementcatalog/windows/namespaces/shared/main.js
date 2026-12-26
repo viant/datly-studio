@@ -6,14 +6,39 @@
  let busy=false;
  const run=async fn=>{if(busy)return false;busy=true;draft().setFormField({item:{dataField:"pending"},value:true});try{await fn();return true;}catch(error){draft().setFormField({item:{dataField:'outcome'},value:error.message});return false;}finally{busy=false;draft().setFormField({item:{dataField:"pending"},value:false});}};
  const refresh=()=>ds('namespaces').fetchCollection();
- const open=values=>{draft().setFormData({values});context.handlers.window.openDialog({execution:{args:['namespace-editor']}});};
+ const open=values=>{draft().setFormData({values});context.handlers.window.openDialog({context:context.Context('namespace_draft'),execution:{args:['namespace-editor']}});};
  const roleRows=values=>(values||[]).map(role=>({role}));
  const roleValues=(rows,label)=>{
   if(!Array.isArray(rows)||rows.some(row=>typeof row?.role!=='string'||!row.role.trim()))throw new Error(`Enter each ${label} role or remove its empty row.`);
   return [...new Set(rows.map(row=>row.role.trim()))];
  };
- const edit=current=>open({...current,editing:true,viewerRoleRows:roleRows(current.allowedRoles),managerRoleRows:roleRows(current.managerRoles),auditViewerRoleRows:roleRows(current.auditViewerRoles),mcpPort:current.mcpPort??0,outcome:''});
+ const edit=current=>open({...current,reportStatus:'Choose Reporting to load reader settings.',editReports:false,saveVisible:current.canManage!==false,editing:true,viewerRoleRows:roleRows(current.allowedRoles),managerRoleRows:roleRows(current.managerRoles),auditViewerRoleRows:roleRows(current.auditViewerRoles),mcpPort:current.mcpPort??0,outcome:''});
+ const defaultHandler='github.com/viant/datly-studio/runtime/reporting.DefaultHandler';
+ const toolNames=form=>[form.reportList||'list_reports',form.reportDescribe||'describe_report',form.reportRun||'run_report'].map(name=>form.reportPrefix&&!name.startsWith(form.reportPrefix)?form.reportPrefix+name:name);
+ const set=(dataField,value)=>draft().setFormField({item:{dataField},value});
+ const reportPreview=()=>{const form=draft().getFormData();set('reportNames',toolNames(form).join(' · '));};
  return {
+  reportPreview,
+  namespaceTab:props=>{
+   const active=props.tabId==='namespace-reporting';
+   set('reportTab',active);
+   set('saveVisible',active?draft().getFormData()?.editReports===true:draft().getFormData()?.canManage!==false);
+   const form=draft().getFormData();
+   if(!active||form.reportLoaded)return;
+   if(!form.editing){set('reportStatus','Save the namespace first to configure reporting.');return;}
+   return run(async()=>{
+    const result=record(await call('settings_get',{name:form.name}));
+    if(result?.etag!==form.etag)throw new Error('Namespace settings changed. Reload the saved revision.');
+    const report=result.settings?.reporting||{},tools=report.tools||{};
+    const values={...draft().getFormData(),reportLoaded:true,editReports:result.canEdit===true&&!result.reportingManaged,
+     reportStatus:result.reportingManaged?'Managed by deployment. This namespace uses a locked reporting handler.':"Only local internal readers marked with #setting($_ = $const('StudioReportID','my_report')) are eligible. Public tools stay separate. Writers and custom components are excluded.",
+     reportEnabled:!!report.enabled,reportPrefix:report.toolPrefix||'',reportHandler:report.handler||defaultHandler,
+     reportList:tools.list||'list_reports',reportDescribe:tools.describe||'describe_report',reportRun:tools.run||'run_report'};
+    values.saveVisible=values.reportTab?values.editReports:values.canManage!==false;
+    values.reportNames=toolNames(values).join(' · ');
+    draft().setFormData({values});
+   });
+  },
   namespaceTitle:({row})=>({text:row.title||row.name}),
   selectCurrentNamespace:({collection})=>{
    const current=context.windowState?.parameters?.currentNamespace;
@@ -39,7 +64,7 @@
    const row=ds('namespaces').peekSelection()?.selected;if(!row)throw new Error('Select a namespace.');if(row.canManage===false)throw new Error('This namespace is read-only.');
    const result=record(await call('settings_get',{name:row.name})),security=result.settings?.security,limits=result.settings?.resourceLimits||{};
    draft().setFormData({values:{...row,etag:result.etag,canEdit:result.canEdit===true,predicatePackageRows:(security?.predicatePackages||[]).map(packagePath=>({packagePath})),requireSecurityPredicate:security?.requireSecurityPredicate===true,requireInternalComponents:security?.requireInternalComponents===true,maxBytesProcessed:limits.maxBytesProcessed??'',maxReferencedTables:limits.maxReferencedTables??'',maxReturnedRows:limits.maxReturnedRows??'',outcome:''}});
-   context.handlers.window.openDialog({execution:{args:['namespace-policies']}});
+   context.handlers.window.openDialog({context:context.Context('namespace_draft'),execution:{args:['namespace-policies']}});
   }),
   removeNamespaceSecurity:()=>run(async()=>{const form=draft().getFormData();if(form.canEdit!==true)throw new Error('Namespace administrator role is required.');const result=record(await call('settings_update',{name:form.name,input:{etag:form.etag,removeKeys:['security'],settings:{}}}));draft().setFormData({values:{...form,etag:result.etag,predicatePackageRows:[],requireSecurityPredicate:false,requireInternalComponents:false,outcome:'Security settings removed.'}});await refresh();}),
   removeNamespaceResourceLimits:()=>run(async()=>{const form=draft().getFormData();if(form.canEdit!==true)throw new Error('Namespace administrator role is required.');const result=record(await call('settings_update',{name:form.name,input:{etag:form.etag,removeKeys:['resourceLimits'],settings:{}}}));draft().setFormData({values:{...form,etag:result.etag,maxBytesProcessed:'',maxReferencedTables:'',maxReturnedRows:'',outcome:'Resource limits removed.'}});await refresh();}),
@@ -52,6 +77,14 @@
   saveNamespace:()=>run(async()=>{
    const form=draft().getFormData();
    if(form.canManage===false)throw new Error('This namespace is read-only.');
+   if(form.reportTab){
+    if(!form.editReports||!form.reportLoaded)throw new Error('Reporting is read-only.');
+    const handler=(form.reportHandler||'').trim();
+    const reporting={enabled:!!form.reportEnabled,toolPrefix:(form.reportPrefix||'').trim(),handler:handler===defaultHandler?'':handler,
+     tools:{list:form.reportList||'list_reports',describe:form.reportDescribe||'describe_report',run:form.reportRun||'run_report'}};
+    if(new Set(toolNames(form).map(name=>name.toLowerCase())).size!==3)throw new Error('Choose unique published report tool names.');
+    await call('settings_update',{name:form.name,input:{etag:form.etag,settings:{reporting}}});await refresh();return;
+   }
    const name=(form.name||'').trim(),title=(form.title||'').trim();
    if((!form.editing&&!/^[a-z][a-z0-9_]*(?:\.[a-z][a-z0-9_]*)*$/.test(name))||!title)throw new Error('Enter a title and a lowercase dot-separated namespace such as inventory or delivery.forecasting.');
    const roles=roleValues(form.viewerRoleRows||[],'viewer');
@@ -71,7 +104,7 @@
    const row=ds('namespaces').peekSelection()?.selected;if(!row)throw new Error('Select a namespace.');
    if(row.canManage===false)throw new Error('This namespace is read-only.');
    draft().setFormData({values:{...row,outcome:'Deletion is blocked while a component belongs to this namespace.'}});
-   context.handlers.window.openDialog({execution:{args:['namespace-delete']}});
+   context.handlers.window.openDialog({context:context.Context('namespace_draft'),execution:{args:['namespace-delete']}});
   }),
   deleteNamespace:()=>run(async()=>{const form=draft().getFormData();await call('delete',{name:form.name,etag:form.etag});await refresh();}),
   searchNamespaces:()=>run(async()=>{const filter=ds('namespace_filter').getFormData();ds('namespaces').setInputParameters({query:(filter.query||'').trim(),status:filter.status||'',offset:0});await refresh();}),

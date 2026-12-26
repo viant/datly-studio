@@ -5,6 +5,7 @@ import (
 	"encoding/hex"
 	"fmt"
 	"github.com/viant/datly-studio/internal/predicatepolicy"
+	"github.com/viant/datly-studio/runtime/reporting"
 	"github.com/viant/datly-studio/studio/sourcevalidation"
 	"github.com/viant/datly/constant"
 	xcodec "github.com/viant/xdatly/codec"
@@ -98,6 +99,7 @@ type NamespaceBuildResolver func(context.Context, string) (NamespaceBuildExtensi
 type NamespaceNativeBuildResolver func(context.Context, string, NativeComponentRuntime) (NamespaceBuildExtension, error)
 
 type Config struct {
+	Reporting            reporting.Config `yaml:"-" json:"-"`
 	namespaceDefinitions *namespacemcp.DefinitionIndex
 	runtimePolicies      *predicatepolicy.RuntimePolicies
 	SourceValidator      sourcevalidation.Validator `yaml:"-" json:"-"`

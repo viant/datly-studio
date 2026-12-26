@@ -194,3 +194,48 @@ func TestExplicitNamespaceManagerConfiguresOnlyTheStoredGrant(t *testing.T) {
 	_, err = client.UpdateSettings(manager, team.Name, update)
 	require.True(t, namespaceCode(err, sdk.ErrorForbidden))
 }
+
+func TestReportingSettingsRoundTrip(t *testing.T) {
+	f := newImportFixture(t)
+	ctx := settingsAdminContext(t, f.ctx)
+	ns := f.report.Namespace
+	initial, err := f.client.Namespaces().GetSettings(ctx, ns)
+	require.NoError(t, err)
+	payload := sdk.UpdateNamespaceSettingsInput{ETag: initial.ETag, Settings: settings.Namespace{Reporting: &settings.Reporting{Enabled: true, ToolPrefix: "demo_", Tools: settings.ReportTools{Run: "demo_run"}}}}
+	saved, err := f.client.Namespaces().UpdateSettings(ctx, ns, payload)
+	require.NoError(t, err)
+	require.Equal(t, payload.Settings.Reporting, saved.Settings.Reporting)
+	require.Equal(t, initial.Settings.Security, saved.Settings.Security)
+	_, err = f.client.Namespaces().UpdateSettings(ctx, ns, payload)
+	require.Error(t, err)
+	payload.ETag = saved.ETag
+	payload.Settings.Reporting.Tools.Run = "list_reports"
+	_, err = f.client.Namespaces().UpdateSettings(ctx, ns, payload)
+	require.Error(t, err)
+	payload.Settings.Reporting.Tools.Run = "run"
+	payload.Settings.Reporting.Handler = "example.org/unlinked.Handler"
+	_, err = f.client.Namespaces().UpdateSettings(ctx, ns, payload)
+	require.Error(t, err)
+}
+
+func TestManagedReportingLockedOnSDK(t *testing.T) {
+	f := newImportFixture(t)
+	ctx := settingsAdminContext(t, f.ctx)
+	ns := f.report.Namespace
+	cfg := settings.Reporting{Enabled: true, ToolPrefix: "alpha_"}
+	f.transport.Reporting.Managed = map[string]settings.Reporting{ns: cfg}
+	value, err := f.client.Namespaces().GetSettings(ctx, ns)
+	require.NoError(t, err)
+	require.True(t, value.ReportingManaged)
+	require.Equal(t, &cfg, value.Settings.Reporting)
+	for _, input := range []sdk.UpdateNamespaceSettingsInput{
+		{ETag: value.ETag, Settings: settings.Namespace{Reporting: &settings.Reporting{}}},
+		{ETag: value.ETag, RemoveKeys: []string{"reporting"}},
+	} {
+		_, err = f.client.Namespaces().UpdateSettings(ctx, ns, input)
+		require.ErrorContains(t, err, "managed by deployment")
+	}
+	after, err := f.client.Namespaces().GetSettings(ctx, ns)
+	require.NoError(t, err)
+	require.Equal(t, value, after)
+}
