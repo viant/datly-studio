@@ -193,6 +193,21 @@ func TestNamespaceSkillAuthoringHTTP(t *testing.T) {
 		if rpcErr != nil || result == nil || (result.IsError != nil && *result.IsError) != wantError {
 			t.Fatalf("catalog %s: %+v %v", name, result, rpcErr)
 		}
+		// Fingerprints cover transport bytes. Remarshalling the decoded map can
+		// reorder fields, so use the MCP text block used by the native consumer.
+		if name == "resource/get" && !wantError {
+			if len(result.Content) != 1 {
+				t.Fatal("expected one resource content block")
+			}
+			block, err := json.Marshal(result.Content[0])
+			var text struct {
+				Text string `json:"text"`
+			}
+			if err != nil || json.Unmarshal(block, &text) != nil || !json.Valid([]byte(text.Text)) {
+				t.Fatal("invalid MCP resource content")
+			}
+			return json.RawMessage(text.Text)
+		}
 		raw, err := json.Marshal(result.StructuredContent)
 		if err != nil {
 			t.Fatal(err)
@@ -267,9 +282,35 @@ func TestNamespaceSkillAuthoringHTTP(t *testing.T) {
 			if err := envelope.Validate(); err != nil {
 				t.Fatalf("wire window: %v", err)
 			}
+			// The wire reference names the resource. The canonical descriptor
+			// fingerprint is owned by the window's dependency map.
+			var published struct {
+				SchemaVersion int             `json:"schemaVersion"`
+				DataSource    json.RawMessage `json:"dataSource"`
+			}
+			if err := json.Unmarshal(datasource, &published); err != nil || published.SchemaVersion != 1 {
+				t.Fatal("invalid datasource envelope")
+			}
+			fingerprint, err := forgetypes.WindowDescriptorFingerprint(published.DataSource)
+			if err != nil {
+				t.Fatal(err)
+			}
 			for _, variant := range envelope.Variants {
-				if variant.DataSourceResources["namespaces"].ContentFingerprint != resourceidentity.ContentFingerprint(datasource) {
-					t.Fatal("MCP serialization changed referenced datasource bytes")
+				ref := variant.DataSourceResources["namespaces"]
+				if ref.Resource.URI != "datasource://"+name+"/namespaces" || variant.Window.ResourceDependencies["namespaces"] != fingerprint {
+					t.Fatal("MCP datasource descriptor does not match the referenced window dependency")
+				}
+				found := false
+				for _, definition := range definitions {
+					if definition.URI == ref.Resource.URI {
+						found = true
+						if resourceidentity.ContentFingerprint(definition.JSON) != resourceidentity.ContentFingerprint(datasource) {
+							t.Fatal("MCP serialization changed datasource bytes")
+						}
+					}
+				}
+				if !found {
+					t.Fatal("missing management datasource definition")
 				}
 			}
 			catalogCall("owner", "resource/get", map[string]any{"uri": "window://foreign/namespaces"}, true)
@@ -499,7 +540,7 @@ func TestNamespaceSkillAuthoringHTTP(t *testing.T) {
 	for _, kind := range []string{"", "mcp"} {
 		raw := catalogCall("owner", "namespaces/get", map[string]any{"uri": "ns://" + ns, "kind": kind}, false)
 		var page namespaceext.GetResult
-		if err := json.Unmarshal(raw, &page); err != nil || len(page.Resources) != 1 || page.NextCursor != nil || page.Resources[0].URI != directory.VirtualURI(ns, "guides") {
+		if err := json.Unmarshal(raw, &page); err != nil || len(page.Resources) != 2 || page.NextCursor != nil || page.Resources[0].URI != directory.VirtualURI(ns, "guides") || page.Resources[1].URI != directory.LogicalURI("guides") {
 			t.Fatalf("virtual resource page: %s %v", raw, err)
 		}
 	}
@@ -528,7 +569,7 @@ func TestNamespaceSkillAuthoringHTTP(t *testing.T) {
 		connectionURL.Store("https://namespace.example:9443/mcp")
 		connectionStatus.Store(http.StatusOK)
 		raw = catalogCall("owner", "namespaces/get", map[string]any{"uri": "ns://" + ns}, false)
-		if err := json.Unmarshal(raw, &page); err != nil || len(page.Resources) != 1 {
+		if err := json.Unmarshal(raw, &page); err != nil || len(page.Resources) != 2 || page.Resources[0].URI != directory.VirtualURI(ns, "guides") || page.Resources[1].URI != directory.LogicalURI("guides") {
 			t.Fatalf("restarted runtime missing: %s %v", raw, err)
 		}
 		raw = catalogCall("owner", "resource/get", map[string]any{"uri": directory.VirtualURI(ns, "guides")}, false)

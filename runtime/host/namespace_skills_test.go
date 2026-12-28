@@ -38,7 +38,7 @@ func TestNamespaceSkillPublishedSnapshotWithoutComponents(t *testing.T) {
 		}
 	}
 	service := &Service{studio: db, config: Config{NamespaceID: "ns-a"}}
-	folders, uris, err := service.namespaceSkillFolders(ctx)
+	folders, uris, err := service.namespaceSkillFolders(ctx, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -58,7 +58,7 @@ func TestNamespaceSkillPublishedSnapshotWithoutComponents(t *testing.T) {
 	if _, err = db.Exec(`UPDATE namespace_skills SET published_revision=2 WHERE namespace_id='ns-a'`); err != nil {
 		t.Fatal(err)
 	}
-	next, _, err := service.namespaceSkillFolders(ctx)
+	next, _, err := service.namespaceSkillFolders(ctx, nil)
 	if err != nil || len(next) != 1 || next[0].Description != "Draft description" {
 		t.Fatalf("publish second revision: %v", err)
 	}
@@ -69,17 +69,17 @@ func TestNamespaceSkillPublishedSnapshotWithoutComponents(t *testing.T) {
 	if _, err = db.Exec(`UPDATE namespace_skill_revisions SET bundle_json='{}' WHERE namespace_id='ns-a' AND revision=2`); err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err = service.namespaceSkillFolders(ctx); err == nil {
+	if _, _, err = service.namespaceSkillFolders(ctx, nil); err == nil {
 		t.Fatal("corrupt publication accepted")
 	}
 	if _, err = db.Exec(`UPDATE namespace_skills SET published_revision=0 WHERE namespace_id='ns-a'`); err != nil {
 		t.Fatal(err)
 	}
-	if remaining, _, err := service.namespaceSkillFolders(ctx); err != nil || len(remaining) != 0 {
+	if remaining, _, err := service.namespaceSkillFolders(ctx, nil); err != nil || len(remaining) != 0 {
 		t.Fatalf("unpublish: %v", err)
 	}
 	service.config.NamespaceID = ""
-	if remaining, _, err := service.namespaceSkillFolders(ctx); err != nil || len(remaining) != 0 {
+	if remaining, _, err := service.namespaceSkillFolders(ctx, nil); err != nil || len(remaining) != 0 {
 		t.Fatalf("root runtime aggregated namespaces: %v", err)
 	}
 }
@@ -127,7 +127,7 @@ func TestNamespaceSkillCatalogPagination(t *testing.T) {
 		}
 	}
 	service := &Service{studio: db, config: Config{NamespaceID: "ns-pages"}}
-	folders, uris, err := service.namespaceSkillFolders(ctx)
+	folders, uris, err := service.namespaceSkillFolders(ctx, nil)
 	if err != nil || len(folders) != 105 || len(uris) != 105 {
 		t.Fatalf("pagination: folders=%d uris=%d err=%v", len(folders), len(uris), err)
 	}

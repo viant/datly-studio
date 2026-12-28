@@ -104,6 +104,14 @@ func (s *namespaceRuntimeSource) Reload(ctx context.Context, generation int64) e
 }
 func (s *namespaceRuntimeSource) Close(ctx context.Context) error { return s.runtime.Close(ctx) }
 
+// The revision map belongs to the last successfully installed generation.
+func (s *namespaceRuntimeSource) MatchesPublishedAssets(heads namespacemcp.AssetHeads) bool {
+	s.runtime.diagnosticMu.RLock()
+	active := s.runtime.publishedAssetHeads
+	s.runtime.diagnosticMu.RUnlock()
+	return active.Matches(heads)
+}
+
 func (s *namespaceRuntimeSource) RuntimeStatus() (string, int64) {
 	return s.runtime.config.Authentication.DefaultMode, int64(s.runtime.manager.Revision())
 }

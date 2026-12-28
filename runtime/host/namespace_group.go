@@ -57,7 +57,11 @@ func NewNamespaceGroup(ctx context.Context, config Config) (*NamespaceGroup, err
 		db.Close()
 		return nil, err
 	}
-	return &NamespaceGroup{DB: db, Definitions: config.namespaceDefinitions, Listeners: manager, runtimePolicies: config.runtimePolicies, reconciler: &namespacemcp.Reconciler{Manager: manager, Definitions: definitions, Index: config.namespaceDefinitions}}, nil
+	reconciler, err := namespacemcp.NewReconciler(manager, definitions, config.namespaceDefinitions, config.AssetSyncInterval)
+	if err != nil {
+		return nil, errors.Join(err, manager.Close(ctx), db.Close())
+	}
+	return &NamespaceGroup{DB: db, Definitions: config.namespaceDefinitions, Listeners: manager, runtimePolicies: config.runtimePolicies, reconciler: reconciler}, nil
 }
 func (g *NamespaceGroup) StartAdmin(address, token string) error {
 	if token == "" {
@@ -127,6 +131,9 @@ func (g *NamespaceGroup) Close(ctx context.Context) error {
 		if adminErr != nil {
 			adminErr = errors.Join(adminErr, g.adminServer.Close())
 		}
+	}
+	if g.reconciler != nil {
+		adminErr = errors.Join(adminErr, g.reconciler.Close(ctx))
 	}
 	return errors.Join(adminErr, g.Listeners.Close(ctx), g.DB.Close())
 }

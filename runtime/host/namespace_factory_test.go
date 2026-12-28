@@ -28,6 +28,8 @@ import (
 	_ "modernc.org/sqlite"
 )
 
+func TestNamespaceRemoteAssetRefresh(t *testing.T) { testNamespaceFactory(t, "shared-indexed") }
+
 func TestInternalReportingNamespaceMCP(t *testing.T) { testNamespaceFactory(t, "shared-reporting") }
 
 func TestNamespaceFactoryBuildsScopedRuntimeCatalogsAndReloads(t *testing.T) {
@@ -120,6 +122,9 @@ SELECT rows.*,type(rows,'Row') FROM (SELECT 17 AS id) rows`
 	}
 	config := Config{HTTP: Listener{Address: "127.0.0.1:0"}, MCP: Listener{Address: "127.0.0.1:0"}, Authentication: Authentication{DefaultMode: "public"}, Studio: Studio{Driver: "sqlite", DSN: dsn}, Admin: Admin{Token: "fixture-admin"}, RootDir: moduleRoot}
 	config.runtimePolicies = &predicatepolicy.RuntimePolicies{}
+	if mode == "shared-indexed" {
+		config.namespaceDefinitions = &namespacemcp.DefinitionIndex{}
+	}
 	var manager *namespacemcp.Manager
 	if strings.HasPrefix(mode, "shared") {
 		address := "127.0.0.1:0"
@@ -142,6 +147,13 @@ SELECT rows.*,type(rows,'Row') FROM (SELECT 17 AS id) rows`
 		}
 	}()
 	reconciler := &namespacemcp.Reconciler{Manager: manager, Definitions: namespacemcp.SQLDefinitions{DB: db}}
+	if mode == "shared-indexed" {
+		reconciler, err = namespacemcp.NewReconciler(manager, namespacemcp.SQLDefinitions{DB: db}, config.namespaceDefinitions, time.Nanosecond)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer reconciler.Close(ctx)
+	}
 	if _, err := reconciler.Apply(ctx); err != nil {
 		t.Fatal(err)
 	}
@@ -170,6 +182,15 @@ SELECT rows.*,type(rows,'Row') FROM (SELECT 17 AS id) rows`
 			request.Header.Set("Mcp-Name", name)
 		}
 		request.Header.Set("Mcp-Protocol-Version", mcpschema.LatestProtocolVersion)
+		if mode == "shared-indexed" && endpoint.NamespaceID == ids["guides"] {
+			request.URL.Path = "/mcp"
+			record := httptest.NewRecorder()
+			manager.NativeHandler(endpoint.NamespaceID).ServeHTTP(record, request)
+			if record.Code != http.StatusOK {
+				t.Fatalf("native skill MCP returned %d", record.Code)
+			}
+			return record.Body.String()
+		}
 		response, err := (&http.Client{Timeout: 3 * time.Second}).Do(request)
 		if err != nil {
 			t.Fatal(err)
@@ -210,10 +231,79 @@ SELECT rows.*,type(rows,'Row') FROM (SELECT 17 AS id) rows`
 	if foreign := decodeRPC(callRPC(a, "skills/get", map[string]any{"uri": skillURI})); foreign["error"] == nil {
 		t.Fatal("foreign namespace skill exposed")
 	}
+	if mode == "shared-indexed" {
+		// Another publisher can change a head without touching this process or port.
+		_, _, initial, _ := manager.RuntimeStatus(ids["guides"])
+		_, _, other, _ := manager.RuntimeStatus(ids["alpha"])
+		next, err := namespaceskill.Compile(ctx, ids["guides"], "guide", 2, namespaceskill.Bundle{Content: "---\nname: guide\ndescription: Updated guide\n---\nPublished revision two."})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err = db.Exec(`INSERT INTO namespace_skill_revisions(namespace_id,skill_id,revision,bundle_json,content_sha256,created_at,created_by,updated_at,updated_by) VALUES(?,'guide',2,?,?,CURRENT_TIMESTAMP,'owner',CURRENT_TIMESTAMP,'owner')`, ids["guides"], string(next.JSON), next.SHA256); err != nil {
+			t.Fatal(err)
+		}
+		if _, err = db.Exec(`UPDATE namespace_skills SET latest_revision=2,etag=etag+1 WHERE namespace_id=?`, ids["guides"]); err != nil {
+			t.Fatal(err)
+		}
+		if _, err = reconciler.Apply(ctx); err != nil {
+			t.Fatal(err)
+		}
+		if _, _, current, _ := manager.RuntimeStatus(ids["guides"]); current != initial {
+			t.Fatal("a draft caused a runtime reload")
+		}
+		if _, err = db.Exec(`UPDATE namespace_skills SET published_revision=2,etag=etag+1 WHERE namespace_id=?`, ids["guides"]); err != nil {
+			t.Fatal(err)
+		}
+		if _, err = reconciler.Apply(ctx); err != nil {
+			t.Fatal(err)
+		}
+		updated := decodeRPC(callRPC(guideEndpoint, "skills/list", map[string]any{}))
+		var nextList mcpschema.ListSkillsResult
+		if err := json.Unmarshal(updated["result"], &nextList); err != nil || len(nextList.Skills) != 1 || nextList.Skills[0].Uri == skillURI {
+			t.Fatal("unchanged listener still serves the old skill after remote publish")
+		}
+		updatedURI := nextList.Skills[0].Uri
+		got = decodeRPC(callRPC(guideEndpoint, "skills/get", map[string]any{"uri": updatedURI}))
+		if err := json.Unmarshal(got["result"], &skill); err != nil || skill.Skill.Uri != updatedURI || skill.Skill.Frontmatter["description"] != "Updated guide" {
+			t.Fatal("native skill lookup did not follow the selected revision")
+		}
+		read = decodeRPC(callRPC(guideEndpoint, "resources/read", map[string]any{"uri": updatedURI}))
+		if err := json.Unmarshal(read["result"], &entry); err != nil || len(entry.Contents) != 1 || entry.Contents[0].Text != next.Bundle.Content {
+			t.Fatal("wrong published skill content")
+		}
+		if stale := decodeRPC(callRPC(guideEndpoint, "skills/get", map[string]any{"uri": skillURI})); stale["error"] == nil {
+			t.Fatal("old revision still readable")
+		}
+		if _, err = reconciler.Apply(ctx); err != nil {
+			t.Fatal(err)
+		}
+		if ep, _, current, _ := manager.RuntimeStatus(ids["guides"]); current != initial+1 || ep != guideEndpoint {
+			t.Fatal("unchanged publication caused another reload or rebound the endpoint")
+		}
+		if _, _, current, _ := manager.RuntimeStatus(ids["alpha"]); current != other {
+			t.Fatal("unrelated runtime reloaded")
+		}
+		// Rollback is a different selection even though the revision decreases.
+		if _, err = db.Exec(`UPDATE namespace_skills SET published_revision=1 WHERE namespace_id=?`, ids["guides"]); err != nil {
+			t.Fatal(err)
+		}
+		if _, err = reconciler.Apply(ctx); err != nil {
+			t.Fatal(err)
+		}
+		restored := decodeRPC(callRPC(guideEndpoint, "skills/list", map[string]any{}))
+		if err = json.Unmarshal(restored["result"], &nextList); err != nil || len(nextList.Skills) != 1 || nextList.Skills[0].Uri != skillURI {
+			t.Fatal("rollback did not restore the original URI")
+		}
+	}
 	if _, err := db.Exec(`UPDATE namespace_skills SET published_revision=0 WHERE namespace_id=?`, ids["guides"]); err != nil {
 		t.Fatal(err)
 	}
-	if err := manager.Reload(ctx, ids["guides"], 0); err != nil {
+	if mode == "shared-indexed" {
+		_, err = reconciler.Apply(ctx)
+	} else {
+		err = manager.Reload(ctx, ids["guides"], 0)
+	}
+	if err != nil {
 		t.Fatal(err)
 	}
 	unpublished := decodeRPC(callRPC(guideEndpoint, "skills/list", map[string]any{}))
@@ -230,6 +320,38 @@ SELECT rows.*,type(rows,'Row') FROM (SELECT 17 AS id) rows`
 	}
 	if removed := decodeRPC(callRPC(guideEndpoint, "resources/read", map[string]any{"uri": skillURI})); removed["error"] == nil {
 		t.Fatal("unpublished skill remains readable")
+	}
+	if mode == "shared-indexed" {
+		// A component withdrawal changes only the affected namespace.
+		if _, err = db.Exec(`UPDATE component_publications SET active_generation=NULL WHERE report_id='alpha'`); err != nil {
+			t.Fatal(err)
+		}
+		if _, err = reconciler.Apply(ctx); err != nil {
+			t.Fatal(err)
+		}
+		if strings.Contains(call(a), "alpha.read") || !strings.Contains(call(b), "beta.read") {
+			t.Fatal("component withdrawal did not converge in isolation")
+		}
+		if _, err = db.Exec(`UPDATE component_publications SET active_generation=1 WHERE report_id='alpha'`); err != nil {
+			t.Fatal(err)
+		}
+		if _, err = reconciler.Apply(ctx); err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(call(a), "alpha.read") {
+			t.Fatal("component did not return")
+		}
+		// The standard namespace index must revoke access even without a new asset.
+		if _, err = db.Exec(`UPDATE namespaces SET visibility='private',etag=etag+1 WHERE namespace_id=?`, ids["beta"]); err != nil {
+			t.Fatal(err)
+		}
+		if _, err = reconciler.Apply(ctx); err != nil {
+			t.Fatal(err)
+		}
+		if strings.Contains(call(b), "beta.read") {
+			t.Fatal("private namespace stayed public")
+		}
+		return
 	}
 	for name, endpoint := range map[string]namespacemcp.Endpoint{"alpha": a, "beta": b} {
 		uri := "mcp://ns/" + name

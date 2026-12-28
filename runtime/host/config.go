@@ -153,6 +153,8 @@ type Config struct {
 	ReleaseManagement sdkrelease.Manager `yaml:"-"`
 	// ComponentReleases supplies the managed namespace's read-only release view.
 	ComponentReleases func(context.Context, string) (*ComponentReleases, error) `yaml:"-"`
+	// AssetSyncInterval bounds how often running namespaces check remote asset publications. Zero selects five minutes.
+	AssetSyncInterval time.Duration `yaml:"assetSyncInterval"`
 	// ReleaseSyncInterval controls committed release reconciliation in a
 	// process sharing the release SQL store. Zero uses the host's 2s default.
 	// It is trusted host configuration, never an authored or browser setting.

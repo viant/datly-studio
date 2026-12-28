@@ -18,7 +18,7 @@ import (
 
 // namespaceSkillFolders loads only immutable published revisions belonging to
 // this listener. A root runtime never aggregates other namespaces' skills.
-func (s *Service) namespaceSkillFolders(ctx context.Context) ([]mcpresource.Folder, map[string]bool, error) {
+func (s *Service) namespaceSkillFolders(ctx context.Context, skillHeads map[string]int) ([]mcpresource.Folder, map[string]bool, error) {
 	if s.config.NamespaceID == "" {
 		return nil, nil, nil
 	}
@@ -64,6 +64,9 @@ func (s *Service) namespaceSkillFolders(ctx context.Context) ([]mcpresource.Fold
 			}
 			if snapshot.Name != row.Name {
 				return nil, nil, fmt.Errorf("published namespace skill name does not match immutable identity")
+			}
+			if skillHeads != nil {
+				skillHeads[row.SkillId] = row.Revision
 			}
 			folders = append(folders, snapshot.Folder)
 			for _, plan := range snapshot.Plans {

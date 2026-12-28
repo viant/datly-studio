@@ -37,6 +37,7 @@ import (
 	"github.com/viant/datly-studio/audit"
 	"github.com/viant/datly-studio/internal/connectorsecret"
 	"github.com/viant/datly-studio/internal/resourceartifact"
+	"github.com/viant/datly-studio/runtime/namespacemcp"
 	studiors "github.com/viant/datly-studio/runtime/resources"
 	"github.com/viant/datly-studio/sdk"
 	sdkrelease "github.com/viant/datly-studio/sdk/artifactrelease"
@@ -97,6 +98,7 @@ type Service struct {
 	reloadMu               sync.Mutex
 	diagnosticMu           sync.RWMutex
 	readerDiagnostics      []sdk.Diagnostic
+	publishedAssetHeads    namespacemcp.AssetHeads
 	releaseSyncController  *sdkrelease.Controller
 	releaseSyncCancel      context.CancelFunc
 	releaseSyncDone        chan struct{}
@@ -221,16 +223,23 @@ func (s *Service) reload(ctx context.Context, candidate *int64) error {
 	defer s.reloadMu.Unlock()
 	var failures []sdk.Diagnostic
 	var reports reportBuild
+	assets := namespacemcp.AssetHeads{Skills: make(map[string]int)}
+	if s.config.namespaceDefinitions != nil {
+		if ns, ok := s.config.namespaceDefinitions.Lookup(s.config.NamespaceID); ok {
+			assets.ETag, assets.UpdatedAt = ns.ETag, ns.UpdatedAt
+		}
+	}
 	revision := s.manager.Revision() + 1
 	if candidate != nil && *candidate > 0 && uint64(*candidate) > revision {
 		revision = uint64(*candidate)
 	}
 	err := s.manager.Reload(ctx, application.Request{Revision: revision, Compile: func(ctx context.Context, seed *typecatalog.Catalog) (*application.Build, error) {
-		return s.compileObserved(ctx, seed, candidate, &failures, &reports)
+		return s.compileObserved(ctx, seed, candidate, &failures, &reports, &assets)
 	}})
 	if err == nil {
 		s.diagnosticMu.Lock()
 		s.readerDiagnostics = failures
+		s.publishedAssetHeads = assets
 		s.diagnosticMu.Unlock()
 		err = s.componentTools.refresh(ctx, &reports)
 	} else if candidate == nil && s.componentTools != nil {
@@ -243,13 +252,21 @@ func (s *Service) reload(ctx context.Context, candidate *int64) error {
 }
 
 func (s *Service) compile(ctx context.Context, seed *typecatalog.Catalog, candidate *int64) (*application.Build, error) {
-	return s.compileObserved(ctx, seed, candidate, nil, nil)
+	return s.compileObserved(ctx, seed, candidate, nil, nil, nil)
 }
 
-func (s *Service) compileObserved(ctx context.Context, seed *typecatalog.Catalog, candidate *int64, failures *[]sdk.Diagnostic, reports *reportBuild) (*application.Build, error) {
+func (s *Service) compileObserved(ctx context.Context, seed *typecatalog.Catalog, candidate *int64, failures *[]sdk.Diagnostic, reports *reportBuild, assets *namespacemcp.AssetHeads) (*application.Build, error) {
 	definitions, err := s.definitions(ctx, candidate)
 	if err != nil {
 		return nil, err
+	}
+	var skillHeads map[string]int
+	if assets != nil {
+		skillHeads = assets.Skills
+		assets.Components = make(map[string]namespacemcp.ComponentHead, len(definitions))
+		for _, item := range definitions {
+			assets.Components[item.reportID] = namespacemcp.ComponentHead{Version: item.versionNo, SourceRevision: item.sourceRevision}
+		}
 	}
 	// Candidate publication remains atomic. Recovery of already published readers
 	// can omit a failed family while retaining independent healthy families.
@@ -270,7 +287,7 @@ func (s *Service) compileObserved(ctx context.Context, seed *typecatalog.Catalog
 		}
 		inspectors = append(inspectors, reports.capture)
 	}
-	build, err := s.compileDefinitionsObserved(ctx, seed, definitions, failures, inspectors...)
+	build, err := s.compileDefinitionsObserved(ctx, seed, definitions, failures, skillHeads, inspectors...)
 	if err != nil {
 		return nil, err
 	}
@@ -318,10 +335,10 @@ func (s *Service) extendNamespaceBuild(ctx context.Context, build *application.B
 }
 
 func (s *Service) compileDefinitions(ctx context.Context, seed *typecatalog.Catalog, definitions []definition, inspect ...func(definition, *registry.RegisteredComponent, *studiors.Loaded) error) (*application.Build, error) {
-	return s.compileDefinitionsObserved(ctx, seed, definitions, nil, inspect...)
+	return s.compileDefinitionsObserved(ctx, seed, definitions, nil, nil, inspect...)
 }
 
-func (s *Service) compileDefinitionsObserved(ctx context.Context, seed *typecatalog.Catalog, definitions []definition, failures *[]sdk.Diagnostic, inspect ...func(definition, *registry.RegisteredComponent, *studiors.Loaded) error) (_ *application.Build, err error) {
+func (s *Service) compileDefinitionsObserved(ctx context.Context, seed *typecatalog.Catalog, definitions []definition, failures *[]sdk.Diagnostic, skillHeads map[string]int, inspect ...func(definition, *registry.RegisteredComponent, *studiors.Loaded) error) (_ *application.Build, err error) {
 	failed := map[string]bool{}
 	isolate := func(d definition, stage string, cause error) bool {
 		if failures == nil || ctx.Err() != nil || errors.Is(cause, context.Canceled) || errors.Is(cause, context.DeadlineExceeded) {
@@ -862,7 +879,7 @@ func (s *Service) compileDefinitionsObserved(ctx context.Context, seed *typecata
 		}
 		return baseCatalogResource(ctx, uri, action)
 	}
-	namespaceFolders, namespaceURIs, err := s.namespaceSkillFolders(ctx)
+	namespaceFolders, namespaceURIs, err := s.namespaceSkillFolders(ctx, skillHeads)
 	if err != nil {
 		return nil, err
 	}

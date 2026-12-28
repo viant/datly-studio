@@ -47,23 +47,24 @@ type Factory func(context.Context, Endpoint) (mcpserver.Config, error)
 type HTTPFactory func(context.Context, Endpoint) (http.Handler, error)
 
 type instance struct {
-	endpoint      Endpoint
-	requestedPort int
-	server        *http.Server
-	native        http.Handler
-	done          chan struct{}
-	cleanup       func(context.Context) error
-	reload        func(context.Context, int64) error
-	status        func() (string, int64)
-	diagnostics   func() []sdk.Diagnostic
-	connection    func(context.Context) (json.RawMessage, error)
-	invalidate    func(context.Context, string, int, string, string) ([]dexec.CacheInvalidation, error)
-	shared        bool
-	requests      sync.WaitGroup
-	cancel        context.CancelFunc
-	lifetime      context.Context
-	drain         sync.Once
-	drained       chan struct{}
+	matchesAssetHeads func(AssetHeads) bool
+	endpoint          Endpoint
+	requestedPort     int
+	server            *http.Server
+	native            http.Handler
+	done              chan struct{}
+	cleanup           func(context.Context) error
+	reload            func(context.Context, int64) error
+	status            func() (string, int64)
+	diagnostics       func() []sdk.Diagnostic
+	connection        func(context.Context) (json.RawMessage, error)
+	invalidate        func(context.Context, string, int, string, string) ([]dexec.CacheInvalidation, error)
+	shared            bool
+	requests          sync.WaitGroup
+	cancel            context.CancelFunc
+	lifetime          context.Context
+	drain             sync.Once
+	drained           chan struct{}
 }
 
 var errSnapshotSuperseded = errors.New("namespace configuration changed after snapshot began")
@@ -334,6 +335,9 @@ func (m *Manager) start(ctx context.Context, id string, port int, replace bool, 
 		invalidate = source.InvalidatePublishedCacheView
 	}
 	entry := &instance{endpoint: endpoint, requestedPort: port, server: server, done: make(chan struct{}), cleanup: cleanup, reload: reload, status: status, diagnostics: diagnostics, connection: connection, invalidate: invalidate, shared: useShared, native: native, drained: make(chan struct{})}
+	if source, ok := owner.(interface{ MatchesPublishedAssets(AssetHeads) bool }); ok {
+		entry.matchesAssetHeads = source.MatchesPublishedAssets
+	}
 	entry.lifetime, entry.cancel = context.WithCancel(context.Background())
 	err = func() error {
 		m.mu.Lock()

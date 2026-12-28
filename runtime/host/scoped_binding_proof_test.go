@@ -215,7 +215,7 @@ func testPublishedChildWarmupOnlyConnector(t *testing.T, withGlobal bool) {
 	defs, err := s.definitions(ctx, nil)
 	require.NoError(t, err)
 	var failures []sdk.Diagnostic
-	partial, err := s.compileDefinitionsObserved(ctx, typecatalog.NewCatalog(), defs, &failures)
+	partial, err := s.compileDefinitionsObserved(ctx, typecatalog.NewCatalog(), defs, &failures, nil)
 	require.NoError(t, err)
 	defer partial.Shutdown(ctx)
 	require.NotEmpty(t, failures)

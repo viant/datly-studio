@@ -118,6 +118,7 @@ func TestServerOnlyStoreComponentsRemainInProcessOnly(t *testing.T) {
 		t.Fatalf("server-only connector component %s is exposed by the public Datly bootstrap", path)
 	}
 	for _, path := range []string{
+		"github.com/viant/datly-studio/studio/namespaces/store_asset_heads",
 		"github.com/viant/datly-studio/studio/report_skill_roots/store_validation",
 		"github.com/viant/datly-studio/studio/report_resource_files/store_skill_content",
 		"github.com/viant/datly-studio/studio/runtime_generations/store_active",
@@ -295,7 +296,7 @@ func TestEveryStaticDatlyComponentContract(t *testing.T) {
 		{"reports/store_catalog/report.dql", "get"},
 		{"namespaces/reader/namespace.dql", "get"}, {"namespaces/writer/namespace.dql", "patch"},
 		{"namespaces/get/namespace.dql", "get"},
-		{"namespaces/store_read/namespace.dql", "get"}, {"namespaces/store_usage/usage.dql", "get"},
+		{"namespaces/store_asset_heads/heads.dql", "get"}, {"namespaces/store_read/namespace.dql", "get"}, {"namespaces/store_usage/usage.dql", "get"},
 		{"namespaces/store_insert/namespace.dql", "post"}, {"namespaces/store_write/namespace.dql", "patch"},
 		{"namespaces/store_access/namespace.dql", "get"},
 		{"reports/reader/report.dql", "get"}, {"reports/writer/report.dql", "patch"},

@@ -12,7 +12,9 @@ import (
 	"github.com/viant/datly/bootstrap/connector"
 	"github.com/viant/scy"
 	"io"
+	"math"
 	"strings"
+	"time"
 
 	datly "github.com/viant/datly/standalone/config"
 	"go.yaml.in/yaml/v3"
@@ -41,9 +43,11 @@ type Config struct {
 	// WarmupOperationTimeout governs newly accepted durable warmup jobs.
 	// Nil retains the native five-minute default (or a trusted embedding override).
 	WarmupOperationTimeout *string
-	Forge                  *runtimehost.ForgeConfig
-	MCPToolNames           runtimehost.MCPToolNames
-	Audit                  *Audit
+	// AssetSyncIntervalSeconds defaults to 300 for cross-process publication checks.
+	AssetSyncIntervalSeconds int
+	Forge                    *runtimehost.ForgeConfig
+	MCPToolNames             runtimehost.MCPToolNames
+	Audit                    *Audit
 	datly.Config
 	// Store is the one Studio metadata storage connection. Application data
 	// connectors are managed in the database, outside deployment configuration.
@@ -103,6 +107,9 @@ func Decode(data []byte) (*Config, error) {
 	}
 	if _, err := warmupoperation.Timeout(result.WarmupOperationTimeout); err != nil {
 		return nil, err
+	}
+	if result.AssetSyncIntervalSeconds < 0 || int64(result.AssetSyncIntervalSeconds) > math.MaxInt64/int64(time.Second) {
+		return nil, errors.New("AssetSyncIntervalSeconds must fit a nonnegative duration")
 	}
 	if err := result.ValidateAuth(); err != nil {
 		return nil, err

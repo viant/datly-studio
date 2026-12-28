@@ -30,3 +30,21 @@ Handlers may implement the same optional `Close`, `Reload`, `RuntimeStatus` and
 `RuntimeConnection` hooks used by Datly sources. Factory, reservation or commit
 failure cleans up a constructed candidate. No storage, reporting or application
 identity types are required by the HTTP factory API.
+
+## Refreshing published assets
+
+The unified host runs one reconciler per process. A local publication reloads
+its namespace through the existing runtime control. Other processes compare
+their installed generations with persisted metadata every five minutes by
+default. Set `AssetSyncIntervalSeconds` in the host config to change the period.
+Zero uses the default. The check runs on the first listener tick after the
+interval, so remote visibility also depends on reload time.
+
+The private Datly graph batches up to 500 running namespace IDs. It reads the
+namespace modification time and etag, published skill revisions, and active
+component versions and source revisions. Draft-only edits do not select new
+versions. The ordinary listener tick and MCP request paths do not run this
+asset query. A changed selection reloads only its namespace using the existing
+per-namespace lock. A failed snapshot cannot be interpreted as a withdrawal.
+A failed build leaves the installed comparison state unchanged for the next
+pass. Namespace access and release policy checks retain their own lifecycles.

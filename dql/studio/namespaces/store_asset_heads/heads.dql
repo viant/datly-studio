@@ -1,0 +1,20 @@
+#package('studio/namespaces/store_asset_heads')
+#setting($_ = $input_type('Input'))
+#setting($_ = $output_type('Output'))
+#setting($_ = $case_format('lc'))
+#setting($_ = $route('/_studio/namespace-store/asset-heads', 'GET'))
+#setting($_ = $internal(true))
+#setting($_ = $connector('studio'))
+#setting($_ = $sql_dest('heads','sql/read.sql'))
+#define($_ = $NamespaceIds<[]string>(query/namespaceIds).Required().WithPredicate(0,'in','n','namespace_id'))
+#define($_ = $Data<[]*NamespaceHead>(output/view))
+SELECT heads.*, skills.*, components.*,
+       type(heads,'NamespaceHead'), type(skills,'SkillHead'), type(components,'ComponentHead'),
+       CAST(heads.namespace_id AS string), CAST(heads.etag AS int64), CAST(heads.updated_at AS time.Time),
+       CAST(skills.namespace_id AS string), CAST(skills.skill_id AS string), CAST(skills.published_revision AS int),
+       CAST(components.report_id AS string), CAST(components.version_no AS int), CAST(components.source_revision AS int64),
+       set_limit(heads,0), set_limit(skills,0), set_limit(components,0)
+FROM (${embed:sql/read.sql}) heads
+LEFT JOIN (${embed:sql/skills.sql}) skills ON skills.namespace_id=heads.namespace_id
+LEFT JOIN (${embed:sql/components.sql}) components ON components.owner_id=heads.owner_id AND components.namespace=heads.name
+WHERE 1=1

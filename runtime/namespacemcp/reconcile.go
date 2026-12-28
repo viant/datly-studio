@@ -8,6 +8,10 @@ import (
 	"sort"
 	"strings"
 	"sync"
+	"time"
+
+	dexec "github.com/viant/datly/exec"
+	druntime "github.com/viant/datly/runtime"
 )
 
 type Change struct {
@@ -19,10 +23,14 @@ type Change struct {
 }
 
 type Reconciler struct {
-	Manager     *Manager
-	Definitions Definitions
-	Index       *DefinitionIndex
-	mu          sync.Mutex
+	assetRuntime   *druntime.Runtime
+	assetTarget    dexec.ComponentTarget
+	assetInterval  time.Duration
+	nextAssetCheck time.Time
+	Manager        *Manager
+	Definitions    Definitions
+	Index          *DefinitionIndex
+	mu             sync.Mutex
 }
 
 // Apply reads a complete persisted snapshot before changing any listeners.
@@ -70,10 +78,36 @@ func (r *Reconciler) Apply(ctx context.Context) ([]Change, error) {
 		r.Index.Replace(definitions)
 	}
 	current := map[string]int{}
+	checkAssets := r.assetRuntime != nil && !time.Now().Before(r.nextAssetCheck)
+	var checkIDs []string
+	var sources map[string]func(AssetHeads) bool
+	if checkAssets {
+		sources = make(map[string]func(AssetHeads) bool)
+	}
 	for id, entry := range r.Manager.entries {
 		current[id] = entry.requestedPort
+		if checkAssets && entry.matchesAssetHeads != nil && desired[id].Enabled && desired[id].Port == entry.requestedPort {
+			sources[id] = entry.matchesAssetHeads
+			checkIDs = append(checkIDs, id)
+		}
 	}
 	r.Manager.mu.Unlock()
+	var refresh map[string]bool
+	var failures error
+	if checkAssets {
+		heads, loadErr := r.publishedAssetHeads(ctx, checkIDs)
+		if loadErr != nil {
+			failures = loadErr
+		} else {
+			refresh = make(map[string]bool)
+			for _, id := range checkIDs {
+				if desiredHead, ok := heads[id]; ok && !sources[id](desiredHead) {
+					refresh[id] = true
+				}
+			}
+		}
+		r.nextAssetCheck = time.Now().Add(r.assetInterval)
+	}
 	ids := map[string]bool{}
 	for id := range desired {
 		ids[id] = true
@@ -87,7 +121,6 @@ func (r *Reconciler) Apply(ctx context.Context) ([]Change, error) {
 	}
 	sort.Strings(ordered)
 	var changes []Change
-	var failures error
 	for _, id := range ordered {
 		definition, present := desired[id]
 		oldPort, running := current[id]
@@ -104,6 +137,11 @@ func (r *Reconciler) Apply(ctx context.Context) ([]Change, error) {
 			if running && oldPort != definition.Port {
 				endpoint, err = r.Manager.start(ctx, id, definition.Port, true, nil, nil, &revision)
 				change.Status = "rebound"
+			} else if refresh[id] {
+				// The same per-namespace lock and snapshot fence guard local publications.
+				var generation int64
+				endpoint, err = r.Manager.start(ctx, id, definition.Port, false, nil, &generation, &revision)
+				change.Status = "reloaded"
 			} else {
 				endpoint, err = r.Manager.start(ctx, id, definition.Port, false, nil, nil, &revision)
 				change.Status = "ready"

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"github.com/viant/datly-studio/internal/namespaceroles"
 	"reflect"
+	"time"
 
 	"github.com/viant/bindly/resource"
 	"github.com/viant/datly-studio/internal/readercomponent"
@@ -19,6 +20,8 @@ import (
 )
 
 type Definition struct {
+	ETag         int64
+	UpdatedAt    time.Time
 	Name         string
 	OwnerID      string
 	Visibility   string
@@ -106,7 +109,7 @@ func (source SQLDefinitions) load(ctx context.Context, namespaceID string) ([]De
 				return nil, err
 			}
 			roles := append(append([]string{}, grants.View...), grants.Manage...)
-			result = append(result, Definition{Name: row.Name, NamespaceID: row.NamespaceId, OwnerID: row.OwnerId, Visibility: row.Visibility, AllowedRoles: roles, Active: row.Status == "active", Enabled: row.McpEnabled && row.Status == "active", Port: port})
+			result = append(result, Definition{ETag: row.Etag, UpdatedAt: row.UpdatedAt, Name: row.Name, NamespaceID: row.NamespaceId, OwnerID: row.OwnerId, Visibility: row.Visibility, AllowedRoles: roles, Active: row.Status == "active", Enabled: row.McpEnabled && row.Status == "active", Port: port})
 		}
 		if len(output.Namespaces) < pageSize {
 			break

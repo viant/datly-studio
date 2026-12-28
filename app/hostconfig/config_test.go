@@ -85,3 +85,15 @@ func TestToolPrefixPhraseRemovalConfiguration(t *testing.T) {
 		t.Fatalf("tool naming configuration lost: %q", got)
 	}
 }
+
+func TestNamespaceAssetSyncInterval(t *testing.T) {
+	config, err := Decode([]byte(base + "AssetSyncIntervalSeconds: 60\n"))
+	if err != nil || config.AssetSyncIntervalSeconds != 60 {
+		t.Fatalf("custom sync interval: %v", err)
+	}
+	for _, invalid := range []string{"-1", "9223372037"} {
+		if _, err = Decode([]byte(base + "AssetSyncIntervalSeconds: " + invalid + "\n")); err == nil {
+			t.Fatal("invalid interval accepted")
+		}
+	}
+}
