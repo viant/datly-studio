@@ -153,30 +153,39 @@ func (l *Login) handleStart(w http.ResponseWriter, r *http.Request) {
 }
 
 func (l *Login) handleCallback(w http.ResponseWriter, r *http.Request) {
-	http.SetCookie(w, &http.Cookie{Name: l.stateCookieName, Value: "", Path: callbackPath, HttpOnly: true,
-		Secure: l.secure, SameSite: http.SameSiteLaxMode, MaxAge: -1})
+	started := time.Now()
+	failed := func(phase string, cause error) {
+		logAuthFailure(r.Context(), r.Header.Get("X-Request-ID"), "auth/callback", phase, http.StatusUnauthorized, started, cause)
+	}
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("Referrer-Policy", "no-referrer")
 	values := r.URL.Query()
 	if values.Has("error") || len(values["state"]) != 1 || len(values["code"]) != 1 || values.Get("state") == "" || values.Get("code") == "" {
+		failed("callback_parameters", nil)
 		http.Error(w, "login was not completed", http.StatusUnauthorized)
 		return
 	}
 	cookie, err := r.Cookie(l.stateCookieName)
 	if err != nil {
-		http.Error(w, "login state is unavailable", http.StatusUnauthorized)
+		failed("state_cookie_missing", err)
+		loginStateError(w, r, "login state is unavailable")
 		return
 	}
-	pending, err := l.open(cookie.Value)
-	if err != nil || l.now().Unix() >= pending.Expires || subtle.ConstantTimeCompare([]byte(values.Get("state")), []byte(pending.State)) != 1 {
-		http.Error(w, "login state is invalid", http.StatusUnauthorized)
+	pending, phase, err := l.callbackState(cookie.Value, values.Get("state"))
+	if phase != "" {
+		failed(phase, err)
+		loginStateError(w, r, "login state is invalid")
 		return
 	}
+	// A delayed callback from another tab must not consume the current flow.
+	http.SetCookie(w, &http.Cookie{Name: l.stateCookieName, Value: "", Path: callbackPath, HttpOnly: true,
+		Secure: l.secure, SameSite: http.SameSiteLaxMode, MaxAge: -1})
 	ctx, cancel := context.WithTimeout(r.Context(), 10*time.Second)
 	defer cancel()
 	ctx = context.WithValue(ctx, oauth2.HTTPClient, l.client)
 	token, err := l.config.Exchange(ctx, values.Get("code"), oauth2.VerifierOption(pending.Verifier))
 	if err != nil || token == nil || strings.TrimSpace(token.AccessToken) == "" {
+		failed("code_exchange", err)
 		http.Error(w, "login token exchange failed", http.StatusUnauthorized)
 		return
 	}
@@ -195,11 +204,39 @@ func (l *Login) handleCallback(w http.ResponseWriter, r *http.Request) {
 		id, _, expires, err = l.sessions.Exchange(ctx, credential)
 	}
 	if err != nil {
+		failed("session_create", err)
 		http.Error(w, "login token verification failed", http.StatusUnauthorized)
 		return
 	}
 	l.sessions.setSessionCookie(w, id, expires)
 	http.Redirect(w, r, loginReturnTo([]string{pending.ReturnTo}), http.StatusSeeOther)
+}
+
+// Both HTTP transports verify the same flow before consuming its cookie.
+func (l *Login) callbackState(encoded, state string) (loginState, string, error) {
+	pending, err := l.open(encoded)
+	switch {
+	case err != nil:
+		return loginState{}, "state_cookie_invalid", err
+	case l.now().Unix() >= pending.Expires:
+		return loginState{}, "state_expired", nil
+	case subtle.ConstantTimeCompare([]byte(state), []byte(pending.State)) != 1:
+		return loginState{}, "state_mismatch", nil
+	}
+	return pending, "", nil
+}
+
+// Keep the callback unauthorized. Restart only on an explicit user action and
+// never forward the rejected code, state or return URL to another login.
+func loginStateError(w http.ResponseWriter, r *http.Request, message string) {
+	if !strings.Contains(r.Header.Get("Accept"), "text/html") {
+		http.Error(w, message, http.StatusUnauthorized)
+		return
+	}
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.Header().Set("Content-Security-Policy", "default-src 'none'; base-uri 'none'; frame-ancestors 'none'")
+	w.WriteHeader(http.StatusUnauthorized)
+	_, _ = w.Write([]byte(`<!doctype html><html lang="en"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Sign in again</title><main><h1>This sign-in attempt is no longer valid</h1><p>Start a new sign-in in this tab.</p><a href="` + loginPath + `">Sign in again</a></main></html>`))
 }
 
 func (l *Login) seal(state loginState) (string, error) {

@@ -144,7 +144,7 @@ func TestBrowserIdentitySessionRefreshesServerSideAndReturnsOnlyIDToken(t *testi
 		bad.AddCookie(start.Result().Cookies()[0])
 		denied := httptest.NewRecorder()
 		mux.ServeHTTP(denied, bad)
-		if denied.Code != http.StatusUnauthorized || len(denied.Header().Values("Set-Cookie")) != 1 {
+		if denied.Code != http.StatusUnauthorized || len(denied.Header().Values("Set-Cookie")) != 0 {
 			t.Fatalf("invalid Datly callback status=%d headers=%v", denied.Code, denied.Header())
 		}
 	}

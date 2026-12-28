@@ -120,8 +120,10 @@ func (s *Service) ProxyWithResolver(target *url.URL, mount string, resolve Proxy
 			writeJSON(response, http.StatusNotFound, map[string]string{"message": "dynamic administration is not exposed through the browser proxy"})
 			return
 		}
+		started := time.Now()
 		current, err := s.sessionForRequest(request)
 		if err != nil {
+			logSessionFailure(request.Context(), request.Header.Get("X-Request-ID"), "auth/proxy", started, err)
 			status, message := sessionErrorResponse(err)
 			writeJSON(response, status, map[string]string{"message": message})
 			return
@@ -210,9 +212,11 @@ func (s *Service) Authenticate(ctx context.Context, request *http.Request) (cont
 }
 
 func (s *Service) handleMe(response http.ResponseWriter, request *http.Request) {
+	started := time.Now()
 	principal, err := s.principal(request)
 	if err != nil {
 		status, message := sessionErrorResponse(err)
+		logSessionFailure(request.Context(), request.Header.Get("X-Request-ID"), "auth/me", started, err)
 		writeJSON(response, status, map[string]any{"authenticated": false, "message": message})
 		return
 	}
@@ -423,8 +427,7 @@ func writeJSON(response http.ResponseWriter, status int, value any) {
 
 // Store outages must fail closed without presenting a valid session as expired.
 func sessionErrorResponse(err error) (int, string) {
-	var unavailable *sdk.Error
-	if errors.As(err, &unavailable) && unavailable.Code == sdk.ErrorUnavailable {
+	if isSessionUnavailable(err) {
 		return http.StatusServiceUnavailable, "Studio session verification is temporarily unavailable"
 	}
 	return http.StatusUnauthorized, "Studio authentication is required"

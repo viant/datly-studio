@@ -2,7 +2,6 @@ package bffauth
 
 import (
 	"context"
-	"crypto/subtle"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -40,12 +39,14 @@ type authStartInput struct {
 	ReturnTo []string `parameter:"ReturnTo,kind=query,in=returnTo"`
 }
 type authCallbackInput struct {
+	RequestID    string   `parameter:"RequestID,kind=header,in=X-Request-ID"`
 	Codes        []string `parameter:"Codes,kind=query,in=code"`
 	States       []string `parameter:"States,kind=query,in=state"`
 	Error        string   `parameter:"Error,kind=query,in=error"`
 	CookieHeader string   `parameter:"CookieHeader,kind=header,in=Cookie"`
 }
 type authTokenInput struct {
+	RequestID    string `parameter:"RequestID,kind=header,in=X-Request-ID"`
 	Origin       string `parameter:"Origin,kind=header,in=Origin"`
 	CookieHeader string `parameter:"CookieHeader,kind=header,in=Cookie"`
 }
@@ -142,29 +143,42 @@ func (l *Login) datlyStart(_ context.Context, in *authStartInput) (*authHTTPOutp
 }
 
 func (l *Login) datlyCallback(ctx context.Context, in *authCallbackInput) (*authHTTPOutput, error) {
-	clear := xresponse.WithHeader("Set-Cookie", (&http.Cookie{Name: l.stateCookieName, Value: "", Path: callbackPath,
-		HttpOnly: true, Secure: l.secure, SameSite: http.SameSiteLaxMode, MaxAge: -1}).String())
+	started := time.Now()
+	failed := func(phase string, cause error) {
+		var requestID string
+		if in != nil {
+			requestID = in.RequestID
+		}
+		logAuthFailure(ctx, requestID, "auth/callback", phase, http.StatusUnauthorized, started, cause)
+	}
 	if in == nil || in.Error != "" || len(in.Codes) != 1 || len(in.States) != 1 || in.Codes[0] == "" || in.States[0] == "" {
-		return authResponse(http.StatusUnauthorized, "login was not completed", clear), nil
+		failed("callback_parameters", nil)
+		return authResponse(http.StatusUnauthorized, "login was not completed"), nil
 	}
 	flowCookie := cookieValue(in.CookieHeader, l.stateCookieName)
 	if flowCookie == "" {
-		return authResponse(http.StatusUnauthorized, "login state is unavailable", clear), nil
+		failed("state_cookie_missing", nil)
+		return authResponse(http.StatusUnauthorized, "login state is unavailable"), nil
 	}
-	pending, err := l.open(flowCookie)
-	if err != nil || l.now().Unix() >= pending.Expires || subtle.ConstantTimeCompare([]byte(in.States[0]), []byte(pending.State)) != 1 {
-		return authResponse(http.StatusUnauthorized, "login state is invalid", clear), nil
+	pending, phase, err := l.callbackState(flowCookie, in.States[0])
+	if phase != "" {
+		failed(phase, err)
+		return authResponse(http.StatusUnauthorized, "login state is invalid"), nil
 	}
+	clear := xresponse.WithHeader("Set-Cookie", (&http.Cookie{Name: l.stateCookieName, Value: "", Path: callbackPath,
+		HttpOnly: true, Secure: l.secure, SameSite: http.SameSiteLaxMode, MaxAge: -1}).String())
 	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
 	ctx = context.WithValue(ctx, oauth2.HTTPClient, l.client)
 	token, err := l.config.Exchange(ctx, in.Codes[0], oauth2.VerifierOption(pending.Verifier))
 	if err != nil || token == nil || strings.TrimSpace(token.AccessToken) == "" {
+		failed("code_exchange", err)
 		return authResponse(http.StatusUnauthorized, "login token exchange failed", clear), nil
 	}
 	idToken, _ := token.Extra("id_token").(string)
 	id, _, expires, err := l.sessions.ExchangeIDToken(ctx, idToken, token.RefreshToken)
 	if err != nil {
+		failed("session_create", err)
 		return authResponse(http.StatusUnauthorized, "login token verification failed", clear), nil
 	}
 	return authResponse(http.StatusSeeOther, "", clear,
@@ -180,8 +194,10 @@ func (l *Login) datlyToken(ctx context.Context, in *authTokenInput) (*authHTTPOu
 	if id == "" {
 		return authResponse(http.StatusUnauthorized, "sign in required"), nil
 	}
+	started := time.Now()
 	current, err := l.freshIdentitySession(ctx, id)
 	if err != nil {
+		logSessionFailure(ctx, in.RequestID, "auth/token", started, err)
 		var failure *sdk.Error
 		if errors.As(err, &failure) {
 			status := http.StatusUnauthorized
