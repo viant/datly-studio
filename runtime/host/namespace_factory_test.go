@@ -106,14 +106,19 @@ SELECT rows.*,type(rows,'Row') FROM (SELECT 17 AS id) rows`
 	if _, err = db.Exec(`INSERT INTO namespaces(namespace_id,owner_id,name,title,status,visibility,mcp_enabled,etag,created_at,updated_at) VALUES(?,'owner','guides','Guides','active','public',TRUE,1,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)`, ids["guides"]); err != nil {
 		t.Fatal(err)
 	}
-	independentSkill, err := namespaceskill.Compile(ctx, ids["guides"], "guide", 1, namespaceskill.Bundle{Content: "---\nname: guide\ndescription: Independent namespace guide\n---\nPublished instructions.", Files: []namespaceskill.File{{Path: "references/query.md", Content: "Use scoped MCP tools."}}})
+	// Exercise the same compiled skill both alone and alongside reporting tools.
+	skillNamespace := ids["guides"]
+	if mode == "shared-reporting" {
+		skillNamespace = ids["alpha"]
+	}
+	independentSkill, err := namespaceskill.Compile(ctx, skillNamespace, "guide", 1, namespaceskill.Bundle{Content: "---\nname: guide\ndescription: Independent namespace guide\n---\nPublished instructions.", Files: []namespaceskill.File{{Path: "references/query.md", Content: "Use scoped MCP tools."}}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err = db.Exec(`INSERT INTO namespace_skills(namespace_id,skill_id,name,title,description,latest_revision,published_revision,status,etag,created_at,created_by,updated_at,updated_by) VALUES(?,'guide','guide','Draft title','Draft description',1,1,'active',2,CURRENT_TIMESTAMP,'owner',CURRENT_TIMESTAMP,'owner')`, ids["guides"]); err != nil {
+	if _, err = db.Exec(`INSERT INTO namespace_skills(namespace_id,skill_id,name,title,description,latest_revision,published_revision,status,etag,created_at,created_by,updated_at,updated_by) VALUES(?,'guide','guide','Draft title','Draft description',1,1,'active',2,CURRENT_TIMESTAMP,'owner',CURRENT_TIMESTAMP,'owner')`, skillNamespace); err != nil {
 		t.Fatal(err)
 	}
-	if _, err = db.Exec(`INSERT INTO namespace_skill_revisions(namespace_id,skill_id,revision,bundle_json,content_sha256,created_at,created_by,updated_at,updated_by) VALUES(?,'guide',1,?,?,CURRENT_TIMESTAMP,'owner',CURRENT_TIMESTAMP,'owner')`, ids["guides"], string(independentSkill.JSON), independentSkill.SHA256); err != nil {
+	if _, err = db.Exec(`INSERT INTO namespace_skill_revisions(namespace_id,skill_id,revision,bundle_json,content_sha256,created_at,created_by,updated_at,updated_by) VALUES(?,'guide',1,?,?,CURRENT_TIMESTAMP,'owner',CURRENT_TIMESTAMP,'owner')`, skillNamespace, string(independentSkill.JSON), independentSkill.SHA256); err != nil {
 		t.Fatal(err)
 	}
 	moduleRoot, err := filepath.Abs("../..")
@@ -203,31 +208,36 @@ SELECT rows.*,type(rows,'Row') FROM (SELECT 17 AS id) rows`
 		return string(body)
 	}
 	call := func(endpoint namespacemcp.Endpoint) string { return callRPC(endpoint, "tools/list", map[string]any{}) }
+	decodeRPC := func(body string) map[string]json.RawMessage { return decodeHostRPC(t, body) }
+	checkSkill := func(guideEndpoint namespacemcp.Endpoint) string {
+		t.Helper()
+		listed := decodeRPC(callRPC(guideEndpoint, "skills/list", map[string]any{}))
+		var skills mcpschema.ListSkillsResult
+		if err := json.Unmarshal(listed["result"], &skills); err != nil || listed["error"] != nil || len(skills.Skills) != 1 {
+			t.Fatalf("namespace skills/list: %s %v", listed, err)
+		}
+		skillURI := skills.Skills[0].Uri
+		got := decodeRPC(callRPC(guideEndpoint, "skills/get", map[string]any{"uri": skillURI}))
+		var skill mcpschema.GetSkillResult
+		if err := json.Unmarshal(got["result"], &skill); err != nil || got["error"] != nil || skill.Skill.Uri != skillURI || len(skill.Skill.Resources.Files) != 2 || skill.Skill.Frontmatter["description"] != "Independent namespace guide" {
+			t.Fatalf("namespace skills/get: %s %v", got, err)
+		}
+		read := decodeRPC(callRPC(guideEndpoint, "resources/read", map[string]any{"uri": skillURI}))
+		var entry mcpschema.ReadResourceResult
+		if err := json.Unmarshal(read["result"], &entry); err != nil || len(entry.Contents) != 1 || entry.Contents[0].Text != independentSkill.Bundle.Content {
+			t.Fatalf("namespace skill content: %s %v", read, err)
+		}
+		return skillURI
+	}
 	if mode == "shared-reporting" {
-		verifyNamespaceReporting(ctx, t, db, manager, a, b, callRPC)
+		verifyNamespaceReporting(ctx, t, db, manager, a, b, callRPC, checkSkill)
 		return
 	}
-	decodeRPC := func(body string) map[string]json.RawMessage { return decodeHostRPC(t, body) }
 	guideEndpoint, exists := manager.Get(ids["guides"])
 	if !exists {
 		t.Fatal("resource-only namespace listener missing")
 	}
-	listed := decodeRPC(callRPC(guideEndpoint, "skills/list", map[string]any{}))
-	var skills mcpschema.ListSkillsResult
-	if err := json.Unmarshal(listed["result"], &skills); err != nil || listed["error"] != nil || len(skills.Skills) != 1 {
-		t.Fatalf("namespace skills/list: %s %v", listed, err)
-	}
-	skillURI := skills.Skills[0].Uri
-	got := decodeRPC(callRPC(guideEndpoint, "skills/get", map[string]any{"uri": skillURI}))
-	var skill mcpschema.GetSkillResult
-	if err := json.Unmarshal(got["result"], &skill); err != nil || got["error"] != nil || skill.Skill.Uri != skillURI || len(skill.Skill.Resources.Files) != 2 || skill.Skill.Frontmatter["description"] != "Independent namespace guide" {
-		t.Fatalf("namespace skills/get: %s %v", got, err)
-	}
-	read := decodeRPC(callRPC(guideEndpoint, "resources/read", map[string]any{"uri": skillURI}))
-	var entry mcpschema.ReadResourceResult
-	if err := json.Unmarshal(read["result"], &entry); err != nil || len(entry.Contents) != 1 || entry.Contents[0].Text != independentSkill.Bundle.Content {
-		t.Fatalf("namespace skill content: %s %v", read, err)
-	}
+	skillURI := checkSkill(guideEndpoint)
 	if foreign := decodeRPC(callRPC(a, "skills/get", map[string]any{"uri": skillURI})); foreign["error"] == nil {
 		t.Fatal("foreign namespace skill exposed")
 	}
@@ -263,11 +273,13 @@ SELECT rows.*,type(rows,'Row') FROM (SELECT 17 AS id) rows`
 			t.Fatal("unchanged listener still serves the old skill after remote publish")
 		}
 		updatedURI := nextList.Skills[0].Uri
-		got = decodeRPC(callRPC(guideEndpoint, "skills/get", map[string]any{"uri": updatedURI}))
+		var skill mcpschema.GetSkillResult
+		got := decodeRPC(callRPC(guideEndpoint, "skills/get", map[string]any{"uri": updatedURI}))
 		if err := json.Unmarshal(got["result"], &skill); err != nil || skill.Skill.Uri != updatedURI || skill.Skill.Frontmatter["description"] != "Updated guide" {
 			t.Fatal("native skill lookup did not follow the selected revision")
 		}
-		read = decodeRPC(callRPC(guideEndpoint, "resources/read", map[string]any{"uri": updatedURI}))
+		var entry mcpschema.ReadResourceResult
+		read := decodeRPC(callRPC(guideEndpoint, "resources/read", map[string]any{"uri": updatedURI}))
 		if err := json.Unmarshal(read["result"], &entry); err != nil || len(entry.Contents) != 1 || entry.Contents[0].Text != next.Bundle.Content {
 			t.Fatal("wrong published skill content")
 		}
@@ -306,6 +318,7 @@ SELECT rows.*,type(rows,'Row') FROM (SELECT 17 AS id) rows`
 	if err != nil {
 		t.Fatal(err)
 	}
+	var skills mcpschema.ListSkillsResult
 	unpublished := decodeRPC(callRPC(guideEndpoint, "skills/list", map[string]any{}))
 	// A generation with no skills withdraws the optional skills extension.
 	if unpublished["error"] != nil {
@@ -404,10 +417,12 @@ SELECT rows.*,type(rows,'Row') FROM (SELECT 17 AS id) rows`
 	if err != nil || json.Unmarshal(bridgeList, &skills) != nil || len(skills.Skills) != 1 || skills.Skills[0].Uri != skillURI {
 		t.Fatalf("bridge skill list: %s %v", bridgeList, err)
 	}
+	var skill mcpschema.GetSkillResult
 	bridgeSkill, err := adminClient.ReadCatalog(guideContext, "", "skills/get", skillURI, nil)
 	if err != nil || json.Unmarshal(bridgeSkill, &skill) != nil || skill.Skill.Uri != skillURI {
 		t.Fatalf("bridge skill get: %s %v", bridgeSkill, err)
 	}
+	var entry mcpschema.ReadResourceResult
 	bridgeResource, err := adminClient.ReadCatalog(guideContext, "", "resources/read", skillURI, nil)
 	if err != nil || json.Unmarshal(bridgeResource, &entry) != nil || len(entry.Contents) != 1 || entry.Contents[0].Text != independentSkill.Bundle.Content {
 		t.Fatalf("bridge resource read: %s %v", bridgeResource, err)

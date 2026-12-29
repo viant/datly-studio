@@ -87,7 +87,7 @@ func verifyReportTools(ctx context.Context, t *testing.T, address, token string,
 	require.NotContains(t, out, "ready")
 }
 
-func verifyNamespaceReporting(ctx context.Context, t *testing.T, db *sql.DB, manager *namespacemcp.Manager, a, b namespacemcp.Endpoint, call func(namespacemcp.Endpoint, string, map[string]any) string) {
+func verifyNamespaceReporting(ctx context.Context, t *testing.T, db *sql.DB, manager *namespacemcp.Manager, a, b namespacemcp.Endpoint, call func(namespacemcp.Endpoint, string, map[string]any) string, checkSkill func(namespacemcp.Endpoint) string) {
 	list := func(e namespacemcp.Endpoint) string { return call(e, "tools/list", map[string]any{}) }
 	invoke := func(e namespacemcp.Endpoint, name string, args map[string]any) string {
 		return call(e, "tools/call", map[string]any{"name": name, "arguments": args})
@@ -98,7 +98,10 @@ func verifyNamespaceReporting(ctx context.Context, t *testing.T, db *sql.DB, man
 		require.NoError(t, settingstore.Write(ctx, db, "owner", "alpha", version, "owner", map[string]json.RawMessage{"reporting": json.RawMessage(config)}))
 		require.NoError(t, manager.Reload(ctx, a.NamespaceID, 0))
 	}
+	uri := checkSkill(a)
 	set(1, `{"enabled":true,"toolPrefix":"alpha.","tools":{"run":"alpha.fetch_report"}}`)
+	require.Equal(t, uri, checkSkill(a))
+	require.Contains(t, call(b, "skills/get", map[string]any{"uri": uri}), "error")
 	first := list(a)
 	for _, expected := range []string{"alpha.read", "alpha.list_reports", "alpha.describe_report", "alpha.fetch_report"} {
 		require.Contains(t, first, expected)
@@ -120,6 +123,7 @@ func verifyNamespaceReporting(ctx context.Context, t *testing.T, db *sql.DB, man
 	}
 	require.Contains(t, invoke(b, "alpha.fetch_report", args), "error")
 	set(2, `{"enabled":false,"toolPrefix":"alpha."}`)
+	require.Equal(t, uri, checkSkill(a))
 	require.Contains(t, list(a), "alpha.read")
 	require.NotContains(t, list(a), "alpha.fetch_report")
 	require.NotContains(t, invoke(a, "alpha.fetch_report", args), `"id":17`)

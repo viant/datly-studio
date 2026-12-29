@@ -281,13 +281,30 @@ func (g *componentToolGeneration) compose(ctx context.Context) error {
 		return nil
 	}
 	registry := protocol.NewRegistry()
-	registry.ResourceRegistry = base.ResourceRegistry
 	registry.ResourceTemplateRegistry = base.ResourceTemplateRegistry
 	registry.Prompts = base.Prompts
 	base.Methods.Range(func(method string, enabled bool) bool { registry.Methods.Put(method, enabled); return true })
-	for _, skill := range base.ListRegisteredSkills() {
-		if err := registry.RegisterSkill(skill); err != nil {
-			return err
+	if !base.ImplementsSkills() {
+		registry.ResourceRegistry = base.ResourceRegistry
+	} else {
+		// Static skills must keep their compiler-owned readers and sealed roots.
+		// RegisterSkills writes resource entries, so never share the live map
+		// with the generation being prepared.
+		base.ResourceRegistry.Range(func(uri string, entry *protocol.ResourceEntry) bool {
+			registry.ResourceRegistry.Put(uri, entry)
+			return true
+		})
+		if resources := g.Service.Catalog().ResourceCatalog(); resources != nil {
+			if err := resources.RegisterSkills(registry); err != nil {
+				return fmt.Errorf("register compiled namespace skills: %w", err)
+			}
+		}
+		for _, skill := range base.ListRegisteredSkills() {
+			if skill.Resources.Dynamic {
+				if err := registry.RegisterSkill(skill); err != nil {
+					return fmt.Errorf("register dynamic namespace skill: %w", err)
+				}
+			}
 		}
 	}
 	families := map[string]bool{}
