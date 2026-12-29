@@ -17,7 +17,16 @@ import (
 // facts. It grants namespace administration and connector read/use access,
 // never an independent grant to execute component readers.
 func IsAdministrator(ctx context.Context, subject string) bool {
-	role := os.Getenv("STUDIO_NAMESPACE_ADMIN_ROLE")
+	return isAdministrator(ctx, subject, os.Getenv("STUDIO_NAMESPACE_ADMIN_ROLE"))
+}
+
+// IsConnectorAdministrator checks the host's separate global connector role.
+// Namespace administration alone never grants connector maintenance.
+func IsConnectorAdministrator(ctx context.Context, subject string) bool {
+	return isAdministrator(ctx, subject, os.Getenv("STUDIO_CONNECTOR_ADMIN_ROLE"))
+}
+
+func isAdministrator(ctx context.Context, subject, role string) bool {
 	if role == "" || role == "*" || strings.TrimSpace(role) != role || subject == "" || ctx.Err() != nil {
 		return false
 	}

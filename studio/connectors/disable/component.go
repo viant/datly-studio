@@ -106,6 +106,10 @@ func (handler *statusHandler) execute(ctx context.Context, session xhandler.Sess
 	var current *connectors.Connector
 	scopeID := ""
 	if scope == nil {
+		ctx, err = connectorcatalog.WithBearer(ctx, session)
+		if err != nil {
+			return err
+		}
 		current, err = globalForEdit(ctx, invoker, input)
 		if err != nil {
 			return err
@@ -197,7 +201,7 @@ func globalForEdit(ctx context.Context, invoker exec.ComponentInvoker, input *In
 	guard := &access.Input{}
 	guard.SetName(input.Name)
 	guard.SetSubject(input.Jwt.Subject)
-	guard.SetPermission("edit")
+	guard.SetPermission("manage")
 	value, err := invoker.InvokeComponent(ctx, exec.ComponentRequest{Target: target(reflect.TypeFor[access.ConnectorComponent](), "connector", "GET", "/_studio/connector-store/access"), Input: guard})
 	if err != nil {
 		return nil, err

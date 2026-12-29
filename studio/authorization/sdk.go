@@ -76,6 +76,16 @@ func (a SDKAuthorizer) Authorize(ctx context.Context, request sqltransport.Autho
 	if request.Operation == sdk.OperationPublicationEventsList {
 		return nil
 	}
+	// Global mutations must use the same connector guard as native endpoints,
+	// before the broader namespace administrator shortcut.
+	if request.ConnectorScopeID == "" {
+		switch request.Operation {
+		case sdk.OperationConnectorUpdate, sdk.OperationConnectorTest, sdk.OperationConnectorActivate, sdk.OperationConnectorDisable:
+			return a.connector(ctx, principal.Subject, request.ConnectorName, "manage")
+		case sdk.OperationConnectorDelete:
+			return a.connector(ctx, principal.Subject, request.ConnectorName, "edit")
+		}
+	}
 	// This authorizes management SDK operations only. Published reader execution
 	// and its own access predicates retain their separate runtime authorization.
 	if namespacevisibility.IsAdministrator(ctx, principal.Subject) {

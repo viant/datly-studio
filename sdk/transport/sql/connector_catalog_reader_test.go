@@ -144,7 +144,17 @@ func TestAdministratorCatalogDoesNotExtendConnectorMutation(t *testing.T) {
 	if err = f.db.QueryRowContext(f.ctx, "SELECT COALESCE(description,'') FROM connectors WHERE name=?", connector.Name).Scan(&stored); err != nil || stored == description {
 		t.Fatalf("mutation changed connector: %q %v", stored, err)
 	}
+	t.Setenv("STUDIO_CONNECTOR_ADMIN_ROLE", "CONNECTOR_MANAGER")
+	provider.facts.Roles = []string{"CONNECTOR_MANAGER"}
+	description = "managed"
+	updated, err := f.client.Connectors().Update(ctx, connector.Name, sdk.UpdateConnectorInput{ETag: connector.ETag, Description: &description})
+	if err != nil || updated.OwnerID != connector.OwnerID || updated.ETag != connector.ETag+1 {
+		t.Fatalf("global edit: %+v %v", updated, err)
+	}
 	provider.facts.Roles = nil
+	if _, err = f.client.Connectors().Update(ctx, connector.Name, sdk.UpdateConnectorInput{ETag: updated.ETag, Description: &description}); err == nil {
+		t.Fatal("removed role retained edit access")
+	}
 	page, err = f.client.Connectors().List(ctx, sdk.ListConnectorsInput{Limit: 100})
 	if err != nil || len(page.Items) == 0 {
 		t.Fatalf("global catalog after administrator role removal: %+v %v", page, err)
@@ -202,6 +212,10 @@ func TestScopedConnectorListVisibilityAndEditAuthority(t *testing.T) {
 	_, err = connectors.GetScoped(viewer, namespaceaccess.ID("owner", "central"), "source")
 	require.Error(t, err)
 	change := "unauthorized edit"
+	t.Setenv("STUDIO_CONNECTOR_ADMIN_ROLE", "CONNECTOR_MANAGER")
+	provider := &catalogAdministratorFacts{facts: authz.Facts{Subject: "viewer", Issuer: "fixture", Tenant: "fixture", Roles: []string{"CONNECTOR_MANAGER"}, ValidUntil: time.Now().Add(time.Minute)}}
+	_, err = connectors.UpdateScoped(accessprovider.WithProvider(viewer, provider), eastID, "source", sdk.UpdateConnectorInput{ETag: east.ETag, Description: &change})
+	require.Error(t, err)
 	_, err = connectors.UpdateScoped(viewer, eastID, "source", sdk.UpdateConnectorInput{ETag: east.ETag, Description: &change})
 	var denied *sdk.Error
 	require.ErrorAs(t, err, &denied)

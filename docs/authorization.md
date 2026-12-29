@@ -103,3 +103,12 @@ reader predicates retain their own authorization boundary.
 exact alternatives. Either verified role grants namespace administration; this
 does not bypass a data reader's own authorization predicates. The existing
 invocation-bound identity snapshot is reused for these comparisons.
+
+### Global connector administration
+
+Set `STUDIO_CONNECTOR_ADMIN_ROLE` to an exact verified role or comma-separated
+role names to allow global connector lookup, configuration changes, connectivity
+tests, activation and disabling. By default there is no extra grant. Namespace
+administration alone grants no connector maintenance. Deletion still requires
+ownership or an explicit edit grant. Scoped connector policies and SQL execution
+permissions are unchanged. Activation still requires a successful probe.

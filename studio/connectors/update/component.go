@@ -86,6 +86,10 @@ func (*updateHandler) Exec(ctx context.Context, session xhandler.Session, input 
 	}
 	var current *catalog.StoredConnector
 	if input.ScopeID == nil {
+		ctx, err = connectorcatalog.WithBearer(ctx, session)
+		if err != nil {
+			return err
+		}
 		current, err = globalForEdit(ctx, invoker, input)
 	} else {
 		ctx, err = connectorcatalog.ScopedContext(ctx, session, *input.ScopeID)
@@ -193,7 +197,7 @@ func globalForEdit(ctx context.Context, invoker exec.ComponentInvoker, input *In
 	guard := &access.Input{}
 	guard.SetName(input.Name)
 	guard.SetSubject(input.Jwt.Subject)
-	guard.SetPermission("edit")
+	guard.SetPermission("manage")
 	value, err := invoker.InvokeComponent(ctx, exec.ComponentRequest{Target: target(reflect.TypeFor[access.ConnectorComponent](), "connector", "GET", "/_studio/connector-store/access"), Input: guard})
 	if err != nil {
 		return nil, err
@@ -215,7 +219,8 @@ func globalForEdit(ctx context.Context, invoker exec.ComponentInvoker, input *In
 	read.SetOwnerId("")
 	read.SetDriver("")
 	read.SetSubject(input.Jwt.Subject)
-	read.SetScoped(true)
+	// The exact global name already passed the edit guard above.
+	read.SetScoped(false)
 	read.SetPageLimit(2)
 	read.SetPageOffset(0)
 	value, err = invoker.InvokeComponent(ctx, exec.ComponentRequest{Target: target(reflect.TypeFor[catalog.ConnectorComponent](), "connector", "GET", "/_studio/connector-store/catalog"), Input: read})

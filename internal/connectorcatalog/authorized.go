@@ -87,14 +87,16 @@ func resolve(ctx context.Context, session xhandler.Session, claims *jwt.Claims, 
 		}
 		return stored.Describe(row), nil
 	}
+	if operation == testConnectivity || operation == executeSQL {
+		ctx, err = WithBearer(ctx, session)
+		if err != nil {
+			return nil, err
+		}
+	}
 	allowGlobalSQL := false
 	if operation == executeSQL {
 		if namespaceID != nil && namespaceaccess.ValidateResourceOwnership(*namespaceID, "") != nil {
 			return nil, publisherguard.PublicError(400, "A valid namespace selection is required")
-		}
-		ctx, err = withBearer(ctx, session)
-		if err != nil {
-			return nil, err
 		}
 		allowGlobalSQL = namespacevisibility.IsAdministrator(ctx, claims.Subject)
 		if !allowGlobalSQL && namespaceID != nil {
@@ -109,7 +111,11 @@ func resolve(ctx context.Context, session xhandler.Session, claims *jwt.Claims, 
 		guard := &access.Input{}
 		guard.SetName(name)
 		guard.SetSubject(claims.Subject)
-		guard.SetPermission("edit")
+		if operation == testConnectivity {
+			guard.SetPermission("manage")
+		} else {
+			guard.SetPermission("edit")
+		}
 		value, err = invoker.InvokeComponent(ctx, exec.ComponentRequest{Target: target(reflect.TypeFor[access.ConnectorComponent](), "connector", "GET", "/_studio/connector-store/access"), Input: guard})
 		if err != nil {
 			return nil, err
@@ -154,7 +160,8 @@ func resolve(ctx context.Context, session xhandler.Session, claims *jwt.Claims, 
 	read.SetDriver("")
 	read.SetSubject(claims.Subject)
 	// A SQL grant applies to the exact global binding only.
-	read.SetScoped(!allowGlobalSQL)
+	// The exact global connectivity target already passed the edit guard.
+	read.SetScoped(!allowGlobalSQL && operation != testConnectivity)
 	read.SetPageLimit(2)
 	read.SetPageOffset(0)
 	value, err = invoker.InvokeComponent(ctx, exec.ComponentRequest{Target: target(reflect.TypeFor[stored.ConnectorComponent](), "connector", "GET", "/_studio/connector-store/catalog"), Input: read})
@@ -191,10 +198,11 @@ func ScopedContext(ctx context.Context, session xhandler.Session, scope string) 
 	if scope == "" {
 		return ctx, publisherguard.PublicError(400, "local connector scopeId is required")
 	}
-	return withBearer(ctx, session)
+	return WithBearer(ctx, session)
 }
 
-func withBearer(ctx context.Context, session xhandler.Session) (context.Context, error) {
+// WithBearer binds the verified request credential for provider role resolution.
+func WithBearer(ctx context.Context, session xhandler.Session) (context.Context, error) {
 	var headers struct {
 		Authorization string `bind:"kind=header,in=Authorization"`
 	}

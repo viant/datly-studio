@@ -56,14 +56,16 @@ func (p *ConnectorAccess) Compute(ctx context.Context, _ any) (*xpredicate.Crite
 	if subject == "" || name == "" {
 		return nil, forbidden("connector access identity is required")
 	}
-	if (strings.TrimSpace(permission) == "view" || strings.TrimSpace(permission) == "run") && namespacevisibility.IsAdministrator(ctx, subject) {
+	permission = strings.TrimSpace(permission)
+	if ((permission == "view" || permission == "run") && namespacevisibility.IsAdministrator(ctx, subject)) ||
+		((permission == "manage" || permission == "view") && namespacevisibility.IsConnectorAdministrator(ctx, subject)) {
 		return &xpredicate.Criteria{Expression: "c.name = ?", Placeholders: []any{name}}, nil
 	}
 	column := "can_view"
-	switch strings.TrimSpace(permission) {
+	switch permission {
 	case "run":
 		column = "can_run"
-	case "edit":
+	case "edit", "manage":
 		column = "can_edit"
 	case "publish":
 		column = "can_publish"

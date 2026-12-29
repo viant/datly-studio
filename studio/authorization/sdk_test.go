@@ -5,7 +5,10 @@ import (
 	"database/sql"
 	"fmt"
 	"testing"
+	"time"
 
+	"github.com/viant/authz"
+	"github.com/viant/datly-studio/runtime/accessprovider"
 	"github.com/viant/datly-studio/schema"
 	"github.com/viant/datly-studio/sdk"
 	sqltransport "github.com/viant/datly-studio/sdk/transport/sql"
@@ -81,6 +84,33 @@ func TestSDKAuthorizerEnforcesOwnerAndACL(t *testing.T) {
 	if err = authorizer.Authorize(alice, sqltransport.AuthorizationRequest{NamespaceName: "general", Permission: "dql"}); err == nil {
 		t.Fatal("component DQL grant bypassed private namespace")
 	}
+	t.Run("global connector maintenance", func(t *testing.T) {
+		t.Setenv("STUDIO_NAMESPACE_ADMIN_ROLE", "WORKSPACE_ADMIN,DATA_ADMIN")
+		t.Setenv("STUDIO_CONNECTOR_ADMIN_ROLE", "DATA_ADMIN")
+		for _, tc := range []struct {
+			subject, role  string
+			manage, remove bool
+		}{
+			{"bob", "", true, true},
+			{"alice", "", true, true},
+			{"other", "", false, false},
+			{"other", "WORKSPACE_ADMIN", false, false},
+			{"other", "DATA_ADMIN", true, false},
+		} {
+			provider := &adminFacts{facts: authz.Facts{Subject: tc.subject, Issuer: "test", Tenant: "test", ValidUntil: time.Now().Add(time.Minute), Roles: []string{tc.role}}}
+			caller := accessprovider.WithProvider(sdk.WithPrincipal(ctx, sdk.Principal{Subject: tc.subject}), provider)
+			for _, op := range []string{sdk.OperationConnectorUpdate, sdk.OperationConnectorActivate, sdk.OperationConnectorDisable, sdk.OperationConnectorTest, sdk.OperationConnectorDelete} {
+				want := tc.manage
+				if op == sdk.OperationConnectorDelete {
+					want = tc.remove
+				}
+				got := authorizer.Authorize(caller, sqltransport.AuthorizationRequest{Operation: op, ConnectorName: "main", Permission: "edit"})
+				if (got == nil) != want {
+					t.Errorf("%s %s %s allowed=%t err=%v", tc.subject, tc.role, op, want, got)
+				}
+			}
+		}
+	})
 	if err = authorizer.Authorize(alice, sqltransport.AuthorizationRequest{ConnectorName: "main", Permission: "edit"}); err != nil {
 		t.Fatal(err)
 	}

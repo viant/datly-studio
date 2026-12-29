@@ -760,6 +760,35 @@ SELECT wide.*, type(wide,'Row') FROM (SELECT * FROM STUDIO_WIDE_60) wide`
 		expired := admin
 		expired.ValidUntil = time.Now().Add(-time.Minute)
 		call(sqlPath, sqlInput, expired, http.StatusForbidden)
+
+		t.Setenv("STUDIO_CONNECTOR_ADMIN_ROLE", "CONNECTOR_MANAGER")
+		if _, err := store.ExecContext(ctx, `INSERT INTO connectors(name,driver,dsn_template,owner_id,status,etag,created_at,updated_at)
+ VALUES('managed_fixture','sqlite',?,'alice','draft',1,CURRENT_TIMESTAMP,CURRENT_TIMESTAMP)`, dsn); err != nil {
+			t.Fatal(err)
+		}
+		defer store.ExecContext(ctx, "DELETE FROM connectors WHERE name='managed_fixture'")
+		const update = `{"name":"managed_fixture","input":{"description":"Reviewed","etag":1}}`
+		call("/v1/studio/sdk/connectors.update", update, admin, http.StatusForbidden)
+		manager := admin
+		manager.Roles = []string{"CONNECTOR_MANAGER"}
+		call(sqlPath, sqlInput, manager, http.StatusForbidden)
+		invalid := manager
+		invalid.Subject = "alice"
+		call("/v1/studio/sdk/connectors.update", update, invalid, http.StatusForbidden)
+		invalid = manager
+		invalid.ValidUntil = time.Now().Add(-time.Minute)
+		call("/v1/studio/sdk/connectors.update", update, invalid, http.StatusForbidden)
+		call("/v1/studio/sdk/connectors.update", update, manager, http.StatusOK)
+		call("/v1/studio/sdk/connectors.activate", `{"name":"managed_fixture","etag":2}`, manager, http.StatusBadRequest)
+		call("/v1/studio/sdk/connectors.test", `{"name":"managed_fixture"}`, manager, http.StatusOK)
+		call("/v1/studio/sdk/connectors.activate", `{"name":"managed_fixture","etag":2}`, manager, http.StatusOK)
+		call("/v1/studio/sdk/connectors.disable", `{"name":"managed_fixture","etag":3}`, manager, http.StatusOK)
+		call("/v1/studio/sdk/connectors.delete", `{"name":"managed_fixture","etag":4}`, manager, http.StatusForbidden)
+		call("/v1/studio/sdk/connectors.test", `{"name":"managed_fixture"}`, admin, http.StatusForbidden)
+		var owner string
+		if err := store.QueryRowContext(ctx, "SELECT owner_id FROM connectors WHERE name='managed_fixture' AND status='disabled' AND etag=4").Scan(&owner); err != nil || owner != "alice" {
+			t.Fatalf("owner=%q err=%v", owner, err)
+		}
 	})
 	predicateTypes := httptest.NewRecorder()
 	server.ServeHTTP(predicateTypes, request("/v1/studio/sdk/authorization_predicates.types", `{}`))

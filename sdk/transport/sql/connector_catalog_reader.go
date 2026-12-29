@@ -53,6 +53,11 @@ func (t *Transport) readConnectorCatalog(ctx context.Context, request connectorC
 	}
 	defer func() { err = errors.Join(err, runtime.Shutdown(context.Background())) }()
 	principal, scoped := sdk.PrincipalFromContext(ctx)
+	exactGlobal := request.Name != "" && request.ScopeID == "" && request.ReaderNamespace == "" && !request.IncludeScoped
+	if scoped && exactGlobal && (request.Permission == "edit" || request.Permission == "view") &&
+		namespacevisibility.IsConnectorAdministrator(ctx, principal.Subject) {
+		scoped = false
+	}
 	if scoped && (request.Permission == "view" || request.Permission == "run") && namespacevisibility.IsAdministrator(ctx, principal.Subject) {
 		scoped = false
 	}

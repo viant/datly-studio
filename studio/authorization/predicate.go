@@ -409,7 +409,11 @@ func connectorCriteria(ctx context.Context, input any, nameColumn, ownerColumn, 
 		return nil, err
 	}
 	if exact, ok := input.(interface{ ConnectorReadScope() *string }); ok {
-		if scope := exact.ConnectorReadScope(); scope != nil && *scope == "" {
+		scope := exact.ConnectorReadScope()
+		if scope == nil && permission == permissionView && namespacevisibility.IsConnectorAdministrator(ctx, subject) {
+			return &xpredicate.Criteria{Expression: "connectors.scope_id = ''"}, nil
+		}
+		if scope != nil && *scope == "" {
 			return nil, &xresponse.Error{Code: 400, Cause: errors.New("local connector scopeId is required")}
 		}
 	}
