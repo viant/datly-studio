@@ -308,7 +308,7 @@ export class StudioAPI {
     if (!releaseMethods.includes(method)) throw new Error('Unsupported release operation.');
     const snapshot = this.namespaceSnapshot('release.management');
     if (!snapshot?.id) throw new Error('Choose an available namespace before managing releases.');
-    if (input?.scope) {
+    if (input?.scope && input.scope !== 'namespace') {
       if (!await this.supportsWorkspaceGlobalReleases(input.namespace)) throw new Error('Explicit release scopes are unavailable in this workspace.');
       this.assertNamespace(snapshot);
     }

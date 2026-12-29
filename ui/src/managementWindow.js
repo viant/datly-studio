@@ -50,7 +50,7 @@ export function managementWindowTransport(api, metadata, onOperationCompleted, o
         return api.callReleaseTool(method,{namespace,uri,version});
       }
       const {name,description,roots,policies,expectedRevision,scope,inactive}=input;
-      const result=await api.callReleaseTool(method,{namespace,name,description,roots,policies,expectedRevision,...(scope?{scope}:{}),...(inactive===true?{inactive}:{} )});
+      const result=await api.callReleaseTool(method,{namespace,name,description,roots,policies,expectedRevision,...(input.public===true?{public:true}:{}),...(scope?{scope}:{}),...(inactive===true?{inactive}:{} )});
       notifyManagementOperation(api,method,origin);
       await onOperationCompleted?.(method,result);
       return result;

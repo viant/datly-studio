@@ -78,3 +78,13 @@ test('component access reads the selected namespace release inventory without fo
  await transport({dataSourceRef:'releases',options:{inputParameters:{namespace:'demo',componentId:'reader',scope:'global',actor:'forged'}}});
  assert.deepEqual(calls,[['releases/list',{namespace:'demo',componentId:'reader'}]]);
 });
+
+test('component assignment preserves explicit public audience and namespace scope', async () => {
+ const calls=[];
+ const api={callReleaseTool:async(...args)=>{calls.push(args);return {status:'active'}}};
+ const ref='workbench_revision_publish';
+ const transport=managementWindowTransport(api,{dataSource:{[ref]:{backend:{kind:'mcp_tool',method:'releases/publish'}}}});
+ const input={namespace:'demo',scope:'namespace',name:'community',description:'Community',public:true,policies:[],expectedRevision:1,roots:[{uri:'component://demo/reader',kind:'component',version:2,hash:'two'}]};
+ await transport({dataSourceRef:ref,options:{inputParameters:{...input,actor:'not-forwarded'}}});
+ assert.deepEqual(calls,[['releases/publish',input]]);
+});

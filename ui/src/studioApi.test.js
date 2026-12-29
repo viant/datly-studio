@@ -1039,3 +1039,17 @@ test('warmup schedule MCP bindings retain namespace selection and reject late sc
  assert.deepEqual(calls[1].input,{reportId:'reader',versionNo:2,input});assert.ok(calls.every(call=>call.headers['X-Studio-Namespace']==='a'.repeat(64)));
  hold=true;const pending=api.getWarmupSchedule('reader',2);await Promise.resolve();api.setNamespace('b'.repeat(64));release();await assert.rejects(pending,error=>error.code==='namespace_changed');
 });
+
+test('explicit namespace publication works without the global release extension', async () => {
+ const calls=[];
+ const api=new StudioAPI({mode:'authenticated',apiBaseURL:'https://studio.example',authentication:{mode:'bff'}},{
+  nativeCallTool:async (method,input)=>{calls.push([method,input]);return {status:'active'};},
+ });
+ api.setNamespace('a'.repeat(64));
+ api.setVerifiedSubject('owner');
+ api.supportsWorkspaceGlobalReleases=async()=>false;
+ const input={namespace:'demo',scope:'namespace',name:'community',public:true,policies:[],expectedRevision:1};
+ await api.callReleaseTool('releases/publish',input);
+ await assert.rejects(api.callReleaseTool('releases/publish',{...input,scope:'global'}),/unavailable/);
+ assert.deepEqual(calls,[['releases/publish',input]]);
+});
