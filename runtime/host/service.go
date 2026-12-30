@@ -694,7 +694,26 @@ func (s *Service) compileDefinitionsObserved(ctx context.Context, seed *typecata
 			return nil, err
 		}
 		contractFinished := time.Now()
-		compilation, buildErr := report.NewProjectCompiler(report.ProjectConfig{Types: contract.Types}).CompileArtifacts([]bootstrap.ArtifactInput{{Const: s.config.Const, Component: contract.Component, InputType: contract.InputType, OutputType: contract.OutputType, Types: contract.Types, Resources: contract.Resources, CodecFactory: s.codecs}})
+		outputType := contract.OutputType
+		identity := ReaderIdentity{Owner: definition.owner, Namespace: definition.namespace, ReportID: definition.reportID}
+		binding := s.config.ReaderOutputTypes[identity]
+		if binding != "" {
+			linked, found, resolveErr := contract.Types.ResolveRuntimeType(typecatalog.PackageAuthority, binding)
+			if resolveErr == nil && !found {
+				resolveErr = fmt.Errorf("registered output type %q unavailable", binding)
+			}
+			if resolveErr == nil {
+				resolveErr = validateLinkedReaderOutput(contract.OutputType, linked)
+			}
+			if resolveErr != nil {
+				if isolate(definition, "artifact", resolveErr) {
+					continue
+				}
+				return nil, fmt.Errorf("resolve output type for %s: %w", definition.reportID, resolveErr)
+			}
+			outputType = linked
+		}
+		compilation, buildErr := report.NewProjectCompiler(report.ProjectConfig{Types: contract.Types}).CompileArtifacts([]bootstrap.ArtifactInput{{Const: s.config.Const, Component: contract.Component, InputType: contract.InputType, OutputType: outputType, Types: contract.Types, Resources: contract.Resources, CodecFactory: s.codecs}})
 		if buildErr != nil {
 			err = buildErr
 			if isolate(definition, "artifact", err) {
@@ -765,6 +784,9 @@ func (s *Service) compileDefinitionsObserved(ctx context.Context, seed *typecata
 			"artifactsMs", float64(artifactsFinished.Sub(contractFinished))/float64(time.Millisecond),
 			"runtimeMs", float64(time.Since(artifactsFinished))/float64(time.Millisecond))
 		types = nextTypes
+		if binding != "" {
+			slog.InfoContext(ctx, "Studio linked reader prepared", "componentId", definition.reportID, "version", definition.versionNo, "outputType", outputType.PkgPath()+"."+outputType.Name())
+		}
 		registrations = append(registrations, compiledRegistrations...)
 		for _, registered := range compiledRegistrations {
 			for _, capture := range inspect {

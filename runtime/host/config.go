@@ -98,7 +98,12 @@ type NamespaceBuildResolver func(context.Context, string) (NamespaceBuildExtensi
 // ordinary resolver; explicit NamespaceBuildExtensions remain authoritative.
 type NamespaceNativeBuildResolver func(context.Context, string, NativeComponentRuntime) (NamespaceBuildExtension, error)
 
+// ReaderIdentity selects a managed reader across compatible publication revisions.
+type ReaderIdentity struct{ Owner, Namespace, ReportID string }
+
 type Config struct {
+	// ReaderOutputTypes selects trusted package-qualified runtime types for embedded consumers.
+	ReaderOutputTypes map[ReaderIdentity]string `yaml:"-" json:"-"`
 	// CustomHandlers opts only exact namespace IDs into independent linked-tool publication.
 	CustomHandlers       map[string][]HandlerPackage `yaml:"-" json:"-"`
 	Reporting            reporting.Config            `yaml:"-" json:"-"`
