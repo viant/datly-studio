@@ -5754,6 +5754,59 @@
           }
         }
       },
+      "Wire_1ada910aaeea053904c0a64de88635468ff797a23aca85312c91df6297962ead": {
+        "type": "object",
+        "properties": {
+          "componentId": {
+            "type": "string"
+          },
+          "sourceRevision": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "specHash": {
+            "type": "string"
+          },
+          "version": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "Wire_1b4d65d84681c5d69240195c89d7453c5500d8eae74709fec9383814ed2cfda9": {
+        "type": "object",
+        "properties": {
+          "activeRevision": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "availableRevision": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "channelRevision": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "name": {
+            "type": "string"
+          },
+          "revisions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Wire_8a043645de2f428fe2098514a847d0dd64d7163a329967dc6b25b26a1a8c939e"
+            },
+            "nullable": true
+          },
+          "servingRevision": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "verification": {
+            "type": "string"
+          }
+        }
+      },
       "Wire_1c2899fcc56a9a0b9d00c82ab53bc2f1a89e3b944fcfcef8b14d5b0ad682a921": {
         "type": "object",
         "properties": {
@@ -5770,6 +5823,18 @@
                 ]
               }
             ]
+          }
+        }
+      },
+      "Wire_1cad042942966b6352ec9d1518bc028e9e081411fe2e0eeb5b927bf13fcb9575": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Wire_1b4d65d84681c5d69240195c89d7453c5500d8eae74709fec9383814ed2cfda9"
+            },
+            "nullable": true
           }
         }
       },
@@ -6956,6 +7021,25 @@
           }
         }
       },
+      "Wire_3735e967b914b1ddf1f4746644b5868414535bb1a5517fe95f045fdc4a5422ef": {
+        "type": "object",
+        "properties": {
+          "componentId": {
+            "type": "string"
+          },
+          "sourceRevision": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "specHash": {
+            "type": "string"
+          },
+          "version": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
       "Wire_385cb42fa02eb6e798cbc1f7de0bcdf81fdec7bcc883dc0d6d67a2e6f9974852": {
         "type": "object",
         "properties": {
@@ -7029,6 +7113,25 @@
           },
           "path": {
             "type": "string"
+          }
+        }
+      },
+      "Wire_39b0c9ce9b17429b4b463f85a1d2929afc6f504b9f165c31abb47a8c6ef94b42": {
+        "type": "object",
+        "properties": {
+          "componentId": {
+            "type": "string"
+          },
+          "sourceRevision": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "specHash": {
+            "type": "string"
+          },
+          "version": {
+            "type": "integer",
+            "format": "int64"
           }
         }
       },
@@ -8848,6 +8951,40 @@
           }
         }
       },
+      "Wire_74351763c29950c961051e50aeb24952aa30d1e581ca2304e7e19733fb4dbf03": {
+        "type": "object",
+        "properties": {
+          "activeRevision": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "availableRevision": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "channelRevision": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "name": {
+            "type": "string"
+          },
+          "revisions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Wire_9b7e8fc79133edf39667e4b58cf4e8a34d464268334f4958a1e67945ff008d8a"
+            },
+            "nullable": true
+          },
+          "servingRevision": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "verification": {
+            "type": "string"
+          }
+        }
+      },
       "Wire_7500b9317030713f187b24a1e5fdc5a3b126e5bb2b5fb59f60d5b9d5be652a23": {
         "type": "object",
         "properties": {
@@ -9651,6 +9788,28 @@
           }
         }
       },
+      "Wire_8a043645de2f428fe2098514a847d0dd64d7163a329967dc6b25b26a1a8c939e": {
+        "type": "object",
+        "properties": {
+          "fingerprint": {
+            "type": "string"
+          },
+          "package": {
+            "type": "string"
+          },
+          "readers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Wire_3735e967b914b1ddf1f4746644b5868414535bb1a5517fe95f045fdc4a5422ef"
+            },
+            "nullable": true
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      },
       "Wire_8a4c5788a2cf03a1e9aa38c97c22d5a352f6091ad7274cee621e3739a342c0f4": {
         "type": "object",
         "properties": {
@@ -9863,6 +10022,28 @@
                 ]
               }
             ]
+          }
+        }
+      },
+      "Wire_8f7fad9dd8b6abd3e6b80bf74322af5d300cff624ef4201d2945e5138df48d67": {
+        "type": "object",
+        "properties": {
+          "fingerprint": {
+            "type": "string"
+          },
+          "package": {
+            "type": "string"
+          },
+          "readers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Wire_1ada910aaeea053904c0a64de88635468ff797a23aca85312c91df6297962ead"
+            },
+            "nullable": true
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 0
           }
         }
       },
@@ -10132,6 +10313,40 @@
           }
         }
       },
+      "Wire_98e1917fed0114d8322acbb4ce7aef016a21bb0c76a0b80282b9a64ae495be9c": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Wire_d43e0185a622598aa849bd5ea80b3d0f519ce8cca8f0ede567ba2cbbfd22661e"
+            },
+            "nullable": true
+          }
+        }
+      },
+      "Wire_9b7e8fc79133edf39667e4b58cf4e8a34d464268334f4958a1e67945ff008d8a": {
+        "type": "object",
+        "properties": {
+          "fingerprint": {
+            "type": "string"
+          },
+          "package": {
+            "type": "string"
+          },
+          "readers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Wire_39b0c9ce9b17429b4b463f85a1d2929afc6f504b9f165c31abb47a8c6ef94b42"
+            },
+            "nullable": true
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      },
       "Wire_9b9625c5bec32646decbda4f9d3e2d367c5b2ccc04c411e68f25c2e19cfc951e": {
         "type": "object",
         "properties": {
@@ -10197,6 +10412,25 @@
           "updatedAt": {
             "type": "string",
             "format": "date-time"
+          }
+        }
+      },
+      "Wire_9d0c0799b8045148d41961aba2001ede0fe0abb47ad2b1d33d51fb75187b54d7": {
+        "type": "object",
+        "properties": {
+          "componentId": {
+            "type": "string"
+          },
+          "sourceRevision": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "specHash": {
+            "type": "string"
+          },
+          "version": {
+            "type": "integer",
+            "format": "int64"
           }
         }
       },
@@ -10796,6 +11030,40 @@
             "type": "string"
           },
           "name": {
+            "type": "string"
+          }
+        }
+      },
+      "Wire_ba39f11c51abace6731198caf2c8e87c3aaf7caaca2ac03f0f17ef92514c5481": {
+        "type": "object",
+        "properties": {
+          "activeRevision": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "availableRevision": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "channelRevision": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "name": {
+            "type": "string"
+          },
+          "revisions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Wire_8f7fad9dd8b6abd3e6b80bf74322af5d300cff624ef4201d2945e5138df48d67"
+            },
+            "nullable": true
+          },
+          "servingRevision": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "verification": {
             "type": "string"
           }
         }
@@ -11570,6 +11838,40 @@
           }
         }
       },
+      "Wire_d43e0185a622598aa849bd5ea80b3d0f519ce8cca8f0ede567ba2cbbfd22661e": {
+        "type": "object",
+        "properties": {
+          "activeRevision": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "availableRevision": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "channelRevision": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "name": {
+            "type": "string"
+          },
+          "revisions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Wire_da370e79d604394158473354ff43aa044f31a82561872ede2566566a485536ea"
+            },
+            "nullable": true
+          },
+          "servingRevision": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "verification": {
+            "type": "string"
+          }
+        }
+      },
       "Wire_d47a3f0a566536bf283059fe5c94fdc79e8185ca98cbe6359316854e6ae380ee": {
         "type": "object",
         "properties": {
@@ -11914,6 +12216,28 @@
           }
         }
       },
+      "Wire_da370e79d604394158473354ff43aa044f31a82561872ede2566566a485536ea": {
+        "type": "object",
+        "properties": {
+          "fingerprint": {
+            "type": "string"
+          },
+          "package": {
+            "type": "string"
+          },
+          "readers": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Wire_9d0c0799b8045148d41961aba2001ede0fe0abb47ad2b1d33d51fb75187b54d7"
+            },
+            "nullable": true
+          },
+          "revision": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      },
       "Wire_dc7d19b963043f09d2349eb8f581a65f7e20e3be2a6bce59a4837debdae7a8b2": {
         "type": "object",
         "properties": {
@@ -12090,6 +12414,18 @@
             "type": "object",
             "additionalProperties": {
               "$ref": "#/components/schemas/Wire_2fd98ed1ef9f13d6b92f605771e0d84cba3385793616364756034b01cda28a3d"
+            },
+            "nullable": true
+          }
+        }
+      },
+      "Wire_df5c4ac0bec9a028918415186366b6759337d2e194fe2bca769ecef360232fde": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Wire_74351763c29950c961051e50aeb24952aa30d1e581ca2304e7e19733fb4dbf03"
             },
             "nullable": true
           }
@@ -12397,6 +12733,18 @@
           "versionNo": {
             "type": "integer",
             "format": "int64"
+          }
+        }
+      },
+      "Wire_ee02308949bf4590c73ee7ff9b44fd1595f2750b0bf64ad8241d44eeddad272c": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Wire_ba39f11c51abace6731198caf2c8e87c3aaf7caaca2ac03f0f17ef92514c5481"
+            },
+            "nullable": true
           }
         }
       },
@@ -15270,6 +15618,214 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/Wire_f13c6896f56ef6cd633314e17c86ef09c723b489a575449924c438606e230bf5"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "BearerJWT": []
+          }
+        ]
+      }
+    },
+    "/v1/studio/sdk/handlers.activate": {
+      "post": {
+        "operationId": "POST:/v1/studio/sdk/handlers.activate",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "expectedRevision": {
+                    "type": "integer",
+                    "nullable": true,
+                    "minimum": 0
+                  },
+                  "handler": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "revision": {
+                    "type": "integer",
+                    "minimum": 0
+                  }
+                },
+                "required": [
+                  "name"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Wire_98e1917fed0114d8322acbb4ce7aef016a21bb0c76a0b80282b9a64ae495be9c"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "BearerJWT": []
+          }
+        ]
+      }
+    },
+    "/v1/studio/sdk/handlers.deactivate": {
+      "post": {
+        "operationId": "POST:/v1/studio/sdk/handlers.deactivate",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "expectedRevision": {
+                    "type": "integer",
+                    "nullable": true,
+                    "minimum": 0
+                  },
+                  "handler": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "revision": {
+                    "type": "integer",
+                    "minimum": 0
+                  }
+                },
+                "required": [
+                  "name"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Wire_df5c4ac0bec9a028918415186366b6759337d2e194fe2bca769ecef360232fde"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "BearerJWT": []
+          }
+        ]
+      }
+    },
+    "/v1/studio/sdk/handlers.list": {
+      "post": {
+        "operationId": "POST:/v1/studio/sdk/handlers.list",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "expectedRevision": {
+                    "type": "integer",
+                    "nullable": true,
+                    "minimum": 0
+                  },
+                  "handler": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "revision": {
+                    "type": "integer",
+                    "minimum": 0
+                  }
+                },
+                "required": [
+                  "name"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Wire_ee02308949bf4590c73ee7ff9b44fd1595f2750b0bf64ad8241d44eeddad272c"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "BearerJWT": []
+          }
+        ]
+      }
+    },
+    "/v1/studio/sdk/handlers.rollback": {
+      "post": {
+        "operationId": "POST:/v1/studio/sdk/handlers.rollback",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "expectedRevision": {
+                    "type": "integer",
+                    "nullable": true,
+                    "minimum": 0
+                  },
+                  "handler": {
+                    "type": "string"
+                  },
+                  "name": {
+                    "type": "string"
+                  },
+                  "revision": {
+                    "type": "integer",
+                    "minimum": 0
+                  }
+                },
+                "required": [
+                  "name"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Wire_1cad042942966b6352ec9d1518bc028e9e081411fe2e0eeb5b927bf13fcb9575"
                 }
               }
             }

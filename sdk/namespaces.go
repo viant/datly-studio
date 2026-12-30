@@ -2,11 +2,16 @@ package sdk
 
 import (
 	"context"
+	"github.com/viant/datly-studio/internal/handlercontrol"
 	"github.com/viant/datly-studio/studio/settings"
 	"time"
 )
 
 const (
+	OperationHandlerList             = "handlers.list"
+	OperationHandlerActivate         = "handlers.activate"
+	OperationHandlerDeactivate       = "handlers.deactivate"
+	OperationHandlerRollback         = "handlers.rollback"
 	OperationNamespaceSettingsGet    = "namespaces.settings_get"
 	OperationNamespaceSettingsUpdate = "namespaces.settings_update"
 	OperationNamespaceCreate         = "namespaces.create"
@@ -134,4 +139,9 @@ func (c namespaceClient) UpdateSettings(ctx context.Context, name string, input 
 		Name  string                       `json:"name"`
 		Input UpdateNamespaceSettingsInput `json:"input"`
 	}{name, input})
+}
+
+// HandlerInventory is the native namespace handler control response.
+type HandlerInventory struct {
+	Items []handlercontrol.Row `json:"items"`
 }

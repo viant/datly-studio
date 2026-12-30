@@ -33,6 +33,8 @@ type ComponentReleases struct {
 }
 
 type componentTools struct {
+	handlerErr     error
+	handlers       *handlerCatalog
 	service        *Service
 	owner          *ComponentReleases
 	unsubscribe    func()
@@ -44,6 +46,7 @@ type componentTools struct {
 	reportsBlocked bool
 }
 type componentToolGeneration struct {
+	handlers       map[string]*activeHandler
 	host           *Service
 	baseReports    *reportBuild
 	releaseReports map[artifactcohort.RootRef]*reportBuild
@@ -61,8 +64,15 @@ func (s *Service) initComponentTools(ctx context.Context) error {
 	if s.config.NamespaceID == "" {
 		return nil
 	}
-	var owner *ComponentReleases
+	handlers, handlerErr := s.discoverHandlers(ctx, s.config.CustomHandlers[s.config.NamespaceID])
+	if handlerErr != nil {
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
+		slog.ErrorContext(ctx, "linked handler discovery failed", "namespaceId", s.config.NamespaceID, "cause", handlerErr)
+	}
 	var err error
+	var owner *ComponentReleases
 	if s.config.ComponentReleases != nil {
 		owner, err = s.config.ComponentReleases(ctx, s.config.NamespaceID)
 	}
@@ -70,13 +80,13 @@ func (s *Service) initComponentTools(ctx context.Context) error {
 		return err
 	}
 	if owner == nil {
-		s.componentTools = &componentTools{service: s, unsubscribe: func() {}}
+		s.componentTools = &componentTools{handlerErr: handlerErr, handlers: handlers, service: s, unsubscribe: func() {}}
 		return nil
 	}
 	if owner.Namespace == "" || owner.Catalog == nil || owner.Catalog.Publisher == nil || owner.SelectRoot == nil || s.resourceAccess == nil {
 		return fmt.Errorf("incomplete component release authority")
 	}
-	tools := &componentTools{service: s, owner: owner}
+	tools := &componentTools{handlerErr: handlerErr, handlers: handlers, service: s, owner: owner}
 	tools.unsubscribe = owner.Catalog.SubscribeResources(tools)
 	s.componentTools = tools
 	return nil
@@ -113,6 +123,11 @@ func (g *componentToolGeneration) retire(ctx context.Context, next *componentToo
 	cleanup, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
 	defer cancel()
 	var failure error
+	for name, item := range g.handlers {
+		if next == nil || next.handlers[name] != item {
+			failure = errors.Join(failure, item.manager.Shutdown(cleanup))
+		}
+	}
 	for ref, manager := range g.versions {
 		if next == nil || next.versions[ref] != manager {
 			failure = errors.Join(failure, manager.Shutdown(cleanup))
@@ -167,7 +182,7 @@ func (p *componentTools) refresh(ctx context.Context, reports *reportBuild) (err
 		return fmt.Errorf("native component catalog required")
 	}
 	if p.owner == nil {
-		return next.compose(ctx)
+		return p.finishComposition(ctx, next, old)
 	}
 	manifest, err := p.owner.Catalog.Discover(ctx)
 	if err != nil {
@@ -206,7 +221,7 @@ func (p *componentTools) refresh(ctx context.Context, reports *reportBuild) (err
 			next.versions[ref] = manager
 		}
 	}
-	return next.compose(ctx)
+	return p.finishComposition(ctx, next, old)
 }
 
 func (s *Service) prepareComponentVersion(ctx context.Context, pin release.ComponentRevision, reporting *reportBuild) (*application.Manager, error) {
@@ -276,7 +291,7 @@ func componentIdentity(tool schema.Tool) (mcp.ToolSourceIdentity, bool) {
 }
 func (g *componentToolGeneration) compose(ctx context.Context) error {
 	base := g.Service.Registry()
-	if len(g.versions) == 0 && !g.baseReports.config.Enabled {
+	if len(g.versions) == 0 && len(g.handlers) == 0 && !g.baseReports.config.Enabled {
 		g.registry = base
 		return nil
 	}
@@ -399,6 +414,9 @@ func (g *componentToolGeneration) selection(ctx context.Context, uri string) (ar
 // native argument codecs, data authorization and execution. No user selector
 // is accepted. An absent audience hides only this tool.
 func (g *componentToolGeneration) resolve(ctx context.Context, name string) (context.Context, *mcp.Service, *protocol.ToolEntry, error) {
+	if item := g.handlers[name]; item != nil {
+		return pinTool(ctx, item.manager, name)
+	}
 	ref, hash, err := g.selection(ctx, g.byName[name])
 	if err != nil {
 		return ctx, nil, nil, err
@@ -413,6 +431,9 @@ func (g *componentToolGeneration) resolve(ctx context.Context, name string) (con
 	if manager == nil {
 		return ctx, nil, nil, contract.ErrConflict
 	}
+	return pinTool(ctx, manager, name)
+}
+func pinTool(ctx context.Context, manager *application.Manager, name string) (context.Context, *mcp.Service, *protocol.ToolEntry, error) {
 	pinned, service, err := manager.PinOwned(ctx)
 	if err != nil {
 		return ctx, nil, nil, err
@@ -433,7 +454,7 @@ func (g *componentToolGeneration) AuthorizeCatalogTool(ctx context.Context, name
 	if g.reports.tools[name] {
 		return g.reportAccess(ctx)
 	}
-	if g.byName[name] == "" {
+	if g.byName[name] == "" && g.handlers[name] == nil {
 		return g.Service.AuthorizeCatalogTool(ctx, name, action)
 	}
 	pinned, s, _, err := g.resolve(ctx, name)
@@ -447,7 +468,7 @@ func (g *componentToolGeneration) DescribeTool(ctx context.Context, tool schema.
 	if g.reports.tools[tool.Name] {
 		return tool, true, nil
 	}
-	if g.byName[tool.Name] == "" {
+	if g.byName[tool.Name] == "" && g.handlers[tool.Name] == nil {
 		return g.Service.DescribeTool(ctx, tool)
 	}
 	pinned, s, entry, err := g.resolve(ctx, tool.Name)
@@ -469,7 +490,7 @@ func (g *componentToolGeneration) call(ctx context.Context, request *schema.Call
 	}
 	defer server.Release(pinned)
 	result, rpcErr := entry.Handler(pinned, request)
-	if rpcErr != nil || result == nil || result.IsError != nil && *result.IsError {
+	if g.handlers[name] != nil || rpcErr != nil || result == nil || result.IsError != nil && *result.IsError {
 		return result, rpcErr
 	}
 	// Recheck the caller and release at completion. Never return stale data.
@@ -499,7 +520,7 @@ func (s *namespaceRuntimeSource) PinOwned(ctx context.Context) (context.Context,
 		}
 		return ctx, nil, failure
 	}
-	if len(active.versions) == 0 && len(active.reports.tools) == 0 {
+	if len(active.handlers) == 0 && len(active.versions) == 0 && len(active.reports.tools) == 0 {
 		return pinned, base, nil
 	}
 	return context.WithValue(pinned, releaseLookupKey{}, &releaseLookups{generation: active}), active, nil

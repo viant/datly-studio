@@ -27,7 +27,8 @@ func TestNamespaceWindowPortableContract(t *testing.T) {
 			// namespace picker datasources used during connector creation.
 			// Five access reads and four revision operations augment 279 definitions.
 			// Reader exceptions add three SDK bindings and two local option lists.
-			if len(definitions) != 293 || definitions[1].URI != "window://"+namespace+"/namespaces" {
+			// Four handler control operations and two local selectors.
+			if len(definitions) != 299 || definitions[1].URI != "window://"+namespace+"/namespaces" {
 				t.Fatalf("unexpected resource count: %d", len(definitions))
 			}
 			var envelope types.WindowResourceEnvelope

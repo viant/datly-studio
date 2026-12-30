@@ -19,6 +19,7 @@ import (
 	_ "github.com/viant/datly-studio/e2e/codecs"
 	"github.com/viant/datly-studio/e2e/predicates"
 	_ "github.com/viant/datly-studio/examples/predicates"
+	"github.com/viant/datly-studio/internal/handlercontrol"
 	"github.com/viant/datly-studio/runtime/accessprovider"
 	runtimehost "github.com/viant/datly-studio/runtime/host"
 	"github.com/viant/datly-studio/store/sql/migrate"
@@ -183,7 +184,7 @@ func serve(root, dir string) {
 	defer auditService.Close(context.Background())
 	auditService.Logger = audit.New(audit.Config{Enabled: true, Sanitize: audit.RedactJSON, Identity: auditService.Identity, Policy: auditService.Policy}, &audit.SQLSink{DB: compositionDB})
 	defer auditService.Logger.Close(context.Background())
-	group, err := runtimehost.NewNamespaceGroup(ctx, runtimehost.Config{ToolCallAudit: auditService.Logger, NamespaceBuildResolver: compositionResolver(compositionDB), HTTP: runtimehost.Listener{Address: fixtureAddress(18782)}, MCP: runtimehost.Listener{Address: "127.0.0.1:0"}, Authentication: runtimehost.Authentication{DefaultMode: "required", Issuer: "studio-e2e", Audience: "studio-e2e"}, Access: &runtimehost.ResourceAccessConfig{Provider: identity, Tenant: "studio-e2e", Issuer: "studio-e2e", Audience: "studio-e2e", PublicKeyFile: filepath.Join(dir, "public.pem")}, Studio: runtimehost.Studio{Driver: "sqlite", DSN: studioDSN(dir)}, Admin: runtimehost.Admin{Token: "studio-e2e-admin"}, RootDir: root})
+	group, err := runtimehost.NewNamespaceGroup(ctx, runtimehost.Config{CustomHandlers: linkedHandlers(), ToolCallAudit: auditService.Logger, NamespaceBuildResolver: compositionResolver(compositionDB), HTTP: runtimehost.Listener{Address: fixtureAddress(18782)}, MCP: runtimehost.Listener{Address: "127.0.0.1:0"}, Authentication: runtimehost.Authentication{DefaultMode: "required", Issuer: "studio-e2e", Audience: "studio-e2e"}, Access: &runtimehost.ResourceAccessConfig{Provider: identity, Tenant: "studio-e2e", Issuer: "studio-e2e", Audience: "studio-e2e", PublicKeyFile: filepath.Join(dir, "public.pem")}, Studio: runtimehost.Studio{Driver: "sqlite", DSN: studioDSN(dir)}, Admin: runtimehost.Admin{Token: "studio-e2e-admin"}, RootDir: root})
 	check(err)
 	check(group.StartAdmin(fixtureAddress(18782), "studio-e2e-admin"))
 	defer group.Close(context.Background())
@@ -205,6 +206,7 @@ func serve(root, dir string) {
 					return settingsObserver.Committed(controlContext, identities)
 				})
 				ctx = namespacechange.WithAdditionalObserver(ctx, &observer)
+				ctx = handlercontrol.WithController(ctx, group.Listeners)
 				wrapped.ServeHTTP(w, r.WithContext(audit.WithService(ctx, auditService)))
 			})
 		}, Authoring: &studiohost.AuthoringConfig{Dependencies: compositionPreview(compositionDB)}}); code != 0 {

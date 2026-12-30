@@ -229,3 +229,15 @@ For a host-specific trusted binding, discover that host's authorization or secur
 reader skill and its usage reference. Generic predicate type discovery alone
 may not contain the complete binding recipe. Retrieve referenced business
 knowledge through the resource-management catalog when the task names it.
+
+## Linked custom handlers
+
+Use `studio.sdk.handlers.list` with the namespace name on the management
+endpoint. The results include inactive host registrations. Review `revisions`
+and their reader pins. Only make changes when explicitly requested. For
+`studio.sdk.handlers.activate` or `studio.sdk.handlers.rollback`, pass `name`,
+`handler`, an exact `revision`, and the listed `channelRevision` as
+`expectedRevision`. For `studio.sdk.handlers.deactivate` omit `revision`.
+Never retry an uncertain write without readback. Confirm the active and
+serving revisions, then verify the namespace endpoint with the intended
+caller's credentials. Keep existing client guidance until verification passes.

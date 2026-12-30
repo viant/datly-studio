@@ -49,6 +49,10 @@ var linkedComponentHolders = []struct {
 	{"github.com/viant/datly-studio/studio/audit/status", "Component"},
 
 	{"github.com/viant/datly-studio/studio/namespace_settings/authoring", "GetComponent"},
+	{"github.com/viant/datly-studio/studio/namespace_settings/authoring", "HandlersActivateComponent"},
+	{"github.com/viant/datly-studio/studio/namespace_settings/authoring", "HandlersDeactivateComponent"},
+	{"github.com/viant/datly-studio/studio/namespace_settings/authoring", "HandlersListComponent"},
+	{"github.com/viant/datly-studio/studio/namespace_settings/authoring", "HandlersRollbackComponent"},
 	{"github.com/viant/datly-studio/studio/namespace_settings/authoring", "UpdateComponent"},
 	{"github.com/viant/datly-studio/studio/namespace_settings/store_read", "SettingsComponent"},
 	{"github.com/viant/datly-studio/studio/namespace_settings/store_write", "SettingsComponent"},
@@ -281,17 +285,26 @@ func TestNamespaceCreateSelectsBuiltInMutationWriter(t *testing.T) {
 	}
 }
 
-func TestConnectorCreateSelectsBuiltInMutationWriter(t *testing.T) {
-	reflected, err := bootstrap.ReflectPackages([]string{"github.com/viant/datly-studio/studio/connectors/create"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if len(reflected.Components) != 1 {
-		t.Fatalf("native connector create components=%d, want 1", len(reflected.Components))
-	}
-	component := reflected.Components[0]
-	if component.Tag.Handler != "" || component.Tag.Settings.Mutation != "post" || component.Tag.Internal || component.Tag.Path != "/v1/studio/sdk/connectors.create" {
-		t.Fatalf("native connector writer metadata=%+v", component.Tag)
+func TestConnectorCreateKeepsPublicHandlerAndInternalMutationWriter(t *testing.T) {
+	const parent = "github.com/viant/datly-studio/studio/connectors/"
+	for _, tc := range []struct {
+		pkg, route, method, handler, mutation string
+		internal                              bool
+	}{
+		{"create", "/v1/studio/sdk/connectors.create", "POST", "NewConnectorCreate", "", false},
+		{"store_insert", "/_studio/connector-store/insert", "PATCH", "", "patch", true},
+	} {
+		reflected, err := bootstrap.ReflectPackages([]string{parent + tc.pkg})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(reflected.Components) != 1 {
+			t.Fatalf("connector %s components=%d", tc.pkg, len(reflected.Components))
+		}
+		c := reflected.Components[0]
+		if c.Tag.Handler != tc.handler || c.Tag.Settings.Mutation != tc.mutation || c.Tag.Internal != tc.internal || c.Tag.Path != tc.route || c.Tag.Method != tc.method || (c.LinkedHandler != nil) != (tc.handler != "") {
+			t.Fatalf("unexpected connector %s metadata: %+v", tc.pkg, c.Tag)
+		}
 	}
 }
 

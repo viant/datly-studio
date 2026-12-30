@@ -29,9 +29,60 @@
   set('approvedReader',rows[0]?.id||'');
   set('hasExceptions',rows.length>0);
  };
+ const currentHandler=()=>{const form=draft().getFormData();return form.handlers?.find(row=>row.name===form.selectedHandler);};
+ const handlerPins=()=>{
+  const form=draft().getFormData(),row=currentHandler();
+  const version=row?.revisions?.find(r=>r.revision===Number(form.selectedRevision));
+  set('handlerContract',version?[version.package,...(version.readers?.length?version.readers.map(r=>r.componentId+' · v'+r.version+' · source '+r.sourceRevision):['No required readers'])].join('\n'):'');
+  set('canActivate',!!version&&version.revision!==row?.servingRevision);
+  set('canRollback',!!version&&version.revision!==row?.activeRevision&&row?.channelRevision>1);
+ };
+ const selectHandler=()=>{
+  const row=currentHandler(),revisions=row?.revisions||[];
+  ds('namespace_handler_versions').setCollection(revisions.map(r=>({id:String(r.revision),label:'v'+r.revision+(r.revision===row.activeRevision?' · active':'')})));
+  set('selectedRevision',row?String(row.availableRevision):'');
+  set('handlerState',row?('Available v'+row.availableRevision+' · '+(row.activeRevision?'Active v'+row.activeRevision:'Inactive')+(row.servingRevision!==row.activeRevision?' · This host '+(row.servingRevision?'serves v'+row.servingRevision:'is not serving'):'')+' · '+row.verification):'No custom handlers registered for this namespace.');
+  set('canDeactivate',!!row?.activeRevision);
+  handlerPins();
+ };
+ const showHandlers=(items,selected)=>{
+  if(!Array.isArray(items))throw new Error('Handler list unavailable.');
+  ds('namespace_handler_options').setCollection(items.map(row=>({id:row.name,label:row.name+' · '+(row.activeRevision?'v'+row.activeRevision:'inactive')})));
+  set('handlers',items);set('hasHandlers',items.length>0);
+  set('selectedHandler',items.find(row=>row.name===selected)?.name||items[0]?.name||'');
+  selectHandler();
+ };
+ const loadHandlers=async name=>record(await call('handlers_list',{name})).items;
+ const changeHandler=action=>run(async()=>{
+  const form=draft().getFormData(),row=currentHandler();
+  if(!row)throw new Error('Select a handler.');
+  const request={name:form.name,handler:row.name,expectedRevision:row.channelRevision};
+  if(action!=='deactivate')request.revision=Number(form.selectedRevision);
+  try{
+   const response=record(await call('handlers_'+action,request));
+   showHandlers(response.items,row.name);
+   set('outcome',row.name+(action==='deactivate'?' deactivated. Other tools remain available.':' activated at v'+request.revision+'. Verify the signed MCP call before switching clients.'));
+  }catch(error){
+   try{showHandlers(await loadHandlers(form.name),row.name);}catch{ /* Keep the original error if readback is unavailable. */ }
+   throw error;
+  }
+ });
  const reportPreview=()=>{const form=draft().getFormData();set('reportNames',toolNames(form).join(' · '));};
  return {
   reportPreview,
+  openHandlers:()=>run(async()=>{
+   const row=ds('namespaces').peekSelection()?.selected;
+   if(!row||row.canManage===false)throw new Error('Select a namespace you can manage.');
+   const items=await loadHandlers(row.name);
+   draft().setFormData({values:{name:row.name,outcome:''}});
+   showHandlers(items);
+   context.handlers.window.openDialog({context:context.Context('namespace_draft'),execution:{args:['namespace-handlers']}});
+  }),
+  selectHandler,handlerPins,
+  refreshHandlers:()=>run(async()=>{const form=draft().getFormData();showHandlers(await loadHandlers(form.name),form.selectedHandler);set('outcome','');}),
+  activateHandler:()=>changeHandler('activate'),
+  deactivateHandler:()=>changeHandler('deactivate'),
+  rollbackHandler:()=>changeHandler('rollback'),
   namespaceTab:props=>{
    const active=props.tabId==='namespace-reporting';
    set('reportTab',active);

@@ -15,6 +15,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/viant/datly-studio/internal/handlercontrol"
 	"github.com/viant/datly-studio/sdk"
 	dexec "github.com/viant/datly/exec"
 	mcpserver "github.com/viant/datly/mcp/server"
@@ -47,6 +48,7 @@ type Factory func(context.Context, Endpoint) (mcpserver.Config, error)
 type HTTPFactory func(context.Context, Endpoint) (http.Handler, error)
 
 type instance struct {
+	handlers          handlercontrol.Controller
 	matchesAssetHeads func(AssetHeads) bool
 	endpoint          Endpoint
 	requestedPort     int
@@ -338,6 +340,7 @@ func (m *Manager) start(ctx context.Context, id string, port int, replace bool, 
 	if source, ok := owner.(interface{ MatchesPublishedAssets(AssetHeads) bool }); ok {
 		entry.matchesAssetHeads = source.MatchesPublishedAssets
 	}
+	entry.handlers, _ = owner.(handlercontrol.Controller)
 	entry.lifetime, entry.cancel = context.WithCancel(context.Background())
 	err = func() error {
 		m.mu.Lock()
@@ -616,4 +619,22 @@ func (m *Manager) RuntimeDiagnostics(id string) []sdk.Diagnostic {
 		return nil
 	}
 	return entry.diagnostics()
+}
+
+// ManageHandlers serializes a management operation with replacement of this listener.
+func (m *Manager) ManageHandlers(ctx context.Context, req handlercontrol.Request) ([]handlercontrol.Row, error) {
+	lock := m.operation(req.NamespaceID)
+	lock.Lock()
+	defer lock.Unlock()
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	m.mu.Lock()
+	entry := m.entries[req.NamespaceID]
+	closed := m.closed
+	m.mu.Unlock()
+	if closed || entry == nil || entry.handlers == nil {
+		return nil, handlercontrol.ErrUnavailable
+	}
+	return entry.handlers.ManageHandlers(ctx, req)
 }

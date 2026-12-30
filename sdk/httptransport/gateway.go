@@ -238,6 +238,8 @@ func outputFor(operation string) (any, bool) {
 		return new(sdk.SQLTestResult), true
 	case sdk.OperationConnectorDelete:
 		return nil, true
+	case sdk.OperationHandlerList, sdk.OperationHandlerActivate, sdk.OperationHandlerDeactivate, sdk.OperationHandlerRollback:
+		return new(sdk.HandlerInventory), true
 	case sdk.OperationNamespaceSettingsGet, sdk.OperationNamespaceSettingsUpdate:
 		return new(sdk.NamespaceSettingsResult), true
 	case sdk.OperationNamespaceCreate, sdk.OperationNamespaceGet, sdk.OperationNamespaceUpdate:

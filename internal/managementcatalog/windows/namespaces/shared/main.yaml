@@ -70,6 +70,13 @@ window:
                   - event: onClick
                     handler: management.editNamespace
                 hideLabel: false
+              - id: handlers
+                label: Handlers
+                icon: cog
+                enableWhenSelection: true
+                hideLabel: false
+                disabledWhen: {dataSourceRef: namespace_draft, selector: pending, equals: true}
+                on: [{event: onClick, handler: management.openHandlers}]
               - id: policies
                 label: Security and resource limits
                 enableWhenSelection: true
@@ -161,6 +168,71 @@ window:
           disabledWhen:
             selector: pending
             equals: true
+    - id: namespace-handlers
+      title: Custom handlers
+      dataSourceRef: namespace_draft
+      fetchOnOpen: false
+      properties:
+        closeDisabledWhen: {selector: pending, equals: true}
+      content:
+        id: handler-form
+        items:
+          - {id: name, label: Namespace, dataField: name, type: text, readOnly: true}
+          - id: selectedHandler
+            label: Handler
+            dataField: selectedHandler
+            type: select
+            optionsDataSourceRef: namespace_handler_options
+            optionsFetchMode: never
+            optionLabelField: label
+            optionValueField: id
+            visibleWhen: {selector: hasHandlers, equals: true}
+            disabledWhen: {selector: pending, equals: true}
+            on: [{event: onChange, handler: management.selectHandler}]
+          - {id: handlerState, label: Status, dataField: handlerState, type: text, readOnly: true}
+          - id: selectedRevision
+            label: Handler revision
+            dataField: selectedRevision
+            type: select
+            optionsDataSourceRef: namespace_handler_versions
+            optionsFetchMode: never
+            optionLabelField: label
+            optionValueField: id
+            visibleWhen: {selector: hasHandlers, equals: true}
+            disabledWhen: {selector: pending, equals: true}
+            on: [{event: onChange, handler: management.handlerPins}]
+          - id: handlerContract
+            label: Linked package and required readers
+            type: textarea
+            dataField: handlerContract
+            readOnly: true
+            visibleWhen: {selector: hasHandlers, equals: true}
+          - {id: outcome, label: Outcome, type: textarea, dataField: outcome, readOnly: true}
+      actions:
+        - id: activateHandler
+          label: Activate
+          close: false
+          visibleWhen: {selector: canActivate, equals: true}
+          disabledWhen: {selector: pending, equals: true}
+          on: [{event: onClick, handler: management.activateHandler}]
+        - id: deactivateHandler
+          label: Deactivate
+          close: false
+          visibleWhen: {selector: canDeactivate, equals: true}
+          disabledWhen: {selector: pending, equals: true}
+          on: [{event: onClick, handler: management.deactivateHandler}]
+        - id: rollbackHandler
+          label: Roll back
+          close: false
+          visibleWhen: {selector: canRollback, equals: true}
+          disabledWhen: {selector: pending, equals: true}
+          on: [{event: onClick, handler: management.rollbackHandler}]
+        - id: refreshHandlers
+          label: Refresh handlers
+          close: false
+          disabledWhen: {selector: pending, equals: true}
+          on: [{event: onClick, handler: management.refreshHandlers}]
+        - {id: close, label: Close, close: true, disabledWhen: {selector: pending, equals: true}}
     - id: namespace-policies
       title: Namespace security and resource limits
       dataSourceRef: namespace_draft
@@ -644,6 +716,38 @@ dataSources:
     cache: {enabled: false}
   namespace_approved:
     id: namespace_approved
+    cardinality: collection
+    uniqueKey: [{field: id}]
+    backend: {kind: inline, rows: []}
+    cache: {enabled: false}
+  namespace_handlers_list:
+    id: namespace_handlers_list
+    cardinality: object
+    backend: {kind: mcp_tool, method: studio.sdk.handlers.list}
+    cache: {enabled: false}
+  namespace_handlers_activate:
+    id: namespace_handlers_activate
+    cardinality: object
+    backend: {kind: mcp_tool, method: studio.sdk.handlers.activate}
+    cache: {enabled: false}
+  namespace_handlers_deactivate:
+    id: namespace_handlers_deactivate
+    cardinality: object
+    backend: {kind: mcp_tool, method: studio.sdk.handlers.deactivate}
+    cache: {enabled: false}
+  namespace_handlers_rollback:
+    id: namespace_handlers_rollback
+    cardinality: object
+    backend: {kind: mcp_tool, method: studio.sdk.handlers.rollback}
+    cache: {enabled: false}
+  namespace_handler_options:
+    id: namespace_handler_options
+    cardinality: collection
+    uniqueKey: [{field: id}]
+    backend: {kind: inline, rows: []}
+    cache: {enabled: false}
+  namespace_handler_versions:
+    id: namespace_handler_versions
     cardinality: collection
     uniqueKey: [{field: id}]
     backend: {kind: inline, rows: []}

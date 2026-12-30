@@ -79,62 +79,19 @@ func target(holder reflect.Type, name, method, path string) exec.ComponentTarget
 	return exec.ComponentTarget{Component: spec.Key{Kind: spec.KindComponent, Scope: holder.PkgPath(), Name: name}, Route: spec.RouteRef{Method: method, Path: path}}
 }
 func (h *handler) Exec(ctx context.Context, session xhandler.Session, input *Input, output *Output) error {
-	if input == nil || input.Jwt == nil || input.Auth == nil || input.Auth.Auth == nil || input.Jwt.Subject == "" || input.Auth.Auth.Subject != input.Jwt.Subject {
-		return public(403, "verified Studio identity is required")
+	if output == nil {
+		return fmt.Errorf("settings output required")
 	}
-	if strings.TrimSpace(input.Name) == "" {
-		return public(400, "namespace name is required")
-	}
-	if session == nil || session.Binder() == nil || output == nil {
-		return fmt.Errorf("settings session and output are required")
-	}
-	value, found, err := session.Binder().Lookup(ctx, exec.ComponentInvokerKey)
+	ctx, invoker, namespace, canEdit, err := managedNamespace(ctx, session, input, h.write)
 	if err != nil {
 		return err
 	}
-	invoker, ok := value.(exec.ComponentInvoker)
-	if !found || !ok {
-		return fmt.Errorf("Datly invoker is unavailable")
-	}
-	var headers struct {
-		Authorization string `bind:"kind=header,in=Authorization"`
-	}
-	if err = session.Binder().Bind(ctx, &headers); err != nil {
-		return err
-	}
-	ctx = oauth.WithBearer(ctx, strings.TrimPrefix(headers.Authorization, "Bearer "))
-	query := &namespaces.Input{}
-	query.SetName(input.Name)
-	query.SetSubject(input.Jwt.Subject)
-	query.SetScoped(true)
-	query.SetPageLimit(2)
-	query.SetPageOffset(0)
-	value, err = invoker.InvokeComponent(ctx, exec.ComponentRequest{Target: target(reflect.TypeFor[namespaces.NamespaceComponent](), "namespace", "GET", "/_studio/namespace-store/read"), Input: query})
-	if err != nil {
-		return err
-	}
-	rows, ok := value.(*namespaces.Output)
-	if !ok || rows == nil {
-		return fmt.Errorf("namespace reader returned %T", value)
-	}
-	if len(rows.Namespaces) != 1 || rows.Namespaces[0] == nil {
-		return public(403, "Studio namespace access denied")
-	}
-	namespace := rows.Namespaces[0]
-	if namespace.Name != input.Name || namespace.OwnerId == "" {
-		return public(403, "Studio namespace access denied")
-	}
-	output.CanEdit = namespacevisibility.IsAdministrator(ctx, input.Jwt.Subject) ||
-		(namespace.Status == "active" && namespacevisibility.IsManager(ctx, input.Jwt.Subject, namespace.AllowedRolesJson))
-	if h.write && !output.CanEdit {
-		return public(403, "namespace settings require an administrator or assigned namespace manager")
-	}
-
+	output.CanEdit = canEdit
 	output.ETag = namespace.Etag
 	querySettings := &read.Input{}
 	querySettings.SetOwnerId(namespace.OwnerId)
 	querySettings.SetNamespace(namespace.Name)
-	value, err = invoker.InvokeComponent(ctx, exec.ComponentRequest{Target: target(reflect.TypeFor[read.SettingsComponent](), "settings", "GET", "/_studio/namespace-settings/read"), Input: querySettings})
+	value, err := invoker.InvokeComponent(ctx, exec.ComponentRequest{Target: target(reflect.TypeFor[read.SettingsComponent](), "settings", "GET", "/_studio/namespace-settings/read"), Input: querySettings})
 	if err != nil {
 		return err
 	}
@@ -225,4 +182,60 @@ func (h *handler) Exec(ctx context.Context, session xhandler.Session, input *Inp
 	}
 
 	return nil
+}
+
+// managedNamespace authorizes using the current persisted namespace and verified principal.
+func managedNamespace(ctx context.Context, session xhandler.Session, input *Input, write bool) (verified context.Context, invoker exec.ComponentInvoker, namespace *namespaces.StoredNamespace, canEdit bool, err error) {
+	if input == nil || input.Jwt == nil || input.Auth == nil || input.Auth.Auth == nil || input.Jwt.Subject == "" || input.Auth.Auth.Subject != input.Jwt.Subject {
+		return ctx, nil, nil, false, public(403, "verified Studio identity is required")
+	}
+	if strings.TrimSpace(input.Name) == "" {
+		return ctx, nil, nil, false, public(400, "namespace name is required")
+	}
+	if session == nil || session.Binder() == nil {
+		return ctx, nil, nil, false, fmt.Errorf("settings session and output are required")
+	}
+	value, found, err := session.Binder().Lookup(ctx, exec.ComponentInvokerKey)
+	if err != nil {
+		return ctx, nil, nil, false, err
+	}
+	invoker, ok := value.(exec.ComponentInvoker)
+	if !found || !ok {
+		return ctx, nil, nil, false, fmt.Errorf("Datly invoker is unavailable")
+	}
+	var headers struct {
+		Authorization string `bind:"kind=header,in=Authorization"`
+	}
+	if err = session.Binder().Bind(ctx, &headers); err != nil {
+		return ctx, nil, nil, false, err
+	}
+	ctx = oauth.WithBearer(ctx, strings.TrimPrefix(headers.Authorization, "Bearer "))
+	query := &namespaces.Input{}
+	query.SetName(input.Name)
+	query.SetSubject(input.Jwt.Subject)
+	query.SetScoped(true)
+	query.SetPageLimit(2)
+	query.SetPageOffset(0)
+	value, err = invoker.InvokeComponent(ctx, exec.ComponentRequest{Target: target(reflect.TypeFor[namespaces.NamespaceComponent](), "namespace", "GET", "/_studio/namespace-store/read"), Input: query})
+	if err != nil {
+		return ctx, nil, nil, false, err
+	}
+	rows, ok := value.(*namespaces.Output)
+	if !ok || rows == nil {
+		return ctx, nil, nil, false, fmt.Errorf("namespace reader returned %T", value)
+	}
+	if len(rows.Namespaces) != 1 || rows.Namespaces[0] == nil {
+		return ctx, nil, nil, false, public(403, "Studio namespace access denied")
+	}
+	namespace = rows.Namespaces[0]
+	if namespace.Name != input.Name || namespace.OwnerId == "" {
+		return ctx, nil, nil, false, public(403, "Studio namespace access denied")
+	}
+	canEdit = namespacevisibility.IsAdministrator(ctx, input.Jwt.Subject) ||
+		(namespace.Status == "active" && namespacevisibility.IsManager(ctx, input.Jwt.Subject, namespace.AllowedRolesJson))
+	if write && !canEdit {
+		return ctx, nil, nil, false, public(403, "namespace settings require an administrator or assigned namespace manager")
+	}
+
+	return ctx, invoker, namespace, canEdit, nil
 }

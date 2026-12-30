@@ -10,6 +10,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/viant/datly-studio/internal/handlercontrol"
 	"github.com/viant/datly-studio/internal/predicatepolicy"
 	"github.com/viant/datly-studio/runtime/namespacemcp"
 )
@@ -17,6 +18,8 @@ import (
 // NamespaceGroup owns the persisted-namespace MCP mode. It starts no global
 // catalog. Shared listeners route only through explicit namespace paths.
 type NamespaceGroup struct {
+	handlerSync     []handlercontrol.Request
+	handlerInterval time.Duration
 	DB              *sql.DB
 	Definitions     *namespacemcp.DefinitionIndex
 	Listeners       *namespacemcp.Manager
@@ -61,7 +64,16 @@ func NewNamespaceGroup(ctx context.Context, config Config) (*NamespaceGroup, err
 	if err != nil {
 		return nil, errors.Join(err, manager.Close(ctx), db.Close())
 	}
-	return &NamespaceGroup{DB: db, Definitions: config.namespaceDefinitions, Listeners: manager, runtimePolicies: config.runtimePolicies, reconciler: reconciler}, nil
+	g := &NamespaceGroup{DB: db, Definitions: config.namespaceDefinitions, Listeners: manager, runtimePolicies: config.runtimePolicies, reconciler: reconciler, handlerInterval: config.ReleaseSyncInterval}
+	if g.handlerInterval == 0 {
+		g.handlerInterval = 2 * time.Second
+	}
+	for id, packages := range config.CustomHandlers {
+		if len(packages) > 0 {
+			g.handlerSync = append(g.handlerSync, handlercontrol.Request{NamespaceID: id, OwnerID: packages[0].OwnerID, Namespace: packages[0].Namespace, Action: "sync"})
+		}
+	}
+	return g, nil
 }
 func (g *NamespaceGroup) StartAdmin(address, token string) error {
 	if token == "" {
@@ -109,11 +121,23 @@ func (g *NamespaceGroup) Run(ctx context.Context, interval time.Duration, observ
 	}
 	ticker := time.NewTicker(interval)
 	defer ticker.Stop()
+	var nextSync time.Time
 	for {
 		if ctx.Err() != nil {
 			return nil
 		}
 		changes, err := g.Reconcile(ctx)
+		if len(g.handlerSync) > 0 && err == nil && !time.Now().Before(nextSync) {
+			nextSync = time.Now().Add(g.handlerInterval)
+			for _, request := range g.handlerSync {
+				if _, running := g.Listeners.Get(request.NamespaceID); !running {
+					continue
+				}
+				if _, syncErr := g.Listeners.ManageHandlers(ctx, request); syncErr != nil {
+					err = errors.Join(err, fmt.Errorf("sync namespace %s linked handlers: %w", request.NamespaceID, syncErr))
+				}
+			}
+		}
 		if observe != nil {
 			observe(changes, err)
 		}

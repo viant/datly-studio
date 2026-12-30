@@ -1170,6 +1170,42 @@ var postV1StudioSdkConnectorsUpdate = (options) => (options.client ?? client).po
     ...options.headers
   }
 });
+var postV1StudioSdkHandlersActivate = (options) => (options.client ?? client).post({
+  security: [{ scheme: "bearer", type: "http" }],
+  url: "/v1/studio/sdk/handlers.activate",
+  ...options,
+  headers: {
+    "Content-Type": "application/json",
+    ...options.headers
+  }
+});
+var postV1StudioSdkHandlersDeactivate = (options) => (options.client ?? client).post({
+  security: [{ scheme: "bearer", type: "http" }],
+  url: "/v1/studio/sdk/handlers.deactivate",
+  ...options,
+  headers: {
+    "Content-Type": "application/json",
+    ...options.headers
+  }
+});
+var postV1StudioSdkHandlersList = (options) => (options.client ?? client).post({
+  security: [{ scheme: "bearer", type: "http" }],
+  url: "/v1/studio/sdk/handlers.list",
+  ...options,
+  headers: {
+    "Content-Type": "application/json",
+    ...options.headers
+  }
+});
+var postV1StudioSdkHandlersRollback = (options) => (options.client ?? client).post({
+  security: [{ scheme: "bearer", type: "http" }],
+  url: "/v1/studio/sdk/handlers.rollback",
+  ...options,
+  headers: {
+    "Content-Type": "application/json",
+    ...options.headers
+  }
+});
 var postV1StudioSdkNamespaceSkillsCreate = (options) => (options.client ?? client).post({
   security: [{ scheme: "bearer", type: "http" }],
   url: "/v1/studio/sdk/namespace_skills.create",
@@ -1687,6 +1723,10 @@ export {
   postV1StudioSdkConnectorsTest,
   postV1StudioSdkConnectorsTestSql,
   postV1StudioSdkConnectorsUpdate,
+  postV1StudioSdkHandlersActivate,
+  postV1StudioSdkHandlersDeactivate,
+  postV1StudioSdkHandlersList,
+  postV1StudioSdkHandlersRollback,
   postV1StudioSdkNamespaceSkillsCreate,
   postV1StudioSdkNamespaceSkillsDelete,
   postV1StudioSdkNamespaceSkillsGet,

@@ -177,3 +177,59 @@ load. Named releases select a revision through the existing release controller.
 Listing, description and execution use the current caller and native component
 policies. Removing access or changing releases never makes the unselected
 version a fallback for that request.
+
+## Linked custom MCP handlers
+
+**Namespaces → Handlers** manages individual custom tools on an enabled namespace
+listener. The selector shows each registered tool and its active version.
+Review the selected revision, package and exact reader versions before choosing
+**Activate**, **Deactivate** or **Roll back**. The status shows the latest linked
+revision and the committed active revision. It also reports a serving mismatch
+when the selected listener has not loaded that revision.
+
+### Host registration
+
+The embedding application's existing `ConfigureRuntime` hook supplies
+`runtime/host.Config.CustomHandlers`, keyed by the canonical namespace ID.
+Each `HandlerPackage` specifies the owner, namespace, linked Go package, immutable
+positive revision, build fingerprint, named policy, producer authorization
+callback, and contract verifier. Keep the Go holders linked in the executable.
+Use a distinct package path per implementation when retaining multiple builds
+of the same tool. Reuse of a revision for different code is unsupported.
+The package is an explicit opt-in boundary. Keep private helpers internal.
+
+Datly discovers the package's tagged custom MCP tools at listener startup.
+No YAML or MCP argument selects a factory. Registration does not activate
+a tool. The host supplies tested reader pins keyed by tool name in `Readers`.
+Each pin includes the component ID, version, source revision and spec hash.
+`Verify` checks the producer's typed dependencies against the prepared native
+reader registrations. It must reject missing or incompatible dependencies.
+`Authorize` must check the current caller and supplied named policy on every
+discovery and execution. Namespace authorization is also required. See the
+synthetic package in `e2e/handlers` and its registration in
+`e2e/cmd/fixture/handlers.go`.
+
+### Management contract
+
+An administrator or an assigned namespace manager uses the authenticated
+management endpoint. These operations return the handler inventory for the
+selected namespace. Use `channelRevision` from the latest response as
+`expectedRevision`, including zero for a new channel.
+
+| MCP tool | Example arguments |
+| --- | --- |
+| `studio.sdk.handlers.list` | `{"name":"analytics"}` |
+| `studio.sdk.handlers.activate` | `{"name":"analytics","handler":"summary","revision":3,"expectedRevision":0}` |
+| `studio.sdk.handlers.deactivate` | `{"name":"analytics","handler":"summary","expectedRevision":1}` |
+| `studio.sdk.handlers.rollback` | `{"name":"analytics","handler":"summary","revision":3,"expectedRevision":2}` |
+
+The native release store records each handler in a separate namespace channel
+under the handler workspace. Its immutable bundle captures the MCP artifact
+and exact reader roots. Deactivation uses the inactive bundle. Rollback requires
+a previously applied bundle whose exact implementation and readers remain
+available. A rejected verification leaves the old version in service.
+A timeout requires readback before any further change. Other listeners use the
+existing namespace reconciliation loop and release sync interval. Reading
+the last verification result describes local preparation, not a live signed
+business call. Check the namespace's actual tool list and a signed call before
+changing any client routing. No operation writes a reader, skill or playbook.

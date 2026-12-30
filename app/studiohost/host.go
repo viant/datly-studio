@@ -26,6 +26,7 @@ import (
 	"github.com/viant/datly-studio/app/hostconfig"
 	"github.com/viant/datly-studio/app/studioapi"
 	"github.com/viant/datly-studio/audit"
+	"github.com/viant/datly-studio/internal/handlercontrol"
 	"github.com/viant/datly-studio/internal/namespaceroles"
 	"github.com/viant/datly-studio/internal/runtimeadmin"
 	"github.com/viant/datly-studio/runtime/accessprovider"
@@ -272,6 +273,9 @@ func Serve(parent context.Context, config *hostconfig.Config, options Options) e
 	observeSettings := func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 			ctx := context.WithValue(r.Context(), namespaceControlContextKey{}, r.Context())
+			if group := processGroup.Load(); group != nil {
+				ctx = handlercontrol.WithController(ctx, group.Listeners)
+			}
 			next.ServeHTTP(w, r.WithContext(namespacechange.WithAdditionalObserver(ctx, &settingsObserver)))
 		})
 	}

@@ -99,7 +99,9 @@ type NamespaceBuildResolver func(context.Context, string) (NamespaceBuildExtensi
 type NamespaceNativeBuildResolver func(context.Context, string, NativeComponentRuntime) (NamespaceBuildExtension, error)
 
 type Config struct {
-	Reporting            reporting.Config `yaml:"-" json:"-"`
+	// CustomHandlers opts only exact namespace IDs into independent linked-tool publication.
+	CustomHandlers       map[string][]HandlerPackage `yaml:"-" json:"-"`
+	Reporting            reporting.Config            `yaml:"-" json:"-"`
 	namespaceDefinitions *namespacemcp.DefinitionIndex
 	runtimePolicies      *predicatepolicy.RuntimePolicies
 	SourceValidator      sourcevalidation.Validator `yaml:"-" json:"-"`

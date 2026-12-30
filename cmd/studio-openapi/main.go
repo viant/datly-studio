@@ -417,6 +417,38 @@ func run(ctx context.Context, output string) error {
 	if err != nil {
 		return err
 	}
+	handlersListHandler, err := (namespacesettings.HandlersListComponent{}).DatlyHandler("NewHandlersList")()
+	if err != nil {
+		return err
+	}
+	handlersList, err := compile(reflect.TypeFor[namespacesettings.HandlersListComponent](), reflect.TypeFor[namespacesettings.HandlerInput](), reflect.TypeFor[namespacesettings.HandlerOutput](), resources, types, codec, handlersListHandler)
+	if err != nil {
+		return err
+	}
+	handlersActivateHandler, err := (namespacesettings.HandlersActivateComponent{}).DatlyHandler("NewHandlersActivate")()
+	if err != nil {
+		return err
+	}
+	handlersActivate, err := compile(reflect.TypeFor[namespacesettings.HandlersActivateComponent](), reflect.TypeFor[namespacesettings.HandlerInput](), reflect.TypeFor[namespacesettings.HandlerOutput](), resources, types, codec, handlersActivateHandler)
+	if err != nil {
+		return err
+	}
+	handlersDeactivateHandler, err := (namespacesettings.HandlersDeactivateComponent{}).DatlyHandler("NewHandlersDeactivate")()
+	if err != nil {
+		return err
+	}
+	handlersDeactivate, err := compile(reflect.TypeFor[namespacesettings.HandlersDeactivateComponent](), reflect.TypeFor[namespacesettings.HandlerInput](), reflect.TypeFor[namespacesettings.HandlerOutput](), resources, types, codec, handlersDeactivateHandler)
+	if err != nil {
+		return err
+	}
+	handlersRollbackHandler, err := (namespacesettings.HandlersRollbackComponent{}).DatlyHandler("NewHandlersRollback")()
+	if err != nil {
+		return err
+	}
+	handlersRollback, err := compile(reflect.TypeFor[namespacesettings.HandlersRollbackComponent](), reflect.TypeFor[namespacesettings.HandlerInput](), reflect.TypeFor[namespacesettings.HandlerOutput](), resources, types, codec, handlersRollbackHandler)
+	if err != nil {
+		return err
+	}
 	namespaceSettingsGetHandler, err := (namespacesettings.GetComponent{}).DatlyHandler("NewGet")()
 	if err != nil {
 		return err
@@ -948,7 +980,7 @@ func run(ctx context.Context, output string) error {
 
 	document, err := (openapi.Generator{}).Generate(ctx, openapi.Request{
 		Info:       openapi3.Info{Title: "Datly Studio SDK", Version: "1.0.0"},
-		Components: []*registry.RegisteredComponent{componentDelete, versionDelete, auditexportComponent, auditstatusComponent, auditconfigureComponent, auditlistComponent, auth, namedPolicy, policyGet, policyContext, policyCreate, policyReplace, authorizationCheck, accessList, accessGet, accessContext, accessReplace, aclList, aclDelete, aclUpsert, codecTypes, predicateTypes, predicateGet, predicateCreate, predicateUpdate, predicateDelete, predicateList, connectorList, connectorOne, connectorCreate, connectorDiscover, connectorSearch, connectorSchemas, connectorTables, connectorTable, connectorTest, connectorTestSQL, previewExecution, connectorActivate, connectorDelete, connectorDisable, connectorUpdate, namespaceList, namespaceOne, namespaceCreate, namespaceDelete, namespaceUpdate, namespaceSettingsGet, namespaceSettingsUpdate, namespaceSkillList, namespaceSkillGet, namespaceSkillCreate, namespaceSkillUpdate, namespaceSkillDelete, namespaceSkillRevisions, namespaceSkillPublish, namespaceSkillUnpublish, reportList, reportOne, reportCreate, reportUpdate, publicationOne, publicationHistory, publicationPublish, publicationRollback, publicationUnpublish, versionOne, versionCreate, versionClone, versionLoad, versionArchive, versionInspect, versionApply, versionBuilder, versionValidate, versionTestView, versionTestRelation, versionTestCompose, versionWarmup, scheduleget, schedulesave, scheduledelete, versionPage, versionExport, versionDescriptor, versionDownload, resourceSnapshot, resourceUpsertFile, resourceDeleteFile, resourceUpsertFolder, resourceDeleteFolder, resourceUpsertSkill, resourceDeleteSkill, warmupOne, warmupPage, runtimeStatus},
+		Components: []*registry.RegisteredComponent{componentDelete, versionDelete, auditexportComponent, auditstatusComponent, auditconfigureComponent, auditlistComponent, auth, namedPolicy, policyGet, policyContext, policyCreate, policyReplace, authorizationCheck, accessList, accessGet, accessContext, accessReplace, aclList, aclDelete, aclUpsert, codecTypes, predicateTypes, predicateGet, predicateCreate, predicateUpdate, predicateDelete, predicateList, connectorList, connectorOne, connectorCreate, connectorDiscover, connectorSearch, connectorSchemas, connectorTables, connectorTable, connectorTest, connectorTestSQL, previewExecution, connectorActivate, connectorDelete, connectorDisable, connectorUpdate, namespaceList, namespaceOne, namespaceCreate, namespaceDelete, namespaceUpdate, handlersList, handlersActivate, handlersDeactivate, handlersRollback, namespaceSettingsGet, namespaceSettingsUpdate, namespaceSkillList, namespaceSkillGet, namespaceSkillCreate, namespaceSkillUpdate, namespaceSkillDelete, namespaceSkillRevisions, namespaceSkillPublish, namespaceSkillUnpublish, reportList, reportOne, reportCreate, reportUpdate, publicationOne, publicationHistory, publicationPublish, publicationRollback, publicationUnpublish, versionOne, versionCreate, versionClone, versionLoad, versionArchive, versionInspect, versionApply, versionBuilder, versionValidate, versionTestView, versionTestRelation, versionTestCompose, versionWarmup, scheduleget, schedulesave, scheduledelete, versionPage, versionExport, versionDescriptor, versionDownload, resourceSnapshot, resourceUpsertFile, resourceDeleteFile, resourceUpsertFolder, resourceDeleteFolder, resourceUpsertSkill, resourceDeleteSkill, warmupOne, warmupPage, runtimeStatus},
 		Routes: []spec.RouteRef{
 			{Method: "POST", Path: "/v1/studio/sdk/components.delete"},
 			{Method: "POST", Path: "/v1/studio/sdk/versions.delete"},
@@ -1005,6 +1037,10 @@ func run(ctx context.Context, output string) error {
 			{Method: "POST", Path: "/v1/studio/sdk/namespaces.create"},
 			{Method: "POST", Path: "/v1/studio/sdk/namespaces.delete"},
 			{Method: "POST", Path: "/v1/studio/sdk/namespaces.update"},
+			{Method: "POST", Path: "/v1/studio/sdk/handlers.list"},
+			{Method: "POST", Path: "/v1/studio/sdk/handlers.activate"},
+			{Method: "POST", Path: "/v1/studio/sdk/handlers.deactivate"},
+			{Method: "POST", Path: "/v1/studio/sdk/handlers.rollback"},
 			{Method: "POST", Path: "/v1/studio/sdk/namespaces.settings_get"},
 			{Method: "POST", Path: "/v1/studio/sdk/namespaces.settings_update"},
 			{Method: "POST", Path: "/v1/studio/sdk/components.get"},

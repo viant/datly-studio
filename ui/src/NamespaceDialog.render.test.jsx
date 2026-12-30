@@ -156,3 +156,26 @@ test('a manager can review and replace an exact reader exception without changin
  expect(payload('versions.list')).toMatchObject({namespaceId:saved.namespaceId,reportId:'cities',input:{limit:1}});
  await waitFor(()=>expect(payload('namespaces.settings_update')).toMatchObject({name:saved.name,input:{etag:7,settings:{security:{...security,predicateExceptions:[{componentId:'cities',versionNo:4,sourceRevision:8}]}}}}));
 });
+
+test('custom handler actions affect only the selected handler and keep the channel revision',async()=>{
+ const user=userEvent.setup(),api=mount(),ordinary=api.fetchMCPDataSource.getMockImplementation();
+ const handler={name:'summary',availableRevision:2,activeRevision:0,servingRevision:0,channelRevision:0,verification:'Not verified',revisions:[{revision:2,package:'example.org/report',readers:[{componentId:'inventory',version:4,sourceRevision:7}]}]};
+ const changes=[];
+ api.fetchMCPDataSource.mockImplementation(async(source,input)=>{
+  const name=source.backend.method;
+  if(!name.startsWith('studio.sdk.handlers.'))return ordinary(source,input);
+  if(!name.endsWith('.list')){
+   changes.push(input);
+   handler.activeRevision=handler.servingRevision=input.revision||0;
+   handler.channelRevision++;
+  }
+  return {items:[{...handler}]};
+ });
+ const click=async name=>user.click(await screen.findByRole('button',{name,exact:true}));
+ await click('Handlers');
+ expect((await screen.findByLabelText('Linked package and required readers')).value).toContain('inventory · v4 · source 7');
+ await click('Activate');
+ await click('Deactivate');
+ await waitFor(()=>expect(changes).toEqual([{name:original.name,handler:'summary',expectedRevision:0,revision:2},{name:original.name,handler:'summary',expectedRevision:1}]));
+ expect(api.fetchMCPDataSource.mock.calls.some(([s])=>s.backend.method==='studio.sdk.namespaces.settings_update')).toBe(false);
+});

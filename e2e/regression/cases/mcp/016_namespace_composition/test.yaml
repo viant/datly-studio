@@ -292,3 +292,271 @@ pipeline:
     action: validator:assert
     actual: $foreign.IsError
     expect: true
+  linked:
+    action: mcp/runner:call
+    url: $nativeMCP
+    bearerTokenSecret: ${runDir}/namespace-admin.token
+    '@name': studio.sdk.handlers.list
+    arguments:
+      name: composed
+    allowToolError: true
+    allowProtocolError: true
+  linkedOutcome:
+    action: validator:assert
+    actual: $linked.IsError
+    expect: false
+  availableButInactive:
+    action: validator:assert
+    normalizeKVPairs: true
+    actual: $linked.StructuredContent.items
+    expect:
+      '@indexBy@': name
+      fixture.first: {availableRevision: 3, activeRevision: 0, servingRevision: 0}
+      fixture.second: {availableRevision: 3, activeRevision: 0, servingRevision: 0}
+  initiallyAbsent:
+    action: mcp/runner:call
+    url: $status.StructuredContent.host.mcpUrl
+    bearerTokenSecret: $ownerToken
+    '@name': fixture.first
+    arguments: $AsMap('{}')
+    allowToolError: true
+    allowProtocolError: true
+  initiallyAbsentResult:
+    action: validator:assert
+    actual: $initiallyAbsent.IsError
+    expect: true
+  deniedActivation:
+    action: mcp/runner:call
+    url: $nativeMCP
+    bearerTokenSecret: $ownerToken
+    '@name': studio.sdk.handlers.activate
+    arguments:
+      name: composed
+      handler: fixture.first
+      expectedRevision: 0
+      revision: 1
+    allowToolError: true
+    allowProtocolError: true
+  deniedActivationOutcome:
+    action: validator:assert
+    actual: $deniedActivation.IsError
+    expect: true
+  activateFirst:
+    action: mcp/runner:call
+    url: $nativeMCP
+    bearerTokenSecret: ${runDir}/namespace-admin.token
+    '@name': studio.sdk.handlers.activate
+    arguments:
+      name: composed
+      handler: fixture.first
+      expectedRevision: 0
+      revision: 1
+    allowToolError: true
+    allowProtocolError: true
+  activateFirstOutcome:
+    action: validator:assert
+    actual: $activateFirst.IsError
+    expect: false
+  activateSecond:
+    action: mcp/runner:call
+    url: $nativeMCP
+    bearerTokenSecret: ${runDir}/namespace-admin.token
+    '@name': studio.sdk.handlers.activate
+    arguments:
+      name: composed
+      handler: fixture.second
+      expectedRevision: 0
+      revision: 1
+    allowToolError: true
+    allowProtocolError: true
+  activateSecondOutcome:
+    action: validator:assert
+    actual: $activateSecond.IsError
+    expect: false
+  callFirst:
+    action: mcp/runner:call
+    url: $status.StructuredContent.host.mcpUrl
+    bearerTokenSecret: $ownerToken
+    '@name': fixture.first
+    arguments: $AsMap('{}')
+    allowToolError: true
+    allowProtocolError: true
+  callFirstResult:
+    action: validator:assert
+    actual: $callFirst.IsError
+    expect: false
+  callSecond:
+    action: mcp/runner:call
+    url: $status.StructuredContent.host.mcpUrl
+    bearerTokenSecret: $ownerToken
+    '@name': fixture.second
+    arguments: $AsMap('{}')
+    allowToolError: true
+    allowProtocolError: true
+  callSecondResult:
+    action: validator:assert
+    actual: $callSecond.IsError
+    expect: false
+  staleActivation:
+    action: mcp/runner:call
+    url: $nativeMCP
+    bearerTokenSecret: ${runDir}/namespace-admin.token
+    '@name': studio.sdk.handlers.activate
+    arguments:
+      name: composed
+      handler: fixture.first
+      expectedRevision: 0
+      revision: 2
+    allowToolError: true
+    allowProtocolError: true
+  staleActivationOutcome:
+    action: validator:assert
+    actual: $staleActivation.IsError
+    expect: true
+  replaceFirst:
+    action: mcp/runner:call
+    url: $nativeMCP
+    bearerTokenSecret: ${runDir}/namespace-admin.token
+    '@name': studio.sdk.handlers.activate
+    arguments:
+      name: composed
+      handler: fixture.first
+      expectedRevision: 1
+      revision: 2
+    allowToolError: true
+    allowProtocolError: true
+  replaceFirstOutcome:
+    action: validator:assert
+    actual: $replaceFirst.IsError
+    expect: false
+  badContract:
+    action: mcp/runner:call
+    url: $nativeMCP
+    bearerTokenSecret: ${runDir}/namespace-admin.token
+    '@name': studio.sdk.handlers.activate
+    arguments:
+      name: composed
+      handler: fixture.first
+      expectedRevision: 2
+      revision: 3
+    allowToolError: true
+    allowProtocolError: true
+  badContractOutcome:
+    action: validator:assert
+    actual: $badContract.IsError
+    expect: true
+  retained:
+    action: mcp/runner:call
+    url: $nativeMCP
+    bearerTokenSecret: ${runDir}/namespace-admin.token
+    '@name': studio.sdk.handlers.list
+    arguments:
+      name: composed
+    allowToolError: true
+    allowProtocolError: true
+  retainedOutcome:
+    action: validator:assert
+    actual: $retained.IsError
+    expect: false
+  lastGoodVersion:
+    action: validator:assert
+    normalizeKVPairs: true
+    actual: $retained.StructuredContent.items[0]
+    expect: {name: fixture.first, activeRevision: 2, servingRevision: 2, channelRevision: 2}
+  callRetained:
+    action: mcp/runner:call
+    url: $status.StructuredContent.host.mcpUrl
+    bearerTokenSecret: $ownerToken
+    '@name': fixture.first
+    arguments: $AsMap('{}')
+    allowToolError: true
+    allowProtocolError: true
+  callRetainedResult:
+    action: validator:assert
+    actual: $callRetained.IsError
+    expect: false
+  rollbackFirst:
+    action: mcp/runner:call
+    url: $nativeMCP
+    bearerTokenSecret: ${runDir}/namespace-admin.token
+    '@name': studio.sdk.handlers.rollback
+    arguments:
+      name: composed
+      handler: fixture.first
+      expectedRevision: 2
+      revision: 1
+    allowToolError: true
+    allowProtocolError: true
+  rollbackFirstOutcome:
+    action: validator:assert
+    actual: $rollbackFirst.IsError
+    expect: false
+  stopFirst:
+    action: mcp/runner:call
+    url: $nativeMCP
+    bearerTokenSecret: ${runDir}/namespace-admin.token
+    '@name': studio.sdk.handlers.deactivate
+    arguments:
+      name: composed
+      handler: fixture.first
+      expectedRevision: 3
+    allowToolError: true
+    allowProtocolError: true
+  stopFirstOutcome:
+    action: validator:assert
+    actual: $stopFirst.IsError
+    expect: false
+  stoppedDirectCall:
+    action: mcp/runner:call
+    url: $status.StructuredContent.host.mcpUrl
+    bearerTokenSecret: $ownerToken
+    '@name': fixture.first
+    arguments: $AsMap('{}')
+    allowToolError: true
+    allowProtocolError: true
+  stoppedDirectCallResult:
+    action: validator:assert
+    actual: $stoppedDirectCall.IsError
+    expect: true
+  siblingStillWorks:
+    action: mcp/runner:call
+    url: $status.StructuredContent.host.mcpUrl
+    bearerTokenSecret: $ownerToken
+    '@name': fixture.second
+    arguments: $AsMap('{}')
+    allowToolError: true
+    allowProtocolError: true
+  siblingStillWorksResult:
+    action: validator:assert
+    actual: $siblingStillWorks.IsError
+    expect: false
+  originalStillWorks:
+    action: mcp/runner:call
+    url: $status.StructuredContent.host.mcpUrl
+    bearerTokenSecret: $ownerToken
+    '@name': composition.count
+    arguments: $AsMap('{}')
+    allowToolError: true
+    allowProtocolError: true
+  originalStillWorksResult:
+    action: validator:assert
+    actual: $originalStillWorks.IsError
+    expect: false
+  remainingTools:
+    action: mcp/runner:listTools
+    url: $status.StructuredContent.host.mcpUrl
+    bearerTokenSecret: $ownerToken
+  onlySelectedRemoved:
+    normalizeKVPairs: true
+    action: validator:assert
+    actual: $remainingTools.Tools
+    expect:
+      '@indexBy@': Name
+      fixture.second: {Name: fixture.second}
+      composition.count: {Name: composition.count}
+      composed.read: {Name: composed.read}
+  threeRemainingTools:
+    action: validator:assert
+    actual: $remainingTools
+    expect:
+      '@length@Tools': 3

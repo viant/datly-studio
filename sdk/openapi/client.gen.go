@@ -2412,6 +2412,25 @@ type Wire1ad149a06cfe9417562b1c9648e0b52832e72cfbf4e1ca313b15480e1aee3e75 struct
 	VersionNo              *int64  `json:"versionNo,omitempty"`
 }
 
+// Wire1ada910aaeea053904c0a64de88635468ff797a23aca85312c91df6297962ead defines model for Wire_1ada910aaeea053904c0a64de88635468ff797a23aca85312c91df6297962ead.
+type Wire1ada910aaeea053904c0a64de88635468ff797a23aca85312c91df6297962ead struct {
+	ComponentId    *string `json:"componentId,omitempty"`
+	SourceRevision *int64  `json:"sourceRevision,omitempty"`
+	SpecHash       *string `json:"specHash,omitempty"`
+	Version        *int64  `json:"version,omitempty"`
+}
+
+// Wire1b4d65d84681c5d69240195c89d7453c5500d8eae74709fec9383814ed2cfda9 defines model for Wire_1b4d65d84681c5d69240195c89d7453c5500d8eae74709fec9383814ed2cfda9.
+type Wire1b4d65d84681c5d69240195c89d7453c5500d8eae74709fec9383814ed2cfda9 struct {
+	ActiveRevision    *int                                                                    `json:"activeRevision,omitempty"`
+	AvailableRevision *int                                                                    `json:"availableRevision,omitempty"`
+	ChannelRevision   *int                                                                    `json:"channelRevision,omitempty"`
+	Name              *string                                                                 `json:"name,omitempty"`
+	Revisions         *[]Wire8a043645de2f428fe2098514a847d0dd64d7163a329967dc6b25b26a1a8c939e `json:"revisions,omitempty"`
+	ServingRevision   *int                                                                    `json:"servingRevision,omitempty"`
+	Verification      *string                                                                 `json:"verification,omitempty"`
+}
+
 // Wire1c2899fcc56a9a0b9d00c82ab53bc2f1a89e3b944fcfcef8b14d5b0ad682a921 defines model for Wire_1c2899fcc56a9a0b9d00c82ab53bc2f1a89e3b944fcfcef8b14d5b0ad682a921.
 type Wire1c2899fcc56a9a0b9d00c82ab53bc2f1a89e3b944fcfcef8b14d5b0ad682a921 struct {
 	Skill *Wire1c2899fcc56a9a0b9d00c82ab53bc2f1a89e3b944fcfcef8b14d5b0ad682a921_Skill `json:"skill,omitempty"`
@@ -2423,6 +2442,11 @@ type Wire1c2899fcc56a9a0b9d00c82ab53bc2f1a89e3b944fcfcef8b14d5b0ad682a921Skill1 
 // Wire1c2899fcc56a9a0b9d00c82ab53bc2f1a89e3b944fcfcef8b14d5b0ad682a921_Skill defines model for Wire1c2899fcc56a9a0b9d00c82ab53bc2f1a89e3b944fcfcef8b14d5b0ad682a921.Skill.
 type Wire1c2899fcc56a9a0b9d00c82ab53bc2f1a89e3b944fcfcef8b14d5b0ad682a921_Skill struct {
 	union json.RawMessage
+}
+
+// Wire1cad042942966b6352ec9d1518bc028e9e081411fe2e0eeb5b927bf13fcb9575 defines model for Wire_1cad042942966b6352ec9d1518bc028e9e081411fe2e0eeb5b927bf13fcb9575.
+type Wire1cad042942966b6352ec9d1518bc028e9e081411fe2e0eeb5b927bf13fcb9575 struct {
+	Items *[]Wire1b4d65d84681c5d69240195c89d7453c5500d8eae74709fec9383814ed2cfda9 `json:"items,omitempty"`
 }
 
 // Wire1e3fdf8fcb04453947f7d75766cc316e3e09d18591edbeef886727e071fe5f28 defines model for Wire_1e3fdf8fcb04453947f7d75766cc316e3e09d18591edbeef886727e071fe5f28.
@@ -2910,6 +2934,14 @@ type Wire36888c12b4c85b22b7268c24f5ea35ba103cb9e473a0790cc8cc669a45a523fa struct
 	Version *string `json:"version,omitempty"`
 }
 
+// Wire3735e967b914b1ddf1f4746644b5868414535bb1a5517fe95f045fdc4a5422ef defines model for Wire_3735e967b914b1ddf1f4746644b5868414535bb1a5517fe95f045fdc4a5422ef.
+type Wire3735e967b914b1ddf1f4746644b5868414535bb1a5517fe95f045fdc4a5422ef struct {
+	ComponentId    *string `json:"componentId,omitempty"`
+	SourceRevision *int64  `json:"sourceRevision,omitempty"`
+	SpecHash       *string `json:"specHash,omitempty"`
+	Version        *int64  `json:"version,omitempty"`
+}
+
 // Wire385cb42fa02eb6e798cbc1f7de0bcdf81fdec7bcc883dc0d6d67a2e6f9974852 defines model for Wire_385cb42fa02eb6e798cbc1f7de0bcdf81fdec7bcc883dc0d6d67a2e6f9974852.
 type Wire385cb42fa02eb6e798cbc1f7de0bcdf81fdec7bcc883dc0d6d67a2e6f9974852 struct {
 	Code     *string `json:"code,omitempty"`
@@ -2942,6 +2974,14 @@ type Wire39683fa2630319834046222efde0940aba2f6fb3c734927cdb6e6c4bf93acc07 struct
 	Content  *string `json:"content,omitempty"`
 	IsBinary *bool   `json:"isBinary,omitempty"`
 	Path     *string `json:"path,omitempty"`
+}
+
+// Wire39b0c9ce9b17429b4b463f85a1d2929afc6f504b9f165c31abb47a8c6ef94b42 defines model for Wire_39b0c9ce9b17429b4b463f85a1d2929afc6f504b9f165c31abb47a8c6ef94b42.
+type Wire39b0c9ce9b17429b4b463f85a1d2929afc6f504b9f165c31abb47a8c6ef94b42 struct {
+	ComponentId    *string `json:"componentId,omitempty"`
+	SourceRevision *int64  `json:"sourceRevision,omitempty"`
+	SpecHash       *string `json:"specHash,omitempty"`
+	Version        *int64  `json:"version,omitempty"`
 }
 
 // Wire3aa247018499f407d544ef56f7b69626ced040fe25af781379c5b770f172e6dd defines model for Wire_3aa247018499f407d544ef56f7b69626ced040fe25af781379c5b770f172e6dd.
@@ -3747,6 +3787,17 @@ type Wire73cee385316804c80a6a21637351d4b09563a94c50436780d603be1be4525e58_Inspec
 	union json.RawMessage
 }
 
+// Wire74351763c29950c961051e50aeb24952aa30d1e581ca2304e7e19733fb4dbf03 defines model for Wire_74351763c29950c961051e50aeb24952aa30d1e581ca2304e7e19733fb4dbf03.
+type Wire74351763c29950c961051e50aeb24952aa30d1e581ca2304e7e19733fb4dbf03 struct {
+	ActiveRevision    *int                                                                    `json:"activeRevision,omitempty"`
+	AvailableRevision *int                                                                    `json:"availableRevision,omitempty"`
+	ChannelRevision   *int                                                                    `json:"channelRevision,omitempty"`
+	Name              *string                                                                 `json:"name,omitempty"`
+	Revisions         *[]Wire9b7e8fc79133edf39667e4b58cf4e8a34d464268334f4958a1e67945ff008d8a `json:"revisions,omitempty"`
+	ServingRevision   *int                                                                    `json:"servingRevision,omitempty"`
+	Verification      *string                                                                 `json:"verification,omitempty"`
+}
+
 // Wire7500b9317030713f187b24a1e5fdc5a3b126e5bb2b5fb59f60d5b9d5be652a23 defines model for Wire_7500b9317030713f187b24a1e5fdc5a3b126e5bb2b5fb59f60d5b9d5be652a23.
 type Wire7500b9317030713f187b24a1e5fdc5a3b126e5bb2b5fb59f60d5b9d5be652a23 struct {
 	CreatedAt         *time.Time  `json:"createdAt,omitempty"`
@@ -4067,6 +4118,14 @@ type Wire898c903bc4eef9b996d8948010fb2ca3d9389d10ce499b1be1015bbbba75993c_Versio
 	union json.RawMessage
 }
 
+// Wire8a043645de2f428fe2098514a847d0dd64d7163a329967dc6b25b26a1a8c939e defines model for Wire_8a043645de2f428fe2098514a847d0dd64d7163a329967dc6b25b26a1a8c939e.
+type Wire8a043645de2f428fe2098514a847d0dd64d7163a329967dc6b25b26a1a8c939e struct {
+	Fingerprint *string                                                                 `json:"fingerprint,omitempty"`
+	Package     *string                                                                 `json:"package,omitempty"`
+	Readers     *[]Wire3735e967b914b1ddf1f4746644b5868414535bb1a5517fe95f045fdc4a5422ef `json:"readers,omitempty"`
+	Revision    *int                                                                    `json:"revision,omitempty"`
+}
+
 // Wire8a4c5788a2cf03a1e9aa38c97c22d5a352f6091ad7274cee621e3739a342c0f4 defines model for Wire_8a4c5788a2cf03a1e9aa38c97c22d5a352f6091ad7274cee621e3739a342c0f4.
 type Wire8a4c5788a2cf03a1e9aa38c97c22d5a352f6091ad7274cee621e3739a342c0f4 struct {
 	Definition     *Wire8a4c5788a2cf03a1e9aa38c97c22d5a352f6091ad7274cee621e3739a342c0f4_Definition `json:"definition,omitempty"`
@@ -4169,6 +4228,14 @@ type Wire8e91903699babbed9e7ba5df80407c5e4ba8d274d534089cde3a462c51f42580Rule1 =
 // Wire8e91903699babbed9e7ba5df80407c5e4ba8d274d534089cde3a462c51f42580_Rule defines model for Wire8e91903699babbed9e7ba5df80407c5e4ba8d274d534089cde3a462c51f42580.Rule.
 type Wire8e91903699babbed9e7ba5df80407c5e4ba8d274d534089cde3a462c51f42580_Rule struct {
 	union json.RawMessage
+}
+
+// Wire8f7fad9dd8b6abd3e6b80bf74322af5d300cff624ef4201d2945e5138df48d67 defines model for Wire_8f7fad9dd8b6abd3e6b80bf74322af5d300cff624ef4201d2945e5138df48d67.
+type Wire8f7fad9dd8b6abd3e6b80bf74322af5d300cff624ef4201d2945e5138df48d67 struct {
+	Fingerprint *string                                                                 `json:"fingerprint,omitempty"`
+	Package     *string                                                                 `json:"package,omitempty"`
+	Readers     *[]Wire1ada910aaeea053904c0a64de88635468ff797a23aca85312c91df6297962ead `json:"readers,omitempty"`
+	Revision    *int                                                                    `json:"revision,omitempty"`
 }
 
 // Wire923fe393829758a49477a04947afbca35d7c7c9dd0516e29fffeac7678b90e3b defines model for Wire_923fe393829758a49477a04947afbca35d7c7c9dd0516e29fffeac7678b90e3b.
@@ -4295,6 +4362,19 @@ type Wire98b9826a3a782748dba5c6e5a250e1e52d78e3e1dbd2ab11f2dc2f9352c62e7a struct
 	UpdatedAt            *time.Time `json:"updatedAt,omitempty"`
 }
 
+// Wire98e1917fed0114d8322acbb4ce7aef016a21bb0c76a0b80282b9a64ae495be9c defines model for Wire_98e1917fed0114d8322acbb4ce7aef016a21bb0c76a0b80282b9a64ae495be9c.
+type Wire98e1917fed0114d8322acbb4ce7aef016a21bb0c76a0b80282b9a64ae495be9c struct {
+	Items *[]WireD43e0185a622598aa849bd5ea80b3d0f519ce8cca8f0ede567ba2cbbfd22661e `json:"items,omitempty"`
+}
+
+// Wire9b7e8fc79133edf39667e4b58cf4e8a34d464268334f4958a1e67945ff008d8a defines model for Wire_9b7e8fc79133edf39667e4b58cf4e8a34d464268334f4958a1e67945ff008d8a.
+type Wire9b7e8fc79133edf39667e4b58cf4e8a34d464268334f4958a1e67945ff008d8a struct {
+	Fingerprint *string                                                                 `json:"fingerprint,omitempty"`
+	Package     *string                                                                 `json:"package,omitempty"`
+	Readers     *[]Wire39b0c9ce9b17429b4b463f85a1d2929afc6f504b9f165c31abb47a8c6ef94b42 `json:"readers,omitempty"`
+	Revision    *int                                                                    `json:"revision,omitempty"`
+}
+
 // Wire9b9625c5bec32646decbda4f9d3e2d367c5b2ccc04c411e68f25c2e19cfc951e defines model for Wire_9b9625c5bec32646decbda4f9d3e2d367c5b2ccc04c411e68f25c2e19cfc951e.
 type Wire9b9625c5bec32646decbda4f9d3e2d367c5b2ccc04c411e68f25c2e19cfc951e struct {
 	Id      *string `json:"id,omitempty"`
@@ -4318,6 +4398,14 @@ type Wire9c01bf707962841cbc5605469843177e10a3ba674269dbc69bb1103b39fe0c3d struct
 	Title       *string    `json:"title,omitempty"`
 	TypeName    *string    `json:"typeName,omitempty"`
 	UpdatedAt   *time.Time `json:"updatedAt,omitempty"`
+}
+
+// Wire9d0c0799b8045148d41961aba2001ede0fe0abb47ad2b1d33d51fb75187b54d7 defines model for Wire_9d0c0799b8045148d41961aba2001ede0fe0abb47ad2b1d33d51fb75187b54d7.
+type Wire9d0c0799b8045148d41961aba2001ede0fe0abb47ad2b1d33d51fb75187b54d7 struct {
+	ComponentId    *string `json:"componentId,omitempty"`
+	SourceRevision *int64  `json:"sourceRevision,omitempty"`
+	SpecHash       *string `json:"specHash,omitempty"`
+	Version        *int64  `json:"version,omitempty"`
 }
 
 // Wire9d6f851064fbacd1be02551551e2f6f62637f3e6805a2794dc74cb0ab296c660 defines model for Wire_9d6f851064fbacd1be02551551e2f6f62637f3e6805a2794dc74cb0ab296c660.
@@ -4585,6 +4673,17 @@ type WireB976b7c7e16991b8b115817f945d0386ae37d5420e53f9720556d49620ea1e19_Skill 
 type WireB981e81a865e06c9a0806c0be6f35790a2a830c9d214f66357056f42835e3045 struct {
 	Catalog *string `json:"catalog,omitempty"`
 	Name    *string `json:"name,omitempty"`
+}
+
+// WireBa39f11c51abace6731198caf2c8e87c3aaf7caaca2ac03f0f17ef92514c5481 defines model for Wire_ba39f11c51abace6731198caf2c8e87c3aaf7caaca2ac03f0f17ef92514c5481.
+type WireBa39f11c51abace6731198caf2c8e87c3aaf7caaca2ac03f0f17ef92514c5481 struct {
+	ActiveRevision    *int                                                                    `json:"activeRevision,omitempty"`
+	AvailableRevision *int                                                                    `json:"availableRevision,omitempty"`
+	ChannelRevision   *int                                                                    `json:"channelRevision,omitempty"`
+	Name              *string                                                                 `json:"name,omitempty"`
+	Revisions         *[]Wire8f7fad9dd8b6abd3e6b80bf74322af5d300cff624ef4201d2945e5138df48d67 `json:"revisions,omitempty"`
+	ServingRevision   *int                                                                    `json:"servingRevision,omitempty"`
+	Verification      *string                                                                 `json:"verification,omitempty"`
 }
 
 // WireBb9c83695ae936c7031ab2428c59ccda35a4e34af9e6662a945012782ac921e1 defines model for Wire_bb9c83695ae936c7031ab2428c59ccda35a4e34af9e6662a945012782ac921e1.
@@ -4931,6 +5030,17 @@ type WireD1d5b1593453c747c2a4ede5bbb420ceefcd6f25e711131ddfa36910f076474d_Versio
 	union json.RawMessage
 }
 
+// WireD43e0185a622598aa849bd5ea80b3d0f519ce8cca8f0ede567ba2cbbfd22661e defines model for Wire_d43e0185a622598aa849bd5ea80b3d0f519ce8cca8f0ede567ba2cbbfd22661e.
+type WireD43e0185a622598aa849bd5ea80b3d0f519ce8cca8f0ede567ba2cbbfd22661e struct {
+	ActiveRevision    *int                                                                    `json:"activeRevision,omitempty"`
+	AvailableRevision *int                                                                    `json:"availableRevision,omitempty"`
+	ChannelRevision   *int                                                                    `json:"channelRevision,omitempty"`
+	Name              *string                                                                 `json:"name,omitempty"`
+	Revisions         *[]WireDa370e79d604394158473354ff43aa044f31a82561872ede2566566a485536ea `json:"revisions,omitempty"`
+	ServingRevision   *int                                                                    `json:"servingRevision,omitempty"`
+	Verification      *string                                                                 `json:"verification,omitempty"`
+}
+
 // WireD47a3f0a566536bf283059fe5c94fdc79e8185ca98cbe6359316854e6ae380ee defines model for Wire_d47a3f0a566536bf283059fe5c94fdc79e8185ca98cbe6359316854e6ae380ee.
 type WireD47a3f0a566536bf283059fe5c94fdc79e8185ca98cbe6359316854e6ae380ee struct {
 	AuthoredDql          *string     `json:"authoredDql,omitempty"`
@@ -5073,6 +5183,14 @@ type WireD96f9f6e74952b34f1e493521a586f731028cc293d50a0439ca0ba97d376ca3c struct
 	TypeName    *string `json:"typeName,omitempty"`
 }
 
+// WireDa370e79d604394158473354ff43aa044f31a82561872ede2566566a485536ea defines model for Wire_da370e79d604394158473354ff43aa044f31a82561872ede2566566a485536ea.
+type WireDa370e79d604394158473354ff43aa044f31a82561872ede2566566a485536ea struct {
+	Fingerprint *string                                                                 `json:"fingerprint,omitempty"`
+	Package     *string                                                                 `json:"package,omitempty"`
+	Readers     *[]Wire9d0c0799b8045148d41961aba2001ede0fe0abb47ad2b1d33d51fb75187b54d7 `json:"readers,omitempty"`
+	Revision    *int                                                                    `json:"revision,omitempty"`
+}
+
 // WireDc7d19b963043f09d2349eb8f581a65f7e20e3be2a6bce59a4837debdae7a8b2 defines model for Wire_dc7d19b963043f09d2349eb8f581a65f7e20e3be2a6bce59a4837debdae7a8b2.
 type WireDc7d19b963043f09d2349eb8f581a65f7e20e3be2a6bce59a4837debdae7a8b2 struct {
 	Policies *map[string]Wire2814de9651d34fb853f6a86b2936b81947b070cd306c8f39e5a036a9a3e140d6 `json:"policies,omitempty"`
@@ -5138,6 +5256,11 @@ type WireDf12dfa59799793038c477f45c5acb6ce486b84479f8df9c47f1698fc478a940 struct
 	Archived    *bool                                                                            `json:"archived,omitempty"`
 	DisplayName *string                                                                          `json:"displayName,omitempty"`
 	Policies    *map[string]Wire2fd98ed1ef9f13d6b92f605771e0d84cba3385793616364756034b01cda28a3d `json:"policies,omitempty"`
+}
+
+// WireDf5c4ac0bec9a028918415186366b6759337d2e194fe2bca769ecef360232fde defines model for Wire_df5c4ac0bec9a028918415186366b6759337d2e194fe2bca769ecef360232fde.
+type WireDf5c4ac0bec9a028918415186366b6759337d2e194fe2bca769ecef360232fde struct {
+	Items *[]Wire74351763c29950c961051e50aeb24952aa30d1e581ca2304e7e19733fb4dbf03 `json:"items,omitempty"`
 }
 
 // WireE0b9d64ac7d2034342d226cd5a657956619fb94bfab0f429f31d295bbee568fb defines model for Wire_e0b9d64ac7d2034342d226cd5a657956619fb94bfab0f429f31d295bbee568fb.
@@ -5268,6 +5391,11 @@ type WireEe01445e9fe49535f8f7dc37d983f46b5472b8cd95114371444ef4105e4e314c struct
 	Schema         interface{} `json:"schema,omitempty"`
 	SourceRevision *int64      `json:"sourceRevision,omitempty"`
 	VersionNo      *int64      `json:"versionNo,omitempty"`
+}
+
+// WireEe02308949bf4590c73ee7ff9b44fd1595f2750b0bf64ad8241d44eeddad272c defines model for Wire_ee02308949bf4590c73ee7ff9b44fd1595f2750b0bf64ad8241d44eeddad272c.
+type WireEe02308949bf4590c73ee7ff9b44fd1595f2750b0bf64ad8241d44eeddad272c struct {
+	Items *[]WireBa39f11c51abace6731198caf2c8e87c3aaf7caaca2ac03f0f17ef92514c5481 `json:"items,omitempty"`
 }
 
 // WireEe0e388919265cb6a34b160d48af21f28f7d7c7a89bfa0e33a9bc2a1e516d497 defines model for Wire_ee0e388919265cb6a34b160d48af21f28f7d7c7a89bfa0e33a9bc2a1e516d497.
@@ -5929,6 +6057,38 @@ type POSTv1studiosdkconnectorsUpdateJSONBody struct {
 	Input   Input9aad80e5262dd4bec1816caf72b4dd6364e8940a81d02db58a19387fcec5e859 `json:"input"`
 	Name    string                                                                `json:"name"`
 	ScopeId *string                                                               `json:"scopeId,omitempty"`
+}
+
+// POSTv1studiosdkhandlersActivateJSONBody defines parameters for POSTv1studiosdkhandlersActivate.
+type POSTv1studiosdkhandlersActivateJSONBody struct {
+	ExpectedRevision *int    `json:"expectedRevision,omitempty"`
+	Handler          *string `json:"handler,omitempty"`
+	Name             string  `json:"name"`
+	Revision         *int    `json:"revision,omitempty"`
+}
+
+// POSTv1studiosdkhandlersDeactivateJSONBody defines parameters for POSTv1studiosdkhandlersDeactivate.
+type POSTv1studiosdkhandlersDeactivateJSONBody struct {
+	ExpectedRevision *int    `json:"expectedRevision,omitempty"`
+	Handler          *string `json:"handler,omitempty"`
+	Name             string  `json:"name"`
+	Revision         *int    `json:"revision,omitempty"`
+}
+
+// POSTv1studiosdkhandlersListJSONBody defines parameters for POSTv1studiosdkhandlersList.
+type POSTv1studiosdkhandlersListJSONBody struct {
+	ExpectedRevision *int    `json:"expectedRevision,omitempty"`
+	Handler          *string `json:"handler,omitempty"`
+	Name             string  `json:"name"`
+	Revision         *int    `json:"revision,omitempty"`
+}
+
+// POSTv1studiosdkhandlersRollbackJSONBody defines parameters for POSTv1studiosdkhandlersRollback.
+type POSTv1studiosdkhandlersRollbackJSONBody struct {
+	ExpectedRevision *int    `json:"expectedRevision,omitempty"`
+	Handler          *string `json:"handler,omitempty"`
+	Name             string  `json:"name"`
+	Revision         *int    `json:"revision,omitempty"`
 }
 
 // POSTv1studiosdknamespaceSkillsCreateJSONBody defines parameters for POSTv1studiosdknamespaceSkillsCreate.
@@ -6598,6 +6758,18 @@ type POSTv1studiosdkconnectorsTestSqlJSONRequestBody POSTv1studiosdkconnectorsTe
 
 // POSTv1studiosdkconnectorsUpdateJSONRequestBody defines body for POSTv1studiosdkconnectorsUpdate for application/json ContentType.
 type POSTv1studiosdkconnectorsUpdateJSONRequestBody POSTv1studiosdkconnectorsUpdateJSONBody
+
+// POSTv1studiosdkhandlersActivateJSONRequestBody defines body for POSTv1studiosdkhandlersActivate for application/json ContentType.
+type POSTv1studiosdkhandlersActivateJSONRequestBody POSTv1studiosdkhandlersActivateJSONBody
+
+// POSTv1studiosdkhandlersDeactivateJSONRequestBody defines body for POSTv1studiosdkhandlersDeactivate for application/json ContentType.
+type POSTv1studiosdkhandlersDeactivateJSONRequestBody POSTv1studiosdkhandlersDeactivateJSONBody
+
+// POSTv1studiosdkhandlersListJSONRequestBody defines body for POSTv1studiosdkhandlersList for application/json ContentType.
+type POSTv1studiosdkhandlersListJSONRequestBody POSTv1studiosdkhandlersListJSONBody
+
+// POSTv1studiosdkhandlersRollbackJSONRequestBody defines body for POSTv1studiosdkhandlersRollback for application/json ContentType.
+type POSTv1studiosdkhandlersRollbackJSONRequestBody POSTv1studiosdkhandlersRollbackJSONBody
 
 // POSTv1studiosdknamespaceSkillsCreateJSONRequestBody defines body for POSTv1studiosdknamespaceSkillsCreate for application/json ContentType.
 type POSTv1studiosdknamespaceSkillsCreateJSONRequestBody POSTv1studiosdknamespaceSkillsCreateJSONBody
@@ -16008,6 +16180,38 @@ type ClientInterface interface {
 	// Takes a body of the `application/json` content type.
 	POSTv1studiosdkconnectorsUpdate(ctx context.Context, body POSTv1studiosdkconnectorsUpdateJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// POSTv1studiosdkhandlersActivateWithBody performs a POST /v1/studio/sdk/handlers.activate (the `POSTv1studiosdkhandlersActivate` operationId) request,
+	// with any type of body and a specified content type.
+	POSTv1studiosdkhandlersActivateWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// POSTv1studiosdkhandlersActivate performs a POST /v1/studio/sdk/handlers.activate (the `POSTv1studiosdkhandlersActivate` operationId) request.
+	// Takes a body of the `application/json` content type.
+	POSTv1studiosdkhandlersActivate(ctx context.Context, body POSTv1studiosdkhandlersActivateJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// POSTv1studiosdkhandlersDeactivateWithBody performs a POST /v1/studio/sdk/handlers.deactivate (the `POSTv1studiosdkhandlersDeactivate` operationId) request,
+	// with any type of body and a specified content type.
+	POSTv1studiosdkhandlersDeactivateWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// POSTv1studiosdkhandlersDeactivate performs a POST /v1/studio/sdk/handlers.deactivate (the `POSTv1studiosdkhandlersDeactivate` operationId) request.
+	// Takes a body of the `application/json` content type.
+	POSTv1studiosdkhandlersDeactivate(ctx context.Context, body POSTv1studiosdkhandlersDeactivateJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// POSTv1studiosdkhandlersListWithBody performs a POST /v1/studio/sdk/handlers.list (the `POSTv1studiosdkhandlersList` operationId) request,
+	// with any type of body and a specified content type.
+	POSTv1studiosdkhandlersListWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// POSTv1studiosdkhandlersList performs a POST /v1/studio/sdk/handlers.list (the `POSTv1studiosdkhandlersList` operationId) request.
+	// Takes a body of the `application/json` content type.
+	POSTv1studiosdkhandlersList(ctx context.Context, body POSTv1studiosdkhandlersListJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// POSTv1studiosdkhandlersRollbackWithBody performs a POST /v1/studio/sdk/handlers.rollback (the `POSTv1studiosdkhandlersRollback` operationId) request,
+	// with any type of body and a specified content type.
+	POSTv1studiosdkhandlersRollbackWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// POSTv1studiosdkhandlersRollback performs a POST /v1/studio/sdk/handlers.rollback (the `POSTv1studiosdkhandlersRollback` operationId) request.
+	// Takes a body of the `application/json` content type.
+	POSTv1studiosdkhandlersRollback(ctx context.Context, body POSTv1studiosdkhandlersRollbackJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// POSTv1studiosdknamespaceSkillsCreateWithBody performs a POST /v1/studio/sdk/namespace_skills.create (the `POSTv1studiosdknamespaceSkillsCreate` operationId) request,
 	// with any type of body and a specified content type.
 	POSTv1studiosdknamespaceSkillsCreateWithBody(ctx context.Context, params *POSTv1studiosdknamespaceSkillsCreateParams, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -17709,6 +17913,118 @@ func (c *Client) POSTv1studiosdkconnectorsUpdateWithBody(ctx context.Context, co
 // Takes a body of the `application/json` content type.
 func (c *Client) POSTv1studiosdkconnectorsUpdate(ctx context.Context, body POSTv1studiosdkconnectorsUpdateJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewPOSTv1studiosdkconnectorsUpdateRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// POSTv1studiosdkhandlersActivateWithBody performs a POST /v1/studio/sdk/handlers.activate (the `POSTv1studiosdkhandlersActivate` operationId) request,
+// with any type of body and a specified content type.
+func (c *Client) POSTv1studiosdkhandlersActivateWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPOSTv1studiosdkhandlersActivateRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// POSTv1studiosdkhandlersActivate performs a POST /v1/studio/sdk/handlers.activate (the `POSTv1studiosdkhandlersActivate` operationId) request.
+// Takes a body of the `application/json` content type.
+func (c *Client) POSTv1studiosdkhandlersActivate(ctx context.Context, body POSTv1studiosdkhandlersActivateJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPOSTv1studiosdkhandlersActivateRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// POSTv1studiosdkhandlersDeactivateWithBody performs a POST /v1/studio/sdk/handlers.deactivate (the `POSTv1studiosdkhandlersDeactivate` operationId) request,
+// with any type of body and a specified content type.
+func (c *Client) POSTv1studiosdkhandlersDeactivateWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPOSTv1studiosdkhandlersDeactivateRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// POSTv1studiosdkhandlersDeactivate performs a POST /v1/studio/sdk/handlers.deactivate (the `POSTv1studiosdkhandlersDeactivate` operationId) request.
+// Takes a body of the `application/json` content type.
+func (c *Client) POSTv1studiosdkhandlersDeactivate(ctx context.Context, body POSTv1studiosdkhandlersDeactivateJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPOSTv1studiosdkhandlersDeactivateRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// POSTv1studiosdkhandlersListWithBody performs a POST /v1/studio/sdk/handlers.list (the `POSTv1studiosdkhandlersList` operationId) request,
+// with any type of body and a specified content type.
+func (c *Client) POSTv1studiosdkhandlersListWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPOSTv1studiosdkhandlersListRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// POSTv1studiosdkhandlersList performs a POST /v1/studio/sdk/handlers.list (the `POSTv1studiosdkhandlersList` operationId) request.
+// Takes a body of the `application/json` content type.
+func (c *Client) POSTv1studiosdkhandlersList(ctx context.Context, body POSTv1studiosdkhandlersListJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPOSTv1studiosdkhandlersListRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// POSTv1studiosdkhandlersRollbackWithBody performs a POST /v1/studio/sdk/handlers.rollback (the `POSTv1studiosdkhandlersRollback` operationId) request,
+// with any type of body and a specified content type.
+func (c *Client) POSTv1studiosdkhandlersRollbackWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPOSTv1studiosdkhandlersRollbackRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// POSTv1studiosdkhandlersRollback performs a POST /v1/studio/sdk/handlers.rollback (the `POSTv1studiosdkhandlersRollback` operationId) request.
+// Takes a body of the `application/json` content type.
+func (c *Client) POSTv1studiosdkhandlersRollback(ctx context.Context, body POSTv1studiosdkhandlersRollbackJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPOSTv1studiosdkhandlersRollbackRequest(c.Server, body)
 	if err != nil {
 		return nil, err
 	}
@@ -21343,6 +21659,166 @@ func NewPOSTv1studiosdkconnectorsUpdateRequestWithBody(server string, contentTyp
 	return req, nil
 }
 
+// NewPOSTv1studiosdkhandlersActivateRequest calls the generic POSTv1studiosdkhandlersActivate builder with application/json body
+func NewPOSTv1studiosdkhandlersActivateRequest(server string, body POSTv1studiosdkhandlersActivateJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewPOSTv1studiosdkhandlersActivateRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewPOSTv1studiosdkhandlersActivateRequestWithBody constructs an http.Request for the POSTv1studiosdkhandlersActivate method, with any body, and a specified content type
+func NewPOSTv1studiosdkhandlersActivateRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v1/studio/sdk/handlers.activate")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewPOSTv1studiosdkhandlersDeactivateRequest calls the generic POSTv1studiosdkhandlersDeactivate builder with application/json body
+func NewPOSTv1studiosdkhandlersDeactivateRequest(server string, body POSTv1studiosdkhandlersDeactivateJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewPOSTv1studiosdkhandlersDeactivateRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewPOSTv1studiosdkhandlersDeactivateRequestWithBody constructs an http.Request for the POSTv1studiosdkhandlersDeactivate method, with any body, and a specified content type
+func NewPOSTv1studiosdkhandlersDeactivateRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v1/studio/sdk/handlers.deactivate")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewPOSTv1studiosdkhandlersListRequest calls the generic POSTv1studiosdkhandlersList builder with application/json body
+func NewPOSTv1studiosdkhandlersListRequest(server string, body POSTv1studiosdkhandlersListJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewPOSTv1studiosdkhandlersListRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewPOSTv1studiosdkhandlersListRequestWithBody constructs an http.Request for the POSTv1studiosdkhandlersList method, with any body, and a specified content type
+func NewPOSTv1studiosdkhandlersListRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v1/studio/sdk/handlers.list")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewPOSTv1studiosdkhandlersRollbackRequest calls the generic POSTv1studiosdkhandlersRollback builder with application/json body
+func NewPOSTv1studiosdkhandlersRollbackRequest(server string, body POSTv1studiosdkhandlersRollbackJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := json.Marshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewPOSTv1studiosdkhandlersRollbackRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewPOSTv1studiosdkhandlersRollbackRequestWithBody constructs an http.Request for the POSTv1studiosdkhandlersRollback method, with any body, and a specified content type
+func NewPOSTv1studiosdkhandlersRollbackRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := fmt.Sprintf("/v1/studio/sdk/handlers.rollback")
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewPOSTv1studiosdknamespaceSkillsCreateRequest calls the generic POSTv1studiosdknamespaceSkillsCreate builder with application/json body
 func NewPOSTv1studiosdknamespaceSkillsCreateRequest(server string, params *POSTv1studiosdknamespaceSkillsCreateParams, body POSTv1studiosdknamespaceSkillsCreateJSONRequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
@@ -24611,6 +25087,46 @@ type ClientWithResponsesInterface interface {
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	POSTv1studiosdkconnectorsUpdateWithResponse(ctx context.Context, body POSTv1studiosdkconnectorsUpdateJSONRequestBody, reqEditors ...RequestEditorFn) (*POSTv1studiosdkconnectorsUpdateResponse, error)
 
+	// POSTv1studiosdkhandlersActivateWithBodyWithResponse performs a POST /v1/studio/sdk/handlers.activate (the `POSTv1studiosdkhandlersActivate` operationId) request,
+	// with any type of body and a specified content type.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	POSTv1studiosdkhandlersActivateWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*POSTv1studiosdkhandlersActivateResponse, error)
+
+	// POSTv1studiosdkhandlersActivateWithResponse performs a POST /v1/studio/sdk/handlers.activate (the `POSTv1studiosdkhandlersActivate` operationId) request.
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	POSTv1studiosdkhandlersActivateWithResponse(ctx context.Context, body POSTv1studiosdkhandlersActivateJSONRequestBody, reqEditors ...RequestEditorFn) (*POSTv1studiosdkhandlersActivateResponse, error)
+
+	// POSTv1studiosdkhandlersDeactivateWithBodyWithResponse performs a POST /v1/studio/sdk/handlers.deactivate (the `POSTv1studiosdkhandlersDeactivate` operationId) request,
+	// with any type of body and a specified content type.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	POSTv1studiosdkhandlersDeactivateWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*POSTv1studiosdkhandlersDeactivateResponse, error)
+
+	// POSTv1studiosdkhandlersDeactivateWithResponse performs a POST /v1/studio/sdk/handlers.deactivate (the `POSTv1studiosdkhandlersDeactivate` operationId) request.
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	POSTv1studiosdkhandlersDeactivateWithResponse(ctx context.Context, body POSTv1studiosdkhandlersDeactivateJSONRequestBody, reqEditors ...RequestEditorFn) (*POSTv1studiosdkhandlersDeactivateResponse, error)
+
+	// POSTv1studiosdkhandlersListWithBodyWithResponse performs a POST /v1/studio/sdk/handlers.list (the `POSTv1studiosdkhandlersList` operationId) request,
+	// with any type of body and a specified content type.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	POSTv1studiosdkhandlersListWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*POSTv1studiosdkhandlersListResponse, error)
+
+	// POSTv1studiosdkhandlersListWithResponse performs a POST /v1/studio/sdk/handlers.list (the `POSTv1studiosdkhandlersList` operationId) request.
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	POSTv1studiosdkhandlersListWithResponse(ctx context.Context, body POSTv1studiosdkhandlersListJSONRequestBody, reqEditors ...RequestEditorFn) (*POSTv1studiosdkhandlersListResponse, error)
+
+	// POSTv1studiosdkhandlersRollbackWithBodyWithResponse performs a POST /v1/studio/sdk/handlers.rollback (the `POSTv1studiosdkhandlersRollback` operationId) request,
+	// with any type of body and a specified content type.
+	//
+	// Returns a wrapper object for the known response body format(s).
+	POSTv1studiosdkhandlersRollbackWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*POSTv1studiosdkhandlersRollbackResponse, error)
+
+	// POSTv1studiosdkhandlersRollbackWithResponse performs a POST /v1/studio/sdk/handlers.rollback (the `POSTv1studiosdkhandlersRollback` operationId) request.
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	POSTv1studiosdkhandlersRollbackWithResponse(ctx context.Context, body POSTv1studiosdkhandlersRollbackJSONRequestBody, reqEditors ...RequestEditorFn) (*POSTv1studiosdkhandlersRollbackResponse, error)
+
 	// POSTv1studiosdknamespaceSkillsCreateWithBodyWithResponse performs a POST /v1/studio/sdk/namespace_skills.create (the `POSTv1studiosdknamespaceSkillsCreate` operationId) request,
 	// with any type of body and a specified content type.
 	//
@@ -26917,6 +27433,170 @@ func (r POSTv1studiosdkconnectorsUpdateResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r POSTv1studiosdkconnectorsUpdateResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type POSTv1studiosdkhandlersActivateResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Wire98e1917fed0114d8322acbb4ce7aef016a21bb0c76a0b80282b9a64ae495be9c
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r POSTv1studiosdkhandlersActivateResponse) GetJSON200() *Wire98e1917fed0114d8322acbb4ce7aef016a21bb0c76a0b80282b9a64ae495be9c {
+	return r.JSON200
+}
+
+// GetBody returns the raw response body bytes
+func (r POSTv1studiosdkhandlersActivateResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r POSTv1studiosdkhandlersActivateResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r POSTv1studiosdkhandlersActivateResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r POSTv1studiosdkhandlersActivateResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type POSTv1studiosdkhandlersDeactivateResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *WireDf5c4ac0bec9a028918415186366b6759337d2e194fe2bca769ecef360232fde
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r POSTv1studiosdkhandlersDeactivateResponse) GetJSON200() *WireDf5c4ac0bec9a028918415186366b6759337d2e194fe2bca769ecef360232fde {
+	return r.JSON200
+}
+
+// GetBody returns the raw response body bytes
+func (r POSTv1studiosdkhandlersDeactivateResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r POSTv1studiosdkhandlersDeactivateResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r POSTv1studiosdkhandlersDeactivateResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r POSTv1studiosdkhandlersDeactivateResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type POSTv1studiosdkhandlersListResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *WireEe02308949bf4590c73ee7ff9b44fd1595f2750b0bf64ad8241d44eeddad272c
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r POSTv1studiosdkhandlersListResponse) GetJSON200() *WireEe02308949bf4590c73ee7ff9b44fd1595f2750b0bf64ad8241d44eeddad272c {
+	return r.JSON200
+}
+
+// GetBody returns the raw response body bytes
+func (r POSTv1studiosdkhandlersListResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r POSTv1studiosdkhandlersListResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r POSTv1studiosdkhandlersListResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r POSTv1studiosdkhandlersListResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type POSTv1studiosdkhandlersRollbackResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Wire1cad042942966b6352ec9d1518bc028e9e081411fe2e0eeb5b927bf13fcb9575
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r POSTv1studiosdkhandlersRollbackResponse) GetJSON200() *Wire1cad042942966b6352ec9d1518bc028e9e081411fe2e0eeb5b927bf13fcb9575 {
+	return r.JSON200
+}
+
+// GetBody returns the raw response body bytes
+func (r POSTv1studiosdkhandlersRollbackResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r POSTv1studiosdkhandlersRollbackResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r POSTv1studiosdkhandlersRollbackResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r POSTv1studiosdkhandlersRollbackResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -30058,6 +30738,94 @@ func (c *ClientWithResponses) POSTv1studiosdkconnectorsUpdateWithResponse(ctx co
 	return ParsePOSTv1studiosdkconnectorsUpdateResponse(rsp)
 }
 
+// POSTv1studiosdkhandlersActivateWithBodyWithResponse performs a POST /v1/studio/sdk/handlers.activate (the `POSTv1studiosdkhandlersActivate` operationId) request,
+// with any type of body and a specified content type.
+//
+// Returns a wrapper object for the known response body format(s).
+func (c *ClientWithResponses) POSTv1studiosdkhandlersActivateWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*POSTv1studiosdkhandlersActivateResponse, error) {
+	rsp, err := c.POSTv1studiosdkhandlersActivateWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePOSTv1studiosdkhandlersActivateResponse(rsp)
+}
+
+// POSTv1studiosdkhandlersActivateWithResponse performs a POST /v1/studio/sdk/handlers.activate (the `POSTv1studiosdkhandlersActivate` operationId) request.
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+func (c *ClientWithResponses) POSTv1studiosdkhandlersActivateWithResponse(ctx context.Context, body POSTv1studiosdkhandlersActivateJSONRequestBody, reqEditors ...RequestEditorFn) (*POSTv1studiosdkhandlersActivateResponse, error) {
+	rsp, err := c.POSTv1studiosdkhandlersActivate(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePOSTv1studiosdkhandlersActivateResponse(rsp)
+}
+
+// POSTv1studiosdkhandlersDeactivateWithBodyWithResponse performs a POST /v1/studio/sdk/handlers.deactivate (the `POSTv1studiosdkhandlersDeactivate` operationId) request,
+// with any type of body and a specified content type.
+//
+// Returns a wrapper object for the known response body format(s).
+func (c *ClientWithResponses) POSTv1studiosdkhandlersDeactivateWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*POSTv1studiosdkhandlersDeactivateResponse, error) {
+	rsp, err := c.POSTv1studiosdkhandlersDeactivateWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePOSTv1studiosdkhandlersDeactivateResponse(rsp)
+}
+
+// POSTv1studiosdkhandlersDeactivateWithResponse performs a POST /v1/studio/sdk/handlers.deactivate (the `POSTv1studiosdkhandlersDeactivate` operationId) request.
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+func (c *ClientWithResponses) POSTv1studiosdkhandlersDeactivateWithResponse(ctx context.Context, body POSTv1studiosdkhandlersDeactivateJSONRequestBody, reqEditors ...RequestEditorFn) (*POSTv1studiosdkhandlersDeactivateResponse, error) {
+	rsp, err := c.POSTv1studiosdkhandlersDeactivate(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePOSTv1studiosdkhandlersDeactivateResponse(rsp)
+}
+
+// POSTv1studiosdkhandlersListWithBodyWithResponse performs a POST /v1/studio/sdk/handlers.list (the `POSTv1studiosdkhandlersList` operationId) request,
+// with any type of body and a specified content type.
+//
+// Returns a wrapper object for the known response body format(s).
+func (c *ClientWithResponses) POSTv1studiosdkhandlersListWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*POSTv1studiosdkhandlersListResponse, error) {
+	rsp, err := c.POSTv1studiosdkhandlersListWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePOSTv1studiosdkhandlersListResponse(rsp)
+}
+
+// POSTv1studiosdkhandlersListWithResponse performs a POST /v1/studio/sdk/handlers.list (the `POSTv1studiosdkhandlersList` operationId) request.
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+func (c *ClientWithResponses) POSTv1studiosdkhandlersListWithResponse(ctx context.Context, body POSTv1studiosdkhandlersListJSONRequestBody, reqEditors ...RequestEditorFn) (*POSTv1studiosdkhandlersListResponse, error) {
+	rsp, err := c.POSTv1studiosdkhandlersList(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePOSTv1studiosdkhandlersListResponse(rsp)
+}
+
+// POSTv1studiosdkhandlersRollbackWithBodyWithResponse performs a POST /v1/studio/sdk/handlers.rollback (the `POSTv1studiosdkhandlersRollback` operationId) request,
+// with any type of body and a specified content type.
+//
+// Returns a wrapper object for the known response body format(s).
+func (c *ClientWithResponses) POSTv1studiosdkhandlersRollbackWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*POSTv1studiosdkhandlersRollbackResponse, error) {
+	rsp, err := c.POSTv1studiosdkhandlersRollbackWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePOSTv1studiosdkhandlersRollbackResponse(rsp)
+}
+
+// POSTv1studiosdkhandlersRollbackWithResponse performs a POST /v1/studio/sdk/handlers.rollback (the `POSTv1studiosdkhandlersRollback` operationId) request.
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+func (c *ClientWithResponses) POSTv1studiosdkhandlersRollbackWithResponse(ctx context.Context, body POSTv1studiosdkhandlersRollbackJSONRequestBody, reqEditors ...RequestEditorFn) (*POSTv1studiosdkhandlersRollbackResponse, error) {
+	rsp, err := c.POSTv1studiosdkhandlersRollback(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePOSTv1studiosdkhandlersRollbackResponse(rsp)
+}
+
 // POSTv1studiosdknamespaceSkillsCreateWithBodyWithResponse performs a POST /v1/studio/sdk/namespace_skills.create (the `POSTv1studiosdknamespaceSkillsCreate` operationId) request,
 // with any type of body and a specified content type.
 //
@@ -32335,6 +33103,110 @@ func ParsePOSTv1studiosdkconnectorsUpdateResponse(rsp *http.Response) (*POSTv1st
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
 		var dest WireF13c6896f56ef6cd633314e17c86ef09c723b489a575449924c438606e230bf5
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParsePOSTv1studiosdkhandlersActivateResponse parses an HTTP response from a POSTv1studiosdkhandlersActivateWithResponse call
+func ParsePOSTv1studiosdkhandlersActivateResponse(rsp *http.Response) (*POSTv1studiosdkhandlersActivateResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &POSTv1studiosdkhandlersActivateResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Wire98e1917fed0114d8322acbb4ce7aef016a21bb0c76a0b80282b9a64ae495be9c
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParsePOSTv1studiosdkhandlersDeactivateResponse parses an HTTP response from a POSTv1studiosdkhandlersDeactivateWithResponse call
+func ParsePOSTv1studiosdkhandlersDeactivateResponse(rsp *http.Response) (*POSTv1studiosdkhandlersDeactivateResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &POSTv1studiosdkhandlersDeactivateResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest WireDf5c4ac0bec9a028918415186366b6759337d2e194fe2bca769ecef360232fde
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParsePOSTv1studiosdkhandlersListResponse parses an HTTP response from a POSTv1studiosdkhandlersListWithResponse call
+func ParsePOSTv1studiosdkhandlersListResponse(rsp *http.Response) (*POSTv1studiosdkhandlersListResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &POSTv1studiosdkhandlersListResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest WireEe02308949bf4590c73ee7ff9b44fd1595f2750b0bf64ad8241d44eeddad272c
+		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParsePOSTv1studiosdkhandlersRollbackResponse parses an HTTP response from a POSTv1studiosdkhandlersRollbackWithResponse call
+func ParsePOSTv1studiosdkhandlersRollbackResponse(rsp *http.Response) (*POSTv1studiosdkhandlersRollbackResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &POSTv1studiosdkhandlersRollbackResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Wire1cad042942966b6352ec9d1518bc028e9e081411fe2e0eeb5b927bf13fcb9575
 		if err := json.Unmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
