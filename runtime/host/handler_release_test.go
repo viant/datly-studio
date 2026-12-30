@@ -8,6 +8,7 @@ import (
 	"github.com/viant/datly-studio/e2e/handlers"
 	"github.com/viant/datly-studio/internal/handlercontrol"
 	"github.com/viant/datly-studio/internal/namespaceaccess"
+	"github.com/viant/datly/application"
 	"github.com/viant/datly/mcp/server"
 	"github.com/viant/datly/runtime/registry"
 	release "github.com/viant/forge/backend/artifactrelease"
@@ -61,6 +62,24 @@ func TestLinkedHandlerPublications(t *testing.T) {
 	other.Namespace = "another"
 	_, err = s.discoverHandlers(ctx, []HandlerPackage{other})
 	require.ErrorIs(t, err, release.ErrInvalid)
+	var opened, closed atomic.Int32
+	s.config.NamespaceBuildExtensions = map[string]NamespaceBuildExtension{id: func(ctx context.Context, build *application.Build) error {
+		for _, component := range build.Components {
+			if component.Handler == nil || component.Component.Key.Scope != handlers.Package {
+				continue
+			}
+			opened.Add(1)
+			previous := build.Shutdown
+			build.Shutdown = func(ctx context.Context) error {
+				closed.Add(1)
+				if previous != nil {
+					return previous(ctx)
+				}
+				return nil
+			}
+		}
+		return nil
+	}}
 	s.config.CustomHandlers = map[string][]HandlerPackage{id: {pkg, bad, wrongPin}}
 	require.NoError(t, s.initComponentTools(ctx))
 	require.NoError(t, s.Reload(ctx, 0))
@@ -78,6 +97,8 @@ func TestLinkedHandlerPublications(t *testing.T) {
 	require.EqualValues(t, 1, rows[0].ServingRevision)
 	first := s.componentTools.active.handlers[req.Name]
 	require.NotNil(t, first)
+	require.EqualValues(t, 1, opened.Load())
+	require.Zero(t, closed.Load())
 	require.NoError(t, s.componentTools.active.AuthorizeCatalogTool(ctx, req.Name, "discover"))
 	allowed.Store(false)
 	require.ErrorIs(t, s.componentTools.active.AuthorizeCatalogTool(ctx, req.Name, "discover"), authz.ErrDenied)
@@ -116,6 +137,7 @@ func TestLinkedHandlerPublications(t *testing.T) {
 	req.Revision = 2
 	_, err = source.ManageHandlers(ctx, req)
 	require.ErrorContains(t, err, "bad candidate")
+	require.EqualValues(t, 1, closed.Load(), "failed candidate released exactly once")
 	req.Revision = 3
 	_, err = source.ManageHandlers(ctx, req)
 	require.ErrorIs(t, err, release.ErrConflict)
@@ -140,10 +162,13 @@ func TestLinkedHandlerPublications(t *testing.T) {
 	// The admitted call can finish and a new one cannot pin the retired handler.
 	_, _, e := first.manager.PinOwned(pinned)
 	require.NoError(t, e)
+	require.EqualValues(t, 1, closed.Load(), "admitted call still owns the retiring generation")
 	server.Release(pinned)
 	require.NoError(t, <-finished)
+	require.EqualValues(t, 2, closed.Load())
 	syncPeer()
 	require.Empty(t, second.componentTools.active.handlers)
+	require.Equal(t, opened.Load(), closed.Load(), "both peers retired their connections")
 	_, found = s.componentTools.active.Registry().ToolRegistry.Get(req.Name)
 	require.False(t, found)
 

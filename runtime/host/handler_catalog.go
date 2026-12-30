@@ -190,13 +190,10 @@ func (s *Service) prepareHandler(ctx context.Context, h *registeredHandlerRevisi
 			return nil, err
 		}
 		defer func() {
-			if err != nil && build.Shutdown != nil {
+			if err != nil && build != nil && build.Shutdown != nil {
 				err = errors.Join(err, build.Shutdown(context.WithoutCancel(ctx)))
 			}
 		}()
-		if err = h.verify(ctx, h.name, build.Components); err != nil {
-			return nil, fmt.Errorf("verify linked handler contracts: %w", err)
-		}
 		src := h.source
 		c, err := src.Resolve(src.LinkedInputType, src.LinkedOutputType)
 		if err != nil {
@@ -224,6 +221,23 @@ func (s *Service) prepareHandler(ctx context.Context, h *registeredHandlerRevisi
 			return nil, err
 		}
 		build.Components = append(build.Components, registered)
+		// Compose the pinned generation after the linked parent exists. The
+		// namespace owner can now bind its request-scoped providers. The
+		// extension owns cleanup on composition failure; subsequent failures
+		// are handled by this build's deferred shutdown.
+		build, err = s.extendNamespaceBuild(ctx, build)
+		if err != nil {
+			return nil, err
+		}
+		children := make([]*registry.RegisteredComponent, 0, len(build.Components))
+		for _, component := range build.Components {
+			if component != registered {
+				children = append(children, component)
+			}
+		}
+		if err = h.verify(ctx, h.name, children); err != nil {
+			return nil, fmt.Errorf("verify linked handler contracts: %w", err)
+		}
 		authorize := func(ctx context.Context, action string) error {
 			if err := s.authorizeNamespace(ctx); err != nil {
 				return err
