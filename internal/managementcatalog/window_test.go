@@ -25,8 +25,9 @@ func TestNamespaceWindowPortableContract(t *testing.T) {
 			// datasources, the workbench version-deletion datasource, and three
 			// warmup-schedule datasources (get, save, delete), plus the two
 			// namespace picker datasources used during connector creation.
-			// Five access reads and four revision management operations augment 279 definitions.
-			if len(definitions) != 288 || definitions[1].URI != "window://"+namespace+"/namespaces" {
+			// Five access reads and four revision operations augment 279 definitions.
+			// Reader exceptions add three SDK bindings and two local option lists.
+			if len(definitions) != 293 || definitions[1].URI != "window://"+namespace+"/namespaces" {
 				t.Fatalf("unexpected resource count: %d", len(definitions))
 			}
 			var envelope types.WindowResourceEnvelope

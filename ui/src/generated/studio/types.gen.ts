@@ -44,6 +44,13 @@ export type Input16E880B7E1336Bc65F022F03876990C2B5F1454881Ea2Bbd6C7292Cc1F91F5C
     toolName?: string;
 };
 
+export type Input176D65865787A43E3D3Cd0A067A2332D1E23A6Bb319B756D990C203896F15F71 = {
+    enabled?: boolean;
+    handler?: string;
+    toolPrefix?: string;
+    tools?: Input6B98B30Be5Ecb88D47F46C8124182F27C4008Bc4Bae90Fed8F48785C80C9F737;
+};
+
 export type Input18Be64Dee76Ccbb1B565145615D071Eb94Fd5Ef5E084Ad249271599E217706C8 = {
     id?: string;
     kind?: string;
@@ -119,12 +126,14 @@ export type Input35F4Ac8173F8Fa3Cb8E695D8Cb3D27E2B5F8D83887D73C82E65Fa26E9019D2F
 };
 
 export type Input36632603Cb8F9D8Ddbe5D431823Ba899C271A23F41Fc19386A348Df6E584261f = {
+    predicateExceptions?: Array<InputC0136Bc7078F77712398E9C25D8C30E7A6558106A51C38B7Ee942Bc54Ad87652> | null;
     predicatePackages?: Array<string> | null;
     requireInternalComponents?: boolean;
     requireSecurityPredicate?: boolean;
 };
 
 export type Input3964C20635E39005827A78B75Abbae678D1D425D5E3783Ee2Cd62983D7Fac49f = {
+    reporting?: Input176D65865787A43E3D3Cd0A067A2332D1E23A6Bb319B756D990C203896F15F71 | null;
     resourceLimits?: Input4Ca0E9F0D091Dcbb3Ede94D0E1764D347Bd31Ee37Ff82A8F6A07189A2Be8D2A7 | null;
     security?: InputCf9002B79D1Ab4212391Bf4B80D76E95E7Ec2624Efd732E6Dc68F882B06Fbc48 | null;
 };
@@ -159,6 +168,13 @@ export type Input43Bca7433Ca4Faefe025999B3Ee7B4F90Cbf25310Ba6C90D7Cc3D1F92246Bfc
     policies?: {
         [key: string]: Input5F347683Ef0D72C421F5A4C01Ad3Ad788D864B286Ee54473499Ecc7Aaacee182;
     } | null;
+};
+
+export type Input4657B2Efe890700Cb926Ee744127Ce27E5B9D1A3F73347D91994D19567F51783 = {
+    enabled?: boolean;
+    handler?: string;
+    toolPrefix?: string;
+    tools?: InputE695B2D9202496B53Fe668E89969C1E3Ffad28D2E70191715C6593F73E68C6D4;
 };
 
 export type Input4B2C38475D83Ff82029Ec4520D07B5Ec88C1409199C252Fc696E28282C52561f = {
@@ -278,6 +294,12 @@ export type Input6852A546610B3666465782Addfd94D4137A3222A1Fe550A71816B7Cbc70Fd23
     intervalSeconds?: number;
 };
 
+export type Input6B98B30Be5Ecb88D47F46C8124182F27C4008Bc4Bae90Fed8F48785C80C9F737 = {
+    describe?: string;
+    list?: string;
+    run?: string;
+};
+
 export type Input71F300E4492Dfb2E7896F28Bb40Eda0284261Da644Ef97B9256Cae2Ba1742Eee = {
     beforeId?: number;
     from?: string;
@@ -322,6 +344,7 @@ export type Input79C60632C9D0A82Ab62168E5Cc8Be9B94Cc7586C14Ac73884344Edf6Fb26Fb0
 };
 
 export type Input7A66C39Dafd8A15705386F4De0F51F2F2B10Bc8419B1Eea6C9A305204F51717d = {
+    reporting?: Input4657B2Efe890700Cb926Ee744127Ce27E5B9D1A3F73347D91994D19567F51783 | null;
     resourceLimits?: Input1B777106B81Fc7372Eef324B27Ad1358A564D313C8028Be821352473A362Fdfd | null;
     security?: Input36632603Cb8F9D8Ddbe5D431823Ba899C271A23F41Fc19386A348Df6E584261f | null;
 };
@@ -409,6 +432,12 @@ export type Input9D7023E73Cbba6B4604B174D02B09025C5E7F000Ff37Da44F8F1D02E48C0E4C
     kind?: string;
     tenant?: string;
     version?: string;
+};
+
+export type InputA066D410250478944E8Fff4864A15368C9046450660C282Efcae88E741A6De33 = {
+    componentId?: string;
+    sourceRevision?: number;
+    versionNo?: number;
 };
 
 export type InputA0D3076A206576E1Fb379Faacd83A9E5289796C14E710E1Fe21529Cfb0C35C21 = {
@@ -520,6 +549,12 @@ export type InputBe69A3E78Ead7826B6Cd099Ed06965F3618Cbab616Cefd4B7D7F3Ae5Da42F02
     path?: string;
 };
 
+export type InputC0136Bc7078F77712398E9C25D8C30E7A6558106A51C38B7Ee942Bc54Ad87652 = {
+    componentId?: string;
+    sourceRevision?: number;
+    versionNo?: number;
+};
+
 export type InputC49089732F06E8921B5A8F056112206F0708224770D7A14440Fb23D20D42Cf48 = {
     id?: string;
     kind?: string;
@@ -564,6 +599,7 @@ export type InputCe5005B864956Cbc2469Fc8D71A73Cc80F19Dd86C8340815B1Edae79273B876
 };
 
 export type InputCf9002B79D1Ab4212391Bf4B80D76E95E7Ec2624Efd732E6Dc68F882B06Fbc48 = {
+    predicateExceptions?: Array<InputA066D410250478944E8Fff4864A15368C9046450660C282Efcae88E741A6De33> | null;
     predicatePackages?: Array<string> | null;
     requireInternalComponents?: boolean;
     requireSecurityPredicate?: boolean;
@@ -629,6 +665,12 @@ export type InputE14Cc58C4Ee74D7747F498Bcbd7C71A8Cb3028Eda5782588B9C5299Ed0Cf9C3
     offset?: number;
     sql?: string;
     timeoutSeconds?: number | null;
+};
+
+export type InputE695B2D9202496B53Fe668E89969C1E3Ffad28D2E70191715C6593F73E68C6D4 = {
+    describe?: string;
+    list?: string;
+    run?: string;
 };
 
 export type InputEa8Cf0B60E82E17C8F2E6Bc2Ad35Fe0985Cc717838Bb65D7F9B56C81Bd0718Aa = {
@@ -1805,6 +1847,12 @@ export type Wire1E3Fdf8Fcb04453947F7D75766Cc316E3E09D18591Edbeef886727E071Fe5F28
     versionNo?: number;
 };
 
+export type Wire1Eecdb445C0Dced9C8F33B58Fb46D24Ed83427843D31161Efb4817Ad41306603 = {
+    componentId?: string;
+    sourceRevision?: number;
+    versionNo?: number;
+};
+
 export type Wire1F5F473Dc54Ed2F6C617275D578B2307A69146Cb2Ce69Ae058Bffe57F5C226B4 = {
     allowedRoles?: Array<string> | null;
     auditViewerRoles?: Array<string> | null;
@@ -2118,6 +2166,7 @@ export type Wire363B086D0A3385Aef883A6C101A25E628C10E16F40Db550F64380Ec9188A63F1
 };
 
 export type Wire3674Eb0Cddb7Df1Ddc9E4861011C1770Ed7115E4E8D98535Db4Bb24Fb3264Bce = {
+    reporting?: Wire444B503B5598Dfec8482C1867Cbedfb91225C7B874E1728B2E53Ee8Bf57847Fa | null;
     resourceLimits?: Wire7B62573Dc190309F5274F519B590107Fb85252Be4A55Fbd9Fb7Ed011Fc825841 | null;
     security?: Wire3Ae1Bf05288Bf4Ea8D62663E5D886A6A9B05C1660099C819A9979F1A2Fe362De | null;
 };
@@ -2162,6 +2211,7 @@ export type Wire3Aa247018499F407D544Ef56F7B69626Ced040Fe25Af781379C5B770F172E6Dd
 };
 
 export type Wire3Ae1Bf05288Bf4Ea8D62663E5D886A6A9B05C1660099C819A9979F1A2Fe362De = {
+    predicateExceptions?: Array<Wire925E7C27083939C1Dd17802844A37B1C09F17E1E6A14A9Fdfc525899Ecbbf692> | null;
     predicatePackages?: Array<string> | null;
     requireInternalComponents?: boolean;
     requireSecurityPredicate?: boolean;
@@ -2259,6 +2309,13 @@ export type Wire443Bbe5C4C72F351C9A66A106Cdb43706C944Ab1D042017Ad7A9092B72D13F21
 export type Wire443E7Fd9953Bff903Ca8E9D8E708C7C2Edf58Ac7F381395736A02D9Cea3D50F1 = {
     resource?: WireEb7B2634D1508669F7E5B30D66379Dfa7E55Bdd38Ca9Eaafb526530Bee3Fe4A1;
     revision?: number;
+};
+
+export type Wire444B503B5598Dfec8482C1867Cbedfb91225C7B874E1728B2E53Ee8Bf57847Fa = {
+    enabled?: boolean;
+    handler?: string;
+    toolPrefix?: string;
+    tools?: Wire6E918D847E4E7E334A7563A5219A1D8A1Ad3Acdac28758E6B0Ecb1D8F84Ce723;
 };
 
 export type Wire460Cf67195Fceed0E09647Cd2Eec9022848F4Fecb76Be30099431C098E162Bea = {
@@ -2497,6 +2554,7 @@ export type Wire600D937Dc650665C71Dcee068E69F041A08E39Bc9Bf53B63B7Ca96172A0A88Aa
 };
 
 export type Wire60650A6F04Edcea743087085A996Dbd0928E83E4Db2D4D201F65Feede3Ef338b = {
+    predicateExceptions?: Array<Wire1Eecdb445C0Dced9C8F33B58Fb46D24Ed83427843D31161Efb4817Ad41306603> | null;
     predicatePackages?: Array<string> | null;
     requireInternalComponents?: boolean;
     requireSecurityPredicate?: boolean;
@@ -2634,6 +2692,12 @@ export type Wire6E57275Ee6E6E1B65E583Eed6459Bd78D0642E1645C5D8207588A42C34B4171d
     resourceId?: string;
     resourcePath?: string;
     versionNo?: number;
+};
+
+export type Wire6E918D847E4E7E334A7563A5219A1D8A1Ad3Acdac28758E6B0Ecb1D8F84Ce723 = {
+    describe?: string;
+    list?: string;
+    run?: string;
 };
 
 export type Wire6Eb7Fc5381443Fd97876B99Edd185761Fb616Aa93F65106E8Bce0B948E4541Ea = {
@@ -3008,6 +3072,12 @@ export type Wire923Fe393829758A49477A04947Afbca35D7C7C9Dd0516E29Fffeac7678B90E3b
     skill?: Wire0Bbf066863381F769B39Ad78B59B8059Fb6550628396F1F8C25257Ce82E6874f | null;
 };
 
+export type Wire925E7C27083939C1Dd17802844A37B1C09F17E1E6A14A9Fdfc525899Ecbbf692 = {
+    componentId?: string;
+    sourceRevision?: number;
+    versionNo?: number;
+};
+
 export type Wire9354A215074630106Ae925B0323Dfe169D763D5B75Fe24202Ca25Bd2Fb36Ab21 = {
     context?: Wire2Bece1447E379F703B2F9Dfec5A0D5Fc346A7D1709Dd4A6882C60920A9Ef056f;
 };
@@ -3101,6 +3171,13 @@ export type Wire9C01Bf707962841Cbc5605469843177E10A3Ba674269Dbc69Bb1103B39Fe0C3d
     title?: string;
     typeName?: string;
     updatedAt?: string;
+};
+
+export type Wire9D6F851064Fbacd1Be02551551E2F6F62637F3E6805A2794Dc74Cb0Ab296C660 = {
+    enabled?: boolean;
+    handler?: string;
+    toolPrefix?: string;
+    tools?: WireF86B613A0157266Db32C6B6E586Dd65279623B586307F607903A862E97Fc032a;
 };
 
 export type Wire9D8264983Bf04Cffa36Aaebff7Ed30C4E0090D3061C007830E518F3633D58Fb8 = {
@@ -3425,6 +3502,7 @@ export type WireC802F2917B8E2A3792964F9Ec6387Ab7Aed5Bce5F6F459Ac36Ed90610Be10Ade
 };
 
 export type WireC9C3Daca338Ca35Bf3129E93E885Ea3B84975D95Cbde9B402Fe7Ef89E0Ac22Ca = {
+    reporting?: Wire9D6F851064Fbacd1Be02551551E2F6F62637F3E6805A2794Dc74Cb0Ab296C660 | null;
     resourceLimits?: WireF503Ec7A72F8C4F53C118Cb28E4Dae7Faa981637Cd10A0Fe3A878B7751Fcae6d | null;
     security?: Wire60650A6F04Edcea743087085A996Dbd0928E83E4Db2D4D201F65Feede3Ef338b | null;
 };
@@ -3432,6 +3510,7 @@ export type WireC9C3Daca338Ca35Bf3129E93E885Ea3B84975D95Cbde9B402Fe7Ef89E0Ac22Ca
 export type WireCbabe3D249420717Ddf7Cacea255701Eecac111C7027807683A4B2B34F50Cc88 = {
     canEdit?: boolean;
     etag?: number;
+    reportingManaged?: boolean;
     settings?: Wire3674Eb0Cddb7Df1Ddc9E4861011C1770Ed7115E4E8D98535Db4Bb24Fb3264Bce | null;
 };
 
@@ -3562,6 +3641,7 @@ export type WireD5Cefe1B3A17Afd7Fef5285814E696De9B1F5Aa8569887156Dc7690Bce5223C2
 export type WireD729664B640D3Eac7464086Bf0607Bf84C12Bf3A10Eca79F85D4Acaf3Cfa7836 = {
     canEdit?: boolean;
     etag?: number;
+    reportingManaged?: boolean;
     settings?: WireC9C3Daca338Ca35Bf3129E93E885Ea3B84975D95Cbde9B402Fe7Ef89E0Ac22Ca | null;
 };
 
@@ -3893,6 +3973,12 @@ export type WireF7E0E71Af22003B02F42054A48A7Fc20F287Eb50183D06B8E811C01Fad620893
     content?: string;
     files?: Array<Wire6479A7Da664C407F8F41F4Fdf1E70772Bbad9691Ef67E8050Ded752Fc88E802e> | null;
     title?: string;
+};
+
+export type WireF86B613A0157266Db32C6B6E586Dd65279623B586307F607903A862E97Fc032a = {
+    describe?: string;
+    list?: string;
+    run?: string;
 };
 
 export type WireF932A6D94Aac7D5320966Eccf3629Df536A5A1Bc23Efddc9Cefb59Aad8Af0675 = {

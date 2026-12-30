@@ -1180,6 +1180,9 @@ func (d Dynamic) loadDefinition(ctx context.Context, reportID string, versionNo 
 	if strings.TrimSpace(result.DQL) == "" {
 		result.DQL = row.AuthoredDql
 	}
+	if authoring {
+		result.Policy = result.Policy.ForReader(result.ReportID, result.VersionNo, result.SourceRevision)
+	}
 	requireSecurity := authoring && result.Policy.Security != nil && result.Policy.Security.RequireSecurityPredicate
 	var predicatePackages []string
 	if result.Policy.Security != nil {

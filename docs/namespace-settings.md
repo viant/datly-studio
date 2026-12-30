@@ -6,8 +6,8 @@ delete. `component_versions.resource_check_enabled` is the per-version opt-in.
 Existing component versions default to false. Apply the explicit MySQL or SQLite
 `027-namespace-settings` migration after layout 26; startup does not migrate stores.
 
-The `security` value contains `predicatePackages` and
-`requireSecurityPredicate`. Missing, null and empty package lists select no external handlers. Each
+The `security` value contains `predicatePackages`, `requireSecurityPredicate`,
+`requireInternalComponents` and optional `predicateExceptions`. Missing, null and empty package lists select no external handlers. Each
 external predicate package must be explicitly enabled by a namespace administrator. Paths must already be approved and
 linked into the executable. Namespace selection removes unselected predicate types
 while retaining codecs, dependency shapes and Studio's own authorization types.
@@ -25,7 +25,7 @@ Unknown or lower-bound byte estimates cannot satisfy an upper byte threshold.
 ## Native persistence
 
 `namespaces.settings_get` and `namespaces.settings_update` are authenticated native
-Datly components. Both require namespace visibility for reading and verified namespace-administrator permission for mutations.
+Datly components. Reads require namespace visibility. Administrators and assigned namespace managers can update settings.
 The update accepts the current namespace ETag and only the supplied setting groups.
 A generated PATCH graph updates the namespace token and settings together.
 Omitted groups survive ordinary namespace saves and DQL regeneration. Invalid
@@ -55,13 +55,39 @@ main DQL. Effective generated source takes precedence where present. Nil preserv
 ordinary behavior; an error rejects validation and execution/staging, including a
 compiled-artifact cache hit.
 
-When `requireSecurityPredicate` is true, Datly's compiled parameter metadata must
-contain a handler from the owning namespace's selected packages on a required
-input, or one explicitly applied when absent. An import alone does not satisfy
-this requirement. Component publication rechecks the current namespace policy
-before staging a generation. Exact component binding compilation applies the
-same check before release bundle/channel creation; cached compiled contracts are
-checked too. Other namespaces retain their own independent requirement flag.
+### Reader exceptions
+
+When `requireSecurityPredicate` is true, reader validation requires an explicitly
+marked authorization handler from a selected package on a required input or one
+applied when absent. A namespace manager or administrator may approve an exact
+reader revision that needs no row predicate, such as a shared calendar lookup.
+
+Under **Security and resource limits**, choose **Find readers**, select the
+reader, and optionally enter a version. **Review reader revision** reads the
+specified version or the latest version. Confirm the component ID, version and
+source revision, then choose **Add reader exception** and **Save limits and security**.
+Use **Remove selected exception** and save to withdraw the exception.
+
+The same list is available through `studio.sdk.namespaces.settings_get` and
+`studio.sdk.namespaces.settings_update`. Preserve the current security group,
+including other exceptions, and use its namespace ETag. Example list value
+
+```json
+[{"componentId":"calendar","versionNo":2,"sourceRevision":7}]
+```
+
+Each entry in `security.predicateExceptions` matches the stored reader identity
+in that namespace. Duplicate entries, wildcard IDs and nonpositive numbers are
+invalid. Use an empty list to clear all entries. The settings decoder indexes
+these triples. Reader validation uses one lookup against that policy snapshot
+without additional database reads. Edits advancing the source revision and
+clones require separate approval. A settings change takes effect at the next
+validation. Accepted releases retain their behavior until replaced or withdrawn.
+
+An exception waives only the required declaration. Existing predicates still
+execute. Internal exposure rules, package eligibility, resource limits and
+runtime authorization remain in force. Upgrade all hosts sharing the settings
+store before writing exceptions because earlier decoders reject unknown fields.
 
 The source hook remains optional and can additionally inspect actual application
 in effective SQL. Its input includes the namespace requirement and package

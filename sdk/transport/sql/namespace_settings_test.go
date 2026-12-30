@@ -239,3 +239,49 @@ func TestManagedReportingLockedOnSDK(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, value, after)
 }
+
+func TestReaderPredicateExceptionAdmission(t *testing.T) {
+	f := newImportFixture(t)
+	ctx := settingsAdminContext(t, f.ctx)
+	const pkg = "example.com/security/alpha"
+	catalog, err := predicatecatalog.New(predicatecatalog.Package{Path: pkg, Types: []reflect.Type{reflect.TypeFor[dynamicPredicateFixture]()}})
+	require.NoError(t, err)
+	f.transport.Predicates = catalog
+	v, err := f.client.Versions().Create(f.ctx, f.report.ID, sdk.CreateVersionInput{AuthoringMode: "dql", AuthoredDQL: "SELECT 1"})
+	require.NoError(t, err)
+	current, err := f.client.Namespaces().GetSettings(f.ctx, f.report.Namespace)
+	require.NoError(t, err)
+	key := settings.PredicateException{ComponentID: f.report.ID, VersionNo: v.VersionNo, SourceRevision: v.SourceRevision}
+	configure := func(entries ...settings.PredicateException) {
+		t.Helper()
+		input := sdk.UpdateNamespaceSettingsInput{ETag: current.ETag, Settings: settings.Namespace{Security: &settings.Security{RequireSecurityPredicate: true, PredicatePackages: []string{pkg}, PredicateExceptions: entries}}}
+		_, err := f.client.Namespaces().UpdateSettings(f.ctx, f.report.Namespace, input)
+		require.True(t, namespaceCode(err, sdk.ErrorForbidden))
+		current, err = f.client.Namespaces().UpdateSettings(ctx, f.report.Namespace, input)
+		require.NoError(t, err)
+		require.Equal(t, entries, current.Settings.Security.PredicateExceptions)
+		_, err = f.client.Namespaces().UpdateSettings(ctx, f.report.Namespace, input)
+		require.True(t, namespaceCode(err, sdk.ErrorConflict))
+	}
+	validate := func(rev int64, want bool) {
+		t.Helper()
+		check, err := f.client.Versions().Validate(f.ctx, f.report.ID, v.VersionNo, rev)
+		require.NoError(t, err)
+		require.Equal(t, want, check.Valid, string(check.Version.CompileDiagnostics))
+		if !want {
+			require.Contains(t, string(check.Version.CompileDiagnostics), "namespace_security_predicate_required")
+		}
+	}
+	configure()
+	validate(v.SourceRevision, false)
+	configure(key)
+	validate(v.SourceRevision, true)
+	validate(v.SourceRevision, true)
+	configure()
+	validate(v.SourceRevision, false)
+	configure(key)
+	edited, err := f.client.Versions().Apply(f.ctx, f.report.ID, v.VersionNo, sdk.EditCommand{Kind: "set_resource_check", ExpectedSourceRevision: v.SourceRevision, Payload: json.RawMessage(`{"resourceCheckEnabled":true}`)})
+	require.NoError(t, err)
+	require.Greater(t, edited.Version.SourceRevision, v.SourceRevision)
+	validate(edited.Version.SourceRevision, false)
+}

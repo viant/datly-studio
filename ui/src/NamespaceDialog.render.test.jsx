@@ -128,3 +128,31 @@ test('Deployment-managed reporting remains read-only',async()=>{
  expect(input.readOnly||input.disabled).toBe(true);
  expect(api.fetchMCPDataSource.mock.calls.some(([s])=>s.backend.method==='studio.sdk.namespaces.settings_update')).toBe(false);
 });
+
+test('a manager can review and replace an exact reader exception without changing other security settings',async()=>{
+ const user=userEvent.setup(),saved={...original,namespaceId:'b'.repeat(64)};
+ const security={predicatePackages:['example.org/acl'],requireSecurityPredicate:true,requireInternalComponents:true,
+  predicateExceptions:[{componentId:'old',versionNo:3,sourceRevision:2}]};
+ const api=mount({saved,settings:{etag:7,canEdit:true,settings:{security}}});
+ const ordinary=api.fetchMCPDataSource.getMockImplementation();
+ api.fetchMCPDataSource.mockImplementation(async(source,input)=>{
+  const method=source.backend.method;
+  if(method==='studio.sdk.components.list')return {items:[{namespace:saved.name,id:'cities',slug:'city',title:'Cities'}]};
+  if(method==='studio.sdk.versions.list')return {items:[{reportId:'cities',versionNo:4,sourceRevision:8}]};
+  return ordinary(source,input);
+ });
+ const click=async name=>user.click(await screen.findByRole('button',{name,exact:true}));
+ await click('Security and resource limits');
+ await click('Remove selected exception');
+ expect(screen.queryByRole('button',{name:'Add reader exception'})).toBeNull();
+ await click('Find readers');
+ await click('Review reader revision');
+ const summary=await screen.findByLabelText('Only this revision can validate without an authorization predicate');
+ expect(summary.value).toBe('cities · v4 · source 8');
+ await click('Add reader exception');
+ await click('Save limits and security');
+ const payload=method=>api.fetchMCPDataSource.mock.calls.find(([source])=>source.backend.method==='studio.sdk.'+method)?.[1];
+ expect(payload('components.list')).toMatchObject({namespaceId:saved.namespaceId,namespace:saved.name,limit:25});
+ expect(payload('versions.list')).toMatchObject({namespaceId:saved.namespaceId,reportId:'cities',input:{limit:1}});
+ await waitFor(()=>expect(payload('namespaces.settings_update')).toMatchObject({name:saved.name,input:{etag:7,settings:{security:{...security,predicateExceptions:[{componentId:'cities',versionNo:4,sourceRevision:8}]}}}}));
+});

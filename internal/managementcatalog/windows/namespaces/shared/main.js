@@ -16,6 +16,19 @@
  const defaultHandler='github.com/viant/datly-studio/runtime/reporting.DefaultHandler';
  const toolNames=form=>[form.reportList||'list_reports',form.reportDescribe||'describe_report',form.reportRun||'run_report'].map(name=>form.reportPrefix&&!name.startsWith(form.reportPrefix)?form.reportPrefix+name:name);
  const set=(dataField,value)=>draft().setFormField({item:{dataField},value});
+ const policyForm=()=>{
+  const form=draft().getFormData();
+  if(!form.canEdit||!form.namespaceId)throw new Error('Select a namespace you can manage.');
+  return form;
+ };
+ const exceptionLabel=row=>row.componentId+' · v'+row.versionNo+' · source '+row.sourceRevision;
+ const showExceptions=entries=>{
+  const rows=entries.map(entry=>({id:exceptionLabel(entry),label:exceptionLabel(entry)}));
+  ds('namespace_approved').setCollection(rows);
+  set('predicateExceptions',entries);
+  set('approvedReader',rows[0]?.id||'');
+  set('hasExceptions',rows.length>0);
+ };
  const reportPreview=()=>{const form=draft().getFormData();set('reportNames',toolNames(form).join(' · '));};
  return {
   reportPreview,
@@ -64,14 +77,53 @@
    const row=ds('namespaces').peekSelection()?.selected;if(!row)throw new Error('Select a namespace.');if(row.canManage===false)throw new Error('This namespace is read-only.');
    const result=record(await call('settings_get',{name:row.name})),security=result.settings?.security,limits=result.settings?.resourceLimits||{};
    draft().setFormData({values:{...row,etag:result.etag,canEdit:result.canEdit===true,predicatePackageRows:(security?.predicatePackages||[]).map(packagePath=>({packagePath})),requireSecurityPredicate:security?.requireSecurityPredicate===true,requireInternalComponents:security?.requireInternalComponents===true,maxBytesProcessed:limits.maxBytesProcessed??'',maxReferencedTables:limits.maxReferencedTables??'',maxReturnedRows:limits.maxReturnedRows??'',outcome:''}});
+   ds('namespace_reader_options').setCollection([]);
+   showExceptions(security?.predicateExceptions||[]);
    context.handlers.window.openDialog({context:context.Context('namespace_draft'),execution:{args:['namespace-policies']}});
   }),
-  removeNamespaceSecurity:()=>run(async()=>{const form=draft().getFormData();if(form.canEdit!==true)throw new Error('Namespace administrator role is required.');const result=record(await call('settings_update',{name:form.name,input:{etag:form.etag,removeKeys:['security'],settings:{}}}));draft().setFormData({values:{...form,etag:result.etag,predicatePackageRows:[],requireSecurityPredicate:false,requireInternalComponents:false,outcome:'Security settings removed.'}});await refresh();}),
+  findPolicyReaders:()=>run(async()=>{
+   const form=policyForm();
+   set('hasReaderOptions',false);set('readerId','');set('readerVersion','');set('reviewedReader',null);set('readerSummary','');
+   ds('namespace_reader_options').setCollection([]);
+   const page=record(await call('reader_search',{namespaceId:form.namespaceId,namespace:form.name,status:'active',query:(form.readerSearch||'').trim(),limit:25}));
+   const readers=(page.items||[]).filter(r=>r.namespace===form.name).map(r=>({id:r.id,label:r.title+' ('+r.slug+')'}));
+   ds('namespace_reader_options').setCollection(readers);
+   set('hasReaderOptions',readers.length>0);set('readerId',readers[0]?.id||'');
+   set('outcome',readers.length===25?'Showing 25 readers. Narrow the search to see other matches.':readers.length?'':'No readers found.');
+  }),
+  clearReaderReview:()=>{set('reviewedReader',null);set('readerSummary','');},
+  reviewPolicyReader:()=>run(async()=>{
+   const form=policyForm(),reportId=form.readerId;
+   if(!reportId)throw new Error('Find and select a reader first.');
+   set('reviewedReader',null);set('readerSummary','');
+   const versionNo=Number(form.readerVersion);
+   if(form.readerVersion && (!Number.isSafeInteger(versionNo)||versionNo<1))throw new Error('Enter a positive version number or leave it blank for the latest version.');
+   const scope={namespaceId:form.namespaceId,reportId};
+   const v=versionNo?record(await call('reader_get',{...scope,versionNo})):record(await call('reader_latest',{...scope,input:{limit:1,offset:0}})).items?.[0];
+   if(!v||v.reportId!==reportId||!Number.isSafeInteger(v.sourceRevision)||v.sourceRevision<1||!Number.isSafeInteger(v.versionNo)||v.versionNo<1||(versionNo&&v.versionNo!==versionNo))throw new Error('Reader revision unavailable.');
+   const current=policyForm();
+   if(current.namespaceId!==form.namespaceId||current.readerId!==reportId||current.readerVersion!==form.readerVersion)return;
+   const entry={componentId:reportId,versionNo:v.versionNo,sourceRevision:v.sourceRevision};
+   if(form.predicateExceptions.some(row=>exceptionLabel(row)===exceptionLabel(entry)))throw new Error('This revision is already approved.');
+   set('reviewedReader',entry);set('readerSummary',exceptionLabel(entry));set('outcome','');
+  }),
+  addReaderException:()=>run(async()=>{
+   const form=policyForm(),entry=form.reviewedReader;
+   if(!entry||entry.componentId!==form.readerId)throw new Error('Review the reader revision first.');
+   showExceptions([entry,...form.predicateExceptions]);
+   set('reviewedReader',null);set('readerSummary','');set('outcome','Save limits and security to apply this exception.');
+  }),
+  removeReaderException:()=>run(async()=>{
+   const form=policyForm();
+   showExceptions(form.predicateExceptions.filter(row=>exceptionLabel(row)!==form.approvedReader));
+   set('outcome','Save limits and security to remove the exception.');
+  }),
+  removeNamespaceSecurity:()=>run(async()=>{const form=draft().getFormData();if(form.canEdit!==true)throw new Error('Namespace administrator role is required.');const result=record(await call('settings_update',{name:form.name,input:{etag:form.etag,removeKeys:['security'],settings:{}}}));draft().setFormData({values:{...form,etag:result.etag,predicatePackageRows:[],requireSecurityPredicate:false,requireInternalComponents:false,outcome:'Security settings removed.'}});showExceptions([]);set('reviewedReader',null);set('readerSummary','');await refresh();}),
   removeNamespaceResourceLimits:()=>run(async()=>{const form=draft().getFormData();if(form.canEdit!==true)throw new Error('Namespace administrator role is required.');const result=record(await call('settings_update',{name:form.name,input:{etag:form.etag,removeKeys:['resourceLimits'],settings:{}}}));draft().setFormData({values:{...form,etag:result.etag,maxBytesProcessed:'',maxReferencedTables:'',maxReturnedRows:'',outcome:'Resource limits removed.'}});await refresh();}),
   saveNamespacePolicies:()=>run(async()=>{
    const form=draft().getFormData();if(form.canEdit!==true)throw new Error('Namespace settings require the namespace administrator role.');
    const threshold=(value,label)=>{if(value==null||value==='')return undefined;const number=Number(value);if(!Number.isSafeInteger(number)||number<0)throw new Error(label+' must be a nonnegative whole number.');return number;};
-   const settings={security:{predicatePackages:[...new Set((form.predicatePackageRows||[]).map(row=>{const value=String(row?.packagePath||'').trim();if(!value)throw new Error('Enter a package path or remove its empty row.');return value;}))],requireSecurityPredicate:Boolean(form.requireSecurityPredicate),requireInternalComponents:Boolean(form.requireInternalComponents)},resourceLimits:{maxBytesProcessed:threshold(form.maxBytesProcessed,'Bytes processed'),maxReferencedTables:threshold(form.maxReferencedTables,'Referenced tables'),maxReturnedRows:threshold(form.maxReturnedRows,'Returned rows')}};
+   const settings={security:{predicateExceptions:form.predicateExceptions||[],predicatePackages:[...new Set((form.predicatePackageRows||[]).map(row=>{const value=String(row?.packagePath||'').trim();if(!value)throw new Error('Enter a package path or remove its empty row.');return value;}))],requireSecurityPredicate:Boolean(form.requireSecurityPredicate),requireInternalComponents:Boolean(form.requireInternalComponents)},resourceLimits:{maxBytesProcessed:threshold(form.maxBytesProcessed,'Bytes processed'),maxReferencedTables:threshold(form.maxReferencedTables,'Referenced tables'),maxReturnedRows:threshold(form.maxReturnedRows,'Returned rows')}};
    await call('settings_update',{name:form.name,input:{etag:form.etag,settings}});await refresh();
   }),
   saveNamespace:()=>run(async()=>{

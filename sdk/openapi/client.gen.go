@@ -60,6 +60,14 @@ type Input16e880b7e1336bc65f022f03876990c2b5f1454881ea2bbd6c7292cc1f91f5c7 struc
 	ToolName    *string `json:"toolName,omitempty"`
 }
 
+// Input176d65865787a43e3d3cd0a067a2332d1e23a6bb319b756d990c203896f15f71 defines model for Input_176d65865787a43e3d3cd0a067a2332d1e23a6bb319b756d990c203896f15f71.
+type Input176d65865787a43e3d3cd0a067a2332d1e23a6bb319b756d990c203896f15f71 struct {
+	Enabled    *bool                                                                  `json:"enabled,omitempty"`
+	Handler    *string                                                                `json:"handler,omitempty"`
+	ToolPrefix *string                                                                `json:"toolPrefix,omitempty"`
+	Tools      *Input6b98b30be5ecb88d47f46c8124182f27c4008bc4bae90fed8f48785c80c9f737 `json:"tools,omitempty"`
+}
+
 // Input18be64dee76ccbb1b565145615d071eb94fd5ef5e084ad249271599e217706c8 defines model for Input_18be64dee76ccbb1b565145615d071eb94fd5ef5e084ad249271599e217706c8.
 type Input18be64dee76ccbb1b565145615d071eb94fd5ef5e084ad249271599e217706c8 struct {
 	Id      *string `json:"id,omitempty"`
@@ -143,15 +151,25 @@ type Input35f4ac8173f8fa3cb8e695d8cb3d27e2b5f8d83887d73c82e65fa26e9019d2f5 struc
 
 // Input36632603cb8f9d8ddbe5d431823ba899c271a23f41fc19386a348df6e584261f defines model for Input_36632603cb8f9d8ddbe5d431823ba899c271a23f41fc19386a348df6e584261f.
 type Input36632603cb8f9d8ddbe5d431823ba899c271a23f41fc19386a348df6e584261f struct {
-	PredicatePackages         *[]string `json:"predicatePackages,omitempty"`
-	RequireInternalComponents *bool     `json:"requireInternalComponents,omitempty"`
-	RequireSecurityPredicate  *bool     `json:"requireSecurityPredicate,omitempty"`
+	PredicateExceptions       *[]InputC0136bc7078f77712398e9c25d8c30e7a6558106a51c38b7ee942bc54ad87652 `json:"predicateExceptions,omitempty"`
+	PredicatePackages         *[]string                                                                `json:"predicatePackages,omitempty"`
+	RequireInternalComponents *bool                                                                    `json:"requireInternalComponents,omitempty"`
+	RequireSecurityPredicate  *bool                                                                    `json:"requireSecurityPredicate,omitempty"`
 }
 
 // Input3964c20635e39005827a78b75abbae678d1d425d5e3783ee2cd62983d7fac49f defines model for Input_3964c20635e39005827a78b75abbae678d1d425d5e3783ee2cd62983d7fac49f.
 type Input3964c20635e39005827a78b75abbae678d1d425d5e3783ee2cd62983d7fac49f struct {
+	Reporting      *Input3964c20635e39005827a78b75abbae678d1d425d5e3783ee2cd62983d7fac49f_Reporting      `json:"reporting,omitempty"`
 	ResourceLimits *Input3964c20635e39005827a78b75abbae678d1d425d5e3783ee2cd62983d7fac49f_ResourceLimits `json:"resourceLimits,omitempty"`
 	Security       *Input3964c20635e39005827a78b75abbae678d1d425d5e3783ee2cd62983d7fac49f_Security       `json:"security,omitempty"`
+}
+
+// Input3964c20635e39005827a78b75abbae678d1d425d5e3783ee2cd62983d7fac49fReporting1 defines model for Input3964c20635e39005827a78b75abbae678d1d425d5e3783ee2cd62983d7fac49f.Reporting.1.
+type Input3964c20635e39005827a78b75abbae678d1d425d5e3783ee2cd62983d7fac49fReporting1 = map[string]interface{}
+
+// Input3964c20635e39005827a78b75abbae678d1d425d5e3783ee2cd62983d7fac49f_Reporting defines model for Input3964c20635e39005827a78b75abbae678d1d425d5e3783ee2cd62983d7fac49f.Reporting.
+type Input3964c20635e39005827a78b75abbae678d1d425d5e3783ee2cd62983d7fac49f_Reporting struct {
+	union json.RawMessage
 }
 
 // Input3964c20635e39005827a78b75abbae678d1d425d5e3783ee2cd62983d7fac49fResourceLimits1 defines model for Input3964c20635e39005827a78b75abbae678d1d425d5e3783ee2cd62983d7fac49f.ResourceLimits.1.
@@ -211,6 +229,14 @@ type Input43bca7433ca4faefe025999b3ee7b4f90cbf25310ba6c90d7cc3d1f92246bfce struc
 	Archived    *bool                                                                             `json:"archived,omitempty"`
 	DisplayName *string                                                                           `json:"displayName,omitempty"`
 	Policies    *map[string]Input5f347683ef0d72c421f5a4c01ad3ad788d864b286ee54473499ecc7aaacee182 `json:"policies,omitempty"`
+}
+
+// Input4657b2efe890700cb926ee744127ce27e5b9d1a3f73347d91994d19567f51783 defines model for Input_4657b2efe890700cb926ee744127ce27e5b9d1a3f73347d91994d19567f51783.
+type Input4657b2efe890700cb926ee744127ce27e5b9d1a3f73347d91994d19567f51783 struct {
+	Enabled    *bool                                                                  `json:"enabled,omitempty"`
+	Handler    *string                                                                `json:"handler,omitempty"`
+	ToolPrefix *string                                                                `json:"toolPrefix,omitempty"`
+	Tools      *InputE695b2d9202496b53fe668e89969c1e3ffad28d2e70191715c6593f73e68c6d4 `json:"tools,omitempty"`
 }
 
 // Input4b2c38475d83ff82029ec4520d07b5ec88c1409199c252fc696e28282c52561f defines model for Input_4b2c38475d83ff82029ec4520d07b5ec88c1409199c252fc696e28282c52561f.
@@ -375,6 +401,13 @@ type Input6852a546610b3666465782addfd94d4137a3222a1fe550a71816b7cbc70fd233 struc
 	IntervalSeconds  *int64     `json:"intervalSeconds,omitempty"`
 }
 
+// Input6b98b30be5ecb88d47f46c8124182f27c4008bc4bae90fed8f48785c80c9f737 defines model for Input_6b98b30be5ecb88d47f46c8124182f27c4008bc4bae90fed8f48785c80c9f737.
+type Input6b98b30be5ecb88d47f46c8124182f27c4008bc4bae90fed8f48785c80c9f737 struct {
+	Describe *string `json:"describe,omitempty"`
+	List     *string `json:"list,omitempty"`
+	Run      *string `json:"run,omitempty"`
+}
+
 // Input71f300e4492dfb2e7896f28bb40eda0284261da644ef97b9256cae2ba1742eee defines model for Input_71f300e4492dfb2e7896f28bb40eda0284261da644ef97b9256cae2ba1742eee.
 type Input71f300e4492dfb2e7896f28bb40eda0284261da644ef97b9256cae2ba1742eee struct {
 	BeforeId    *int64  `json:"beforeId,omitempty"`
@@ -424,8 +457,17 @@ type Input79c60632c9d0a82ab62168e5cc8be9b94cc7586c14ac73884344edf6fb26fb00 struc
 
 // Input7a66c39dafd8a15705386f4de0f51f2f2b10bc8419b1eea6c9a305204f51717d defines model for Input_7a66c39dafd8a15705386f4de0f51f2f2b10bc8419b1eea6c9a305204f51717d.
 type Input7a66c39dafd8a15705386f4de0f51f2f2b10bc8419b1eea6c9a305204f51717d struct {
+	Reporting      *Input7a66c39dafd8a15705386f4de0f51f2f2b10bc8419b1eea6c9a305204f51717d_Reporting      `json:"reporting,omitempty"`
 	ResourceLimits *Input7a66c39dafd8a15705386f4de0f51f2f2b10bc8419b1eea6c9a305204f51717d_ResourceLimits `json:"resourceLimits,omitempty"`
 	Security       *Input7a66c39dafd8a15705386f4de0f51f2f2b10bc8419b1eea6c9a305204f51717d_Security       `json:"security,omitempty"`
+}
+
+// Input7a66c39dafd8a15705386f4de0f51f2f2b10bc8419b1eea6c9a305204f51717dReporting1 defines model for Input7a66c39dafd8a15705386f4de0f51f2f2b10bc8419b1eea6c9a305204f51717d.Reporting.1.
+type Input7a66c39dafd8a15705386f4de0f51f2f2b10bc8419b1eea6c9a305204f51717dReporting1 = map[string]interface{}
+
+// Input7a66c39dafd8a15705386f4de0f51f2f2b10bc8419b1eea6c9a305204f51717d_Reporting defines model for Input7a66c39dafd8a15705386f4de0f51f2f2b10bc8419b1eea6c9a305204f51717d.Reporting.
+type Input7a66c39dafd8a15705386f4de0f51f2f2b10bc8419b1eea6c9a305204f51717d_Reporting struct {
+	union json.RawMessage
 }
 
 // Input7a66c39dafd8a15705386f4de0f51f2f2b10bc8419b1eea6c9a305204f51717dResourceLimits1 defines model for Input7a66c39dafd8a15705386f4de0f51f2f2b10bc8419b1eea6c9a305204f51717d.ResourceLimits.1.
@@ -561,6 +603,13 @@ type Input9d7023e73cbba6b4604b174d02b09025c5e7f000ff37da44f8f1d02e48c0e4ca struc
 	Kind    *string `json:"kind,omitempty"`
 	Tenant  *string `json:"tenant,omitempty"`
 	Version *string `json:"version,omitempty"`
+}
+
+// InputA066d410250478944e8fff4864a15368c9046450660c282efcae88e741a6de33 defines model for Input_a066d410250478944e8fff4864a15368c9046450660c282efcae88e741a6de33.
+type InputA066d410250478944e8fff4864a15368c9046450660c282efcae88e741a6de33 struct {
+	ComponentId    *string `json:"componentId,omitempty"`
+	SourceRevision *int64  `json:"sourceRevision,omitempty"`
+	VersionNo      *int64  `json:"versionNo,omitempty"`
 }
 
 // InputA0d3076a206576e1fb379faacd83a9e5289796c14e710e1fe21529cfb0c35c21 defines model for Input_a0d3076a206576e1fb379faacd83a9e5289796c14e710e1fe21529cfb0c35c21.
@@ -710,6 +759,13 @@ type InputBe69a3e78ead7826b6cd099ed06965f3618cbab616cefd4b7d7f3ae5da42f02b struc
 	Path     *string `json:"path,omitempty"`
 }
 
+// InputC0136bc7078f77712398e9c25d8c30e7a6558106a51c38b7ee942bc54ad87652 defines model for Input_c0136bc7078f77712398e9c25d8c30e7a6558106a51c38b7ee942bc54ad87652.
+type InputC0136bc7078f77712398e9c25d8c30e7a6558106a51c38b7ee942bc54ad87652 struct {
+	ComponentId    *string `json:"componentId,omitempty"`
+	SourceRevision *int64  `json:"sourceRevision,omitempty"`
+	VersionNo      *int64  `json:"versionNo,omitempty"`
+}
+
 // InputC49089732f06e8921b5a8f056112206f0708224770d7a14440fb23d20d42cf48 defines model for Input_c49089732f06e8921b5a8f056112206f0708224770d7a14440fb23d20d42cf48.
 type InputC49089732f06e8921b5a8f056112206f0708224770d7a14440fb23d20d42cf48 struct {
 	Id      *string `json:"id,omitempty"`
@@ -760,9 +816,10 @@ type InputCe5005b864956cbc2469fc8d71a73cc80f19dd86c8340815b1edae79273b8769 struc
 
 // InputCf9002b79d1ab4212391bf4b80d76e95e7ec2624efd732e6dc68f882b06fbc48 defines model for Input_cf9002b79d1ab4212391bf4b80d76e95e7ec2624efd732e6dc68f882b06fbc48.
 type InputCf9002b79d1ab4212391bf4b80d76e95e7ec2624efd732e6dc68f882b06fbc48 struct {
-	PredicatePackages         *[]string `json:"predicatePackages,omitempty"`
-	RequireInternalComponents *bool     `json:"requireInternalComponents,omitempty"`
-	RequireSecurityPredicate  *bool     `json:"requireSecurityPredicate,omitempty"`
+	PredicateExceptions       *[]InputA066d410250478944e8fff4864a15368c9046450660c282efcae88e741a6de33 `json:"predicateExceptions,omitempty"`
+	PredicatePackages         *[]string                                                                `json:"predicatePackages,omitempty"`
+	RequireInternalComponents *bool                                                                    `json:"requireInternalComponents,omitempty"`
+	RequireSecurityPredicate  *bool                                                                    `json:"requireSecurityPredicate,omitempty"`
 }
 
 // InputD13baaa98e1e58d154b95568037ffe8fe73e5a0dfa3d93b7f97d31535e8a8b10 defines model for Input_d13baaa98e1e58d154b95568037ffe8fe73e5a0dfa3d93b7f97d31535e8a8b10.
@@ -841,6 +898,13 @@ type InputE14cc58c4ee74d7747f498bcbd7c71a8cb3028eda5782588b9c5299ed0cf9c37 struc
 	Offset         *int64  `json:"offset,omitempty"`
 	Sql            *string `json:"sql,omitempty"`
 	TimeoutSeconds *int64  `json:"timeoutSeconds,omitempty"`
+}
+
+// InputE695b2d9202496b53fe668e89969c1e3ffad28d2e70191715c6593f73e68c6d4 defines model for Input_e695b2d9202496b53fe668e89969c1e3ffad28d2e70191715c6593f73e68c6d4.
+type InputE695b2d9202496b53fe668e89969c1e3ffad28d2e70191715c6593f73e68c6d4 struct {
+	Describe *string `json:"describe,omitempty"`
+	List     *string `json:"list,omitempty"`
+	Run      *string `json:"run,omitempty"`
 }
 
 // InputEa8cf0b60e82e17c8f2e6bc2ad35fe0985cc717838bb65d7f9b56c81bd0718aa defines model for Input_ea8cf0b60e82e17c8f2e6bc2ad35fe0985cc717838bb65d7f9b56c81bd0718aa.
@@ -2390,6 +2454,13 @@ type Wire1e3fdf8fcb04453947f7d75766cc316e3e09d18591edbeef886727e071fe5f28 struct
 	VersionNo            *int64      `json:"versionNo,omitempty"`
 }
 
+// Wire1eecdb445c0dced9c8f33b58fb46d24ed83427843d31161efb4817ad41306603 defines model for Wire_1eecdb445c0dced9c8f33b58fb46d24ed83427843d31161efb4817ad41306603.
+type Wire1eecdb445c0dced9c8f33b58fb46d24ed83427843d31161efb4817ad41306603 struct {
+	ComponentId    *string `json:"componentId,omitempty"`
+	SourceRevision *int64  `json:"sourceRevision,omitempty"`
+	VersionNo      *int64  `json:"versionNo,omitempty"`
+}
+
 // Wire1f5f473dc54ed2f6c617275d578b2307a69146cb2ce69ae058bffe57f5c226b4 defines model for Wire_1f5f473dc54ed2f6c617275d578b2307a69146cb2ce69ae058bffe57f5c226b4.
 type Wire1f5f473dc54ed2f6c617275d578b2307a69146cb2ce69ae058bffe57f5c226b4 struct {
 	AllowedRoles     *[]string  `json:"allowedRoles,omitempty"`
@@ -2802,8 +2873,17 @@ type Wire363b086d0a3385aef883a6c101a25e628c10e16f40db550f64380ec9188a63f1 struct
 
 // Wire3674eb0cddb7df1ddc9e4861011c1770ed7115e4e8d98535db4bb24fb3264bce defines model for Wire_3674eb0cddb7df1ddc9e4861011c1770ed7115e4e8d98535db4bb24fb3264bce.
 type Wire3674eb0cddb7df1ddc9e4861011c1770ed7115e4e8d98535db4bb24fb3264bce struct {
+	Reporting      *Wire3674eb0cddb7df1ddc9e4861011c1770ed7115e4e8d98535db4bb24fb3264bce_Reporting      `json:"reporting,omitempty"`
 	ResourceLimits *Wire3674eb0cddb7df1ddc9e4861011c1770ed7115e4e8d98535db4bb24fb3264bce_ResourceLimits `json:"resourceLimits,omitempty"`
 	Security       *Wire3674eb0cddb7df1ddc9e4861011c1770ed7115e4e8d98535db4bb24fb3264bce_Security       `json:"security,omitempty"`
+}
+
+// Wire3674eb0cddb7df1ddc9e4861011c1770ed7115e4e8d98535db4bb24fb3264bceReporting1 defines model for Wire3674eb0cddb7df1ddc9e4861011c1770ed7115e4e8d98535db4bb24fb3264bce.Reporting.1.
+type Wire3674eb0cddb7df1ddc9e4861011c1770ed7115e4e8d98535db4bb24fb3264bceReporting1 = map[string]interface{}
+
+// Wire3674eb0cddb7df1ddc9e4861011c1770ed7115e4e8d98535db4bb24fb3264bce_Reporting defines model for Wire3674eb0cddb7df1ddc9e4861011c1770ed7115e4e8d98535db4bb24fb3264bce.Reporting.
+type Wire3674eb0cddb7df1ddc9e4861011c1770ed7115e4e8d98535db4bb24fb3264bce_Reporting struct {
+	union json.RawMessage
 }
 
 // Wire3674eb0cddb7df1ddc9e4861011c1770ed7115e4e8d98535db4bb24fb3264bceResourceLimits1 defines model for Wire3674eb0cddb7df1ddc9e4861011c1770ed7115e4e8d98535db4bb24fb3264bce.ResourceLimits.1.
@@ -2874,9 +2954,10 @@ type Wire3aa247018499f407d544ef56f7b69626ced040fe25af781379c5b770f172e6dd struct
 
 // Wire3ae1bf05288bf4ea8d62663e5d886a6a9b05c1660099c819a9979f1a2fe362de defines model for Wire_3ae1bf05288bf4ea8d62663e5d886a6a9b05c1660099c819a9979f1a2fe362de.
 type Wire3ae1bf05288bf4ea8d62663e5d886a6a9b05c1660099c819a9979f1a2fe362de struct {
-	PredicatePackages         *[]string `json:"predicatePackages,omitempty"`
-	RequireInternalComponents *bool     `json:"requireInternalComponents,omitempty"`
-	RequireSecurityPredicate  *bool     `json:"requireSecurityPredicate,omitempty"`
+	PredicateExceptions       *[]Wire925e7c27083939c1dd17802844a37b1c09f17e1e6a14a9fdfc525899ecbbf692 `json:"predicateExceptions,omitempty"`
+	PredicatePackages         *[]string                                                               `json:"predicatePackages,omitempty"`
+	RequireInternalComponents *bool                                                                   `json:"requireInternalComponents,omitempty"`
+	RequireSecurityPredicate  *bool                                                                   `json:"requireSecurityPredicate,omitempty"`
 }
 
 // Wire3b57d303fc4270172c8dc3dcc384045b957738421bfa4726d93f6529707bb684 defines model for Wire_3b57d303fc4270172c8dc3dcc384045b957738421bfa4726d93f6529707bb684.
@@ -3022,6 +3103,14 @@ type Wire443bbe5c4c72f351c9a66a106cdb43706c944ab1d042017ad7a9092b72d13f21 struct
 type Wire443e7fd9953bff903ca8e9d8e708c7c2edf58ac7f381395736a02d9cea3d50f1 struct {
 	Resource *WireEb7b2634d1508669f7e5b30d66379dfa7e55bdd38ca9eaafb526530bee3fe4a1 `json:"resource,omitempty"`
 	Revision *int64                                                                `json:"revision,omitempty"`
+}
+
+// Wire444b503b5598dfec8482c1867cbedfb91225c7b874e1728b2e53ee8bf57847fa defines model for Wire_444b503b5598dfec8482c1867cbedfb91225c7b874e1728b2e53ee8bf57847fa.
+type Wire444b503b5598dfec8482c1867cbedfb91225c7b874e1728b2e53ee8bf57847fa struct {
+	Enabled    *bool                                                                 `json:"enabled,omitempty"`
+	Handler    *string                                                               `json:"handler,omitempty"`
+	ToolPrefix *string                                                               `json:"toolPrefix,omitempty"`
+	Tools      *Wire6e918d847e4e7e334a7563a5219a1d8a1ad3acdac28758e6b0ecb1d8f84ce723 `json:"tools,omitempty"`
 }
 
 // Wire460cf67195fceed0e09647cd2eec9022848f4fecb76be30099431c098e162bea defines model for Wire_460cf67195fceed0e09647cd2eec9022848f4fecb76be30099431c098e162bea.
@@ -3358,9 +3447,10 @@ type Wire600d937dc650665c71dcee068e69f041a08e39bc9bf53b63b7ca96172a0a88aa struct
 
 // Wire60650a6f04edcea743087085a996dbd0928e83e4db2d4d201f65feede3ef338b defines model for Wire_60650a6f04edcea743087085a996dbd0928e83e4db2d4d201f65feede3ef338b.
 type Wire60650a6f04edcea743087085a996dbd0928e83e4db2d4d201f65feede3ef338b struct {
-	PredicatePackages         *[]string `json:"predicatePackages,omitempty"`
-	RequireInternalComponents *bool     `json:"requireInternalComponents,omitempty"`
-	RequireSecurityPredicate  *bool     `json:"requireSecurityPredicate,omitempty"`
+	PredicateExceptions       *[]Wire1eecdb445c0dced9c8f33b58fb46d24ed83427843d31161efb4817ad41306603 `json:"predicateExceptions,omitempty"`
+	PredicatePackages         *[]string                                                               `json:"predicatePackages,omitempty"`
+	RequireInternalComponents *bool                                                                   `json:"requireInternalComponents,omitempty"`
+	RequireSecurityPredicate  *bool                                                                   `json:"requireSecurityPredicate,omitempty"`
 }
 
 // Wire60bda844ac8065e6e072cef8ca0c3a6f4ee6ad55108ee3b860d23ad284da68ac defines model for Wire_60bda844ac8065e6e072cef8ca0c3a6f4ee6ad55108ee3b860d23ad284da68ac.
@@ -3526,6 +3616,13 @@ type Wire6e57275ee6e6e1b65e583eed6459bd78d0642e1645c5d8207588a42c34b4171d struct
 	ResourceId             *string `json:"resourceId,omitempty"`
 	ResourcePath           *string `json:"resourcePath,omitempty"`
 	VersionNo              *int64  `json:"versionNo,omitempty"`
+}
+
+// Wire6e918d847e4e7e334a7563a5219a1d8a1ad3acdac28758e6b0ecb1d8f84ce723 defines model for Wire_6e918d847e4e7e334a7563a5219a1d8a1ad3acdac28758e6b0ecb1d8f84ce723.
+type Wire6e918d847e4e7e334a7563a5219a1d8a1ad3acdac28758e6b0ecb1d8f84ce723 struct {
+	Describe *string `json:"describe,omitempty"`
+	List     *string `json:"list,omitempty"`
+	Run      *string `json:"run,omitempty"`
 }
 
 // Wire6eb7fc5381443fd97876b99edd185761fb616aa93f65106e8bce0b948e4541ea defines model for Wire_6eb7fc5381443fd97876b99edd185761fb616aa93f65106e8bce0b948e4541ea.
@@ -4096,6 +4193,13 @@ type Wire923fe393829758a49477a04947afbca35d7c7c9dd0516e29fffeac7678b90e3b_Skill 
 	union json.RawMessage
 }
 
+// Wire925e7c27083939c1dd17802844a37b1c09f17e1e6a14a9fdfc525899ecbbf692 defines model for Wire_925e7c27083939c1dd17802844a37b1c09f17e1e6a14a9fdfc525899ecbbf692.
+type Wire925e7c27083939c1dd17802844a37b1c09f17e1e6a14a9fdfc525899ecbbf692 struct {
+	ComponentId    *string `json:"componentId,omitempty"`
+	SourceRevision *int64  `json:"sourceRevision,omitempty"`
+	VersionNo      *int64  `json:"versionNo,omitempty"`
+}
+
 // Wire9354a215074630106ae925b0323dfe169d763d5b75fe24202ca25bd2fb36ab21 defines model for Wire_9354a215074630106ae925b0323dfe169d763d5b75fe24202ca25bd2fb36ab21.
 type Wire9354a215074630106ae925b0323dfe169d763d5b75fe24202ca25bd2fb36ab21 struct {
 	Context *Wire2bece1447e379f703b2f9dfec5a0d5fc346a7d1709dd4a6882c60920a9ef056f `json:"context,omitempty"`
@@ -4214,6 +4318,14 @@ type Wire9c01bf707962841cbc5605469843177e10a3ba674269dbc69bb1103b39fe0c3d struct
 	Title       *string    `json:"title,omitempty"`
 	TypeName    *string    `json:"typeName,omitempty"`
 	UpdatedAt   *time.Time `json:"updatedAt,omitempty"`
+}
+
+// Wire9d6f851064fbacd1be02551551e2f6f62637f3e6805a2794dc74cb0ab296c660 defines model for Wire_9d6f851064fbacd1be02551551e2f6f62637f3e6805a2794dc74cb0ab296c660.
+type Wire9d6f851064fbacd1be02551551e2f6f62637f3e6805a2794dc74cb0ab296c660 struct {
+	Enabled    *bool                                                                 `json:"enabled,omitempty"`
+	Handler    *string                                                               `json:"handler,omitempty"`
+	ToolPrefix *string                                                               `json:"toolPrefix,omitempty"`
+	Tools      *WireF86b613a0157266db32c6b6e586dd65279623b586307f607903a862e97fc032a `json:"tools,omitempty"`
 }
 
 // Wire9d8264983bf04cffa36aaebff7ed30c4e0090d3061c007830e518f3633d58fb8 defines model for Wire_9d8264983bf04cffa36aaebff7ed30c4e0090d3061c007830e518f3633d58fb8.
@@ -4687,8 +4799,17 @@ type WireC802f2917b8e2a3792964f9ec6387ab7aed5bce5f6f459ac36ed90610be10ade struct
 
 // WireC9c3daca338ca35bf3129e93e885ea3b84975d95cbde9b402fe7ef89e0ac22ca defines model for Wire_c9c3daca338ca35bf3129e93e885ea3b84975d95cbde9b402fe7ef89e0ac22ca.
 type WireC9c3daca338ca35bf3129e93e885ea3b84975d95cbde9b402fe7ef89e0ac22ca struct {
+	Reporting      *WireC9c3daca338ca35bf3129e93e885ea3b84975d95cbde9b402fe7ef89e0ac22ca_Reporting      `json:"reporting,omitempty"`
 	ResourceLimits *WireC9c3daca338ca35bf3129e93e885ea3b84975d95cbde9b402fe7ef89e0ac22ca_ResourceLimits `json:"resourceLimits,omitempty"`
 	Security       *WireC9c3daca338ca35bf3129e93e885ea3b84975d95cbde9b402fe7ef89e0ac22ca_Security       `json:"security,omitempty"`
+}
+
+// WireC9c3daca338ca35bf3129e93e885ea3b84975d95cbde9b402fe7ef89e0ac22caReporting1 defines model for WireC9c3daca338ca35bf3129e93e885ea3b84975d95cbde9b402fe7ef89e0ac22ca.Reporting.1.
+type WireC9c3daca338ca35bf3129e93e885ea3b84975d95cbde9b402fe7ef89e0ac22caReporting1 = map[string]interface{}
+
+// WireC9c3daca338ca35bf3129e93e885ea3b84975d95cbde9b402fe7ef89e0ac22ca_Reporting defines model for WireC9c3daca338ca35bf3129e93e885ea3b84975d95cbde9b402fe7ef89e0ac22ca.Reporting.
+type WireC9c3daca338ca35bf3129e93e885ea3b84975d95cbde9b402fe7ef89e0ac22ca_Reporting struct {
+	union json.RawMessage
 }
 
 // WireC9c3daca338ca35bf3129e93e885ea3b84975d95cbde9b402fe7ef89e0ac22caResourceLimits1 defines model for WireC9c3daca338ca35bf3129e93e885ea3b84975d95cbde9b402fe7ef89e0ac22ca.ResourceLimits.1.
@@ -4709,9 +4830,10 @@ type WireC9c3daca338ca35bf3129e93e885ea3b84975d95cbde9b402fe7ef89e0ac22ca_Securi
 
 // WireCbabe3d249420717ddf7cacea255701eecac111c7027807683a4b2b34f50cc88 defines model for Wire_cbabe3d249420717ddf7cacea255701eecac111c7027807683a4b2b34f50cc88.
 type WireCbabe3d249420717ddf7cacea255701eecac111c7027807683a4b2b34f50cc88 struct {
-	CanEdit  *bool                                                                          `json:"canEdit,omitempty"`
-	Etag     *int64                                                                         `json:"etag,omitempty"`
-	Settings *WireCbabe3d249420717ddf7cacea255701eecac111c7027807683a4b2b34f50cc88_Settings `json:"settings,omitempty"`
+	CanEdit          *bool                                                                          `json:"canEdit,omitempty"`
+	Etag             *int64                                                                         `json:"etag,omitempty"`
+	ReportingManaged *bool                                                                          `json:"reportingManaged,omitempty"`
+	Settings         *WireCbabe3d249420717ddf7cacea255701eecac111c7027807683a4b2b34f50cc88_Settings `json:"settings,omitempty"`
 }
 
 // WireCbabe3d249420717ddf7cacea255701eecac111c7027807683a4b2b34f50cc88Settings1 defines model for WireCbabe3d249420717ddf7cacea255701eecac111c7027807683a4b2b34f50cc88.Settings.1.
@@ -4907,9 +5029,10 @@ type WireD5cefe1b3a17afd7fef5285814e696de9b1f5aa8569887156dc7690bce5223c2 struct
 
 // WireD729664b640d3eac7464086bf0607bf84c12bf3a10eca79f85d4acaf3cfa7836 defines model for Wire_d729664b640d3eac7464086bf0607bf84c12bf3a10eca79f85d4acaf3cfa7836.
 type WireD729664b640d3eac7464086bf0607bf84c12bf3a10eca79f85d4acaf3cfa7836 struct {
-	CanEdit  *bool                                                                          `json:"canEdit,omitempty"`
-	Etag     *int64                                                                         `json:"etag,omitempty"`
-	Settings *WireD729664b640d3eac7464086bf0607bf84c12bf3a10eca79f85d4acaf3cfa7836_Settings `json:"settings,omitempty"`
+	CanEdit          *bool                                                                          `json:"canEdit,omitempty"`
+	Etag             *int64                                                                         `json:"etag,omitempty"`
+	ReportingManaged *bool                                                                          `json:"reportingManaged,omitempty"`
+	Settings         *WireD729664b640d3eac7464086bf0607bf84c12bf3a10eca79f85d4acaf3cfa7836_Settings `json:"settings,omitempty"`
 }
 
 // WireD729664b640d3eac7464086bf0607bf84c12bf3a10eca79f85d4acaf3cfa7836Settings1 defines model for WireD729664b640d3eac7464086bf0607bf84c12bf3a10eca79f85d4acaf3cfa7836.Settings.1.
@@ -5327,6 +5450,13 @@ type WireF7e0e71af22003b02f42054a48a7fc20f287eb50183d06b8e811c01fad620893 struct
 	Content *string                                                                 `json:"content,omitempty"`
 	Files   *[]Wire6479a7da664c407f8f41f4fdf1e70772bbad9691ef67e8050ded752fc88e802e `json:"files,omitempty"`
 	Title   *string                                                                 `json:"title,omitempty"`
+}
+
+// WireF86b613a0157266db32c6b6e586dd65279623b586307f607903a862e97fc032a defines model for Wire_f86b613a0157266db32c6b6e586dd65279623b586307f607903a862e97fc032a.
+type WireF86b613a0157266db32c6b6e586dd65279623b586307f607903a862e97fc032a struct {
+	Describe *string `json:"describe,omitempty"`
+	List     *string `json:"list,omitempty"`
+	Run      *string `json:"run,omitempty"`
 }
 
 // WireF932a6d94aac7d5320966eccf3629df536a5a1bc23efddc9cefb59aad8af0675 defines model for Wire_f932a6d94aac7d5320966eccf3629df536a5a1bc23efddc9cefb59aad8af0675.
@@ -6625,6 +6755,68 @@ type POSTv1studiosdkversionsWarmupScheduleGetJSONRequestBody POSTv1studiosdkvers
 // POSTv1studiosdkversionsWarmupScheduleSaveJSONRequestBody defines body for POSTv1studiosdkversionsWarmupScheduleSave for application/json ContentType.
 type POSTv1studiosdkversionsWarmupScheduleSaveJSONRequestBody POSTv1studiosdkversionsWarmupScheduleSaveJSONBody
 
+// AsInput176d65865787a43e3d3cd0a067a2332d1e23a6bb319b756d990c203896f15f71 returns the union data inside the Input3964c20635e39005827a78b75abbae678d1d425d5e3783ee2cd62983d7fac49f_Reporting as a Input176d65865787a43e3d3cd0a067a2332d1e23a6bb319b756d990c203896f15f71
+func (t Input3964c20635e39005827a78b75abbae678d1d425d5e3783ee2cd62983d7fac49f_Reporting) AsInput176d65865787a43e3d3cd0a067a2332d1e23a6bb319b756d990c203896f15f71() (Input176d65865787a43e3d3cd0a067a2332d1e23a6bb319b756d990c203896f15f71, error) {
+	var body Input176d65865787a43e3d3cd0a067a2332d1e23a6bb319b756d990c203896f15f71
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromInput176d65865787a43e3d3cd0a067a2332d1e23a6bb319b756d990c203896f15f71 overwrites any union data inside the Input3964c20635e39005827a78b75abbae678d1d425d5e3783ee2cd62983d7fac49f_Reporting as the provided Input176d65865787a43e3d3cd0a067a2332d1e23a6bb319b756d990c203896f15f71
+func (t *Input3964c20635e39005827a78b75abbae678d1d425d5e3783ee2cd62983d7fac49f_Reporting) FromInput176d65865787a43e3d3cd0a067a2332d1e23a6bb319b756d990c203896f15f71(v Input176d65865787a43e3d3cd0a067a2332d1e23a6bb319b756d990c203896f15f71) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeInput176d65865787a43e3d3cd0a067a2332d1e23a6bb319b756d990c203896f15f71 performs a merge with any union data inside the Input3964c20635e39005827a78b75abbae678d1d425d5e3783ee2cd62983d7fac49f_Reporting, using the provided Input176d65865787a43e3d3cd0a067a2332d1e23a6bb319b756d990c203896f15f71
+func (t *Input3964c20635e39005827a78b75abbae678d1d425d5e3783ee2cd62983d7fac49f_Reporting) MergeInput176d65865787a43e3d3cd0a067a2332d1e23a6bb319b756d990c203896f15f71(v Input176d65865787a43e3d3cd0a067a2332d1e23a6bb319b756d990c203896f15f71) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsInput3964c20635e39005827a78b75abbae678d1d425d5e3783ee2cd62983d7fac49fReporting1 returns the union data inside the Input3964c20635e39005827a78b75abbae678d1d425d5e3783ee2cd62983d7fac49f_Reporting as a Input3964c20635e39005827a78b75abbae678d1d425d5e3783ee2cd62983d7fac49fReporting1
+func (t Input3964c20635e39005827a78b75abbae678d1d425d5e3783ee2cd62983d7fac49f_Reporting) AsInput3964c20635e39005827a78b75abbae678d1d425d5e3783ee2cd62983d7fac49fReporting1() (Input3964c20635e39005827a78b75abbae678d1d425d5e3783ee2cd62983d7fac49fReporting1, error) {
+	var body Input3964c20635e39005827a78b75abbae678d1d425d5e3783ee2cd62983d7fac49fReporting1
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromInput3964c20635e39005827a78b75abbae678d1d425d5e3783ee2cd62983d7fac49fReporting1 overwrites any union data inside the Input3964c20635e39005827a78b75abbae678d1d425d5e3783ee2cd62983d7fac49f_Reporting as the provided Input3964c20635e39005827a78b75abbae678d1d425d5e3783ee2cd62983d7fac49fReporting1
+func (t *Input3964c20635e39005827a78b75abbae678d1d425d5e3783ee2cd62983d7fac49f_Reporting) FromInput3964c20635e39005827a78b75abbae678d1d425d5e3783ee2cd62983d7fac49fReporting1(v Input3964c20635e39005827a78b75abbae678d1d425d5e3783ee2cd62983d7fac49fReporting1) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeInput3964c20635e39005827a78b75abbae678d1d425d5e3783ee2cd62983d7fac49fReporting1 performs a merge with any union data inside the Input3964c20635e39005827a78b75abbae678d1d425d5e3783ee2cd62983d7fac49f_Reporting, using the provided Input3964c20635e39005827a78b75abbae678d1d425d5e3783ee2cd62983d7fac49fReporting1
+func (t *Input3964c20635e39005827a78b75abbae678d1d425d5e3783ee2cd62983d7fac49f_Reporting) MergeInput3964c20635e39005827a78b75abbae678d1d425d5e3783ee2cd62983d7fac49fReporting1(v Input3964c20635e39005827a78b75abbae678d1d425d5e3783ee2cd62983d7fac49fReporting1) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+func (t Input3964c20635e39005827a78b75abbae678d1d425d5e3783ee2cd62983d7fac49f_Reporting) MarshalJSON() ([]byte, error) {
+	b, err := t.union.MarshalJSON()
+	return b, err
+}
+
+func (t *Input3964c20635e39005827a78b75abbae678d1d425d5e3783ee2cd62983d7fac49f_Reporting) UnmarshalJSON(b []byte) error {
+	err := t.union.UnmarshalJSON(b)
+	return err
+}
+
 // AsInput4ca0e9f0d091dcbb3ede94d0e1764d347bd31ee37ff82a8f6a07189a2be8d2a7 returns the union data inside the Input3964c20635e39005827a78b75abbae678d1d425d5e3783ee2cd62983d7fac49f_ResourceLimits as a Input4ca0e9f0d091dcbb3ede94d0e1764d347bd31ee37ff82a8f6a07189a2be8d2a7
 func (t Input3964c20635e39005827a78b75abbae678d1d425d5e3783ee2cd62983d7fac49f_ResourceLimits) AsInput4ca0e9f0d091dcbb3ede94d0e1764d347bd31ee37ff82a8f6a07189a2be8d2a7() (Input4ca0e9f0d091dcbb3ede94d0e1764d347bd31ee37ff82a8f6a07189a2be8d2a7, error) {
 	var body Input4ca0e9f0d091dcbb3ede94d0e1764d347bd31ee37ff82a8f6a07189a2be8d2a7
@@ -7055,6 +7247,68 @@ func (t Input5f347683ef0d72c421f5a4c01ad3ad788d864b286ee54473499ecc7aaacee182_Ru
 }
 
 func (t *Input5f347683ef0d72c421f5a4c01ad3ad788d864b286ee54473499ecc7aaacee182_Rule) UnmarshalJSON(b []byte) error {
+	err := t.union.UnmarshalJSON(b)
+	return err
+}
+
+// AsInput4657b2efe890700cb926ee744127ce27e5b9d1a3f73347d91994d19567f51783 returns the union data inside the Input7a66c39dafd8a15705386f4de0f51f2f2b10bc8419b1eea6c9a305204f51717d_Reporting as a Input4657b2efe890700cb926ee744127ce27e5b9d1a3f73347d91994d19567f51783
+func (t Input7a66c39dafd8a15705386f4de0f51f2f2b10bc8419b1eea6c9a305204f51717d_Reporting) AsInput4657b2efe890700cb926ee744127ce27e5b9d1a3f73347d91994d19567f51783() (Input4657b2efe890700cb926ee744127ce27e5b9d1a3f73347d91994d19567f51783, error) {
+	var body Input4657b2efe890700cb926ee744127ce27e5b9d1a3f73347d91994d19567f51783
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromInput4657b2efe890700cb926ee744127ce27e5b9d1a3f73347d91994d19567f51783 overwrites any union data inside the Input7a66c39dafd8a15705386f4de0f51f2f2b10bc8419b1eea6c9a305204f51717d_Reporting as the provided Input4657b2efe890700cb926ee744127ce27e5b9d1a3f73347d91994d19567f51783
+func (t *Input7a66c39dafd8a15705386f4de0f51f2f2b10bc8419b1eea6c9a305204f51717d_Reporting) FromInput4657b2efe890700cb926ee744127ce27e5b9d1a3f73347d91994d19567f51783(v Input4657b2efe890700cb926ee744127ce27e5b9d1a3f73347d91994d19567f51783) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeInput4657b2efe890700cb926ee744127ce27e5b9d1a3f73347d91994d19567f51783 performs a merge with any union data inside the Input7a66c39dafd8a15705386f4de0f51f2f2b10bc8419b1eea6c9a305204f51717d_Reporting, using the provided Input4657b2efe890700cb926ee744127ce27e5b9d1a3f73347d91994d19567f51783
+func (t *Input7a66c39dafd8a15705386f4de0f51f2f2b10bc8419b1eea6c9a305204f51717d_Reporting) MergeInput4657b2efe890700cb926ee744127ce27e5b9d1a3f73347d91994d19567f51783(v Input4657b2efe890700cb926ee744127ce27e5b9d1a3f73347d91994d19567f51783) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsInput7a66c39dafd8a15705386f4de0f51f2f2b10bc8419b1eea6c9a305204f51717dReporting1 returns the union data inside the Input7a66c39dafd8a15705386f4de0f51f2f2b10bc8419b1eea6c9a305204f51717d_Reporting as a Input7a66c39dafd8a15705386f4de0f51f2f2b10bc8419b1eea6c9a305204f51717dReporting1
+func (t Input7a66c39dafd8a15705386f4de0f51f2f2b10bc8419b1eea6c9a305204f51717d_Reporting) AsInput7a66c39dafd8a15705386f4de0f51f2f2b10bc8419b1eea6c9a305204f51717dReporting1() (Input7a66c39dafd8a15705386f4de0f51f2f2b10bc8419b1eea6c9a305204f51717dReporting1, error) {
+	var body Input7a66c39dafd8a15705386f4de0f51f2f2b10bc8419b1eea6c9a305204f51717dReporting1
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromInput7a66c39dafd8a15705386f4de0f51f2f2b10bc8419b1eea6c9a305204f51717dReporting1 overwrites any union data inside the Input7a66c39dafd8a15705386f4de0f51f2f2b10bc8419b1eea6c9a305204f51717d_Reporting as the provided Input7a66c39dafd8a15705386f4de0f51f2f2b10bc8419b1eea6c9a305204f51717dReporting1
+func (t *Input7a66c39dafd8a15705386f4de0f51f2f2b10bc8419b1eea6c9a305204f51717d_Reporting) FromInput7a66c39dafd8a15705386f4de0f51f2f2b10bc8419b1eea6c9a305204f51717dReporting1(v Input7a66c39dafd8a15705386f4de0f51f2f2b10bc8419b1eea6c9a305204f51717dReporting1) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeInput7a66c39dafd8a15705386f4de0f51f2f2b10bc8419b1eea6c9a305204f51717dReporting1 performs a merge with any union data inside the Input7a66c39dafd8a15705386f4de0f51f2f2b10bc8419b1eea6c9a305204f51717d_Reporting, using the provided Input7a66c39dafd8a15705386f4de0f51f2f2b10bc8419b1eea6c9a305204f51717dReporting1
+func (t *Input7a66c39dafd8a15705386f4de0f51f2f2b10bc8419b1eea6c9a305204f51717d_Reporting) MergeInput7a66c39dafd8a15705386f4de0f51f2f2b10bc8419b1eea6c9a305204f51717dReporting1(v Input7a66c39dafd8a15705386f4de0f51f2f2b10bc8419b1eea6c9a305204f51717dReporting1) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+func (t Input7a66c39dafd8a15705386f4de0f51f2f2b10bc8419b1eea6c9a305204f51717d_Reporting) MarshalJSON() ([]byte, error) {
+	b, err := t.union.MarshalJSON()
+	return b, err
+}
+
+func (t *Input7a66c39dafd8a15705386f4de0f51f2f2b10bc8419b1eea6c9a305204f51717d_Reporting) UnmarshalJSON(b []byte) error {
 	err := t.union.UnmarshalJSON(b)
 	return err
 }
@@ -10279,6 +10533,68 @@ func (t Wire34bf0e88b3a420c7ebd2b96f24f5cb26490558416af1d276ad0e58ea91aac052_Ite
 }
 
 func (t *Wire34bf0e88b3a420c7ebd2b96f24f5cb26490558416af1d276ad0e58ea91aac052_Items_Item) UnmarshalJSON(b []byte) error {
+	err := t.union.UnmarshalJSON(b)
+	return err
+}
+
+// AsWire444b503b5598dfec8482c1867cbedfb91225c7b874e1728b2e53ee8bf57847fa returns the union data inside the Wire3674eb0cddb7df1ddc9e4861011c1770ed7115e4e8d98535db4bb24fb3264bce_Reporting as a Wire444b503b5598dfec8482c1867cbedfb91225c7b874e1728b2e53ee8bf57847fa
+func (t Wire3674eb0cddb7df1ddc9e4861011c1770ed7115e4e8d98535db4bb24fb3264bce_Reporting) AsWire444b503b5598dfec8482c1867cbedfb91225c7b874e1728b2e53ee8bf57847fa() (Wire444b503b5598dfec8482c1867cbedfb91225c7b874e1728b2e53ee8bf57847fa, error) {
+	var body Wire444b503b5598dfec8482c1867cbedfb91225c7b874e1728b2e53ee8bf57847fa
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromWire444b503b5598dfec8482c1867cbedfb91225c7b874e1728b2e53ee8bf57847fa overwrites any union data inside the Wire3674eb0cddb7df1ddc9e4861011c1770ed7115e4e8d98535db4bb24fb3264bce_Reporting as the provided Wire444b503b5598dfec8482c1867cbedfb91225c7b874e1728b2e53ee8bf57847fa
+func (t *Wire3674eb0cddb7df1ddc9e4861011c1770ed7115e4e8d98535db4bb24fb3264bce_Reporting) FromWire444b503b5598dfec8482c1867cbedfb91225c7b874e1728b2e53ee8bf57847fa(v Wire444b503b5598dfec8482c1867cbedfb91225c7b874e1728b2e53ee8bf57847fa) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeWire444b503b5598dfec8482c1867cbedfb91225c7b874e1728b2e53ee8bf57847fa performs a merge with any union data inside the Wire3674eb0cddb7df1ddc9e4861011c1770ed7115e4e8d98535db4bb24fb3264bce_Reporting, using the provided Wire444b503b5598dfec8482c1867cbedfb91225c7b874e1728b2e53ee8bf57847fa
+func (t *Wire3674eb0cddb7df1ddc9e4861011c1770ed7115e4e8d98535db4bb24fb3264bce_Reporting) MergeWire444b503b5598dfec8482c1867cbedfb91225c7b874e1728b2e53ee8bf57847fa(v Wire444b503b5598dfec8482c1867cbedfb91225c7b874e1728b2e53ee8bf57847fa) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsWire3674eb0cddb7df1ddc9e4861011c1770ed7115e4e8d98535db4bb24fb3264bceReporting1 returns the union data inside the Wire3674eb0cddb7df1ddc9e4861011c1770ed7115e4e8d98535db4bb24fb3264bce_Reporting as a Wire3674eb0cddb7df1ddc9e4861011c1770ed7115e4e8d98535db4bb24fb3264bceReporting1
+func (t Wire3674eb0cddb7df1ddc9e4861011c1770ed7115e4e8d98535db4bb24fb3264bce_Reporting) AsWire3674eb0cddb7df1ddc9e4861011c1770ed7115e4e8d98535db4bb24fb3264bceReporting1() (Wire3674eb0cddb7df1ddc9e4861011c1770ed7115e4e8d98535db4bb24fb3264bceReporting1, error) {
+	var body Wire3674eb0cddb7df1ddc9e4861011c1770ed7115e4e8d98535db4bb24fb3264bceReporting1
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromWire3674eb0cddb7df1ddc9e4861011c1770ed7115e4e8d98535db4bb24fb3264bceReporting1 overwrites any union data inside the Wire3674eb0cddb7df1ddc9e4861011c1770ed7115e4e8d98535db4bb24fb3264bce_Reporting as the provided Wire3674eb0cddb7df1ddc9e4861011c1770ed7115e4e8d98535db4bb24fb3264bceReporting1
+func (t *Wire3674eb0cddb7df1ddc9e4861011c1770ed7115e4e8d98535db4bb24fb3264bce_Reporting) FromWire3674eb0cddb7df1ddc9e4861011c1770ed7115e4e8d98535db4bb24fb3264bceReporting1(v Wire3674eb0cddb7df1ddc9e4861011c1770ed7115e4e8d98535db4bb24fb3264bceReporting1) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeWire3674eb0cddb7df1ddc9e4861011c1770ed7115e4e8d98535db4bb24fb3264bceReporting1 performs a merge with any union data inside the Wire3674eb0cddb7df1ddc9e4861011c1770ed7115e4e8d98535db4bb24fb3264bce_Reporting, using the provided Wire3674eb0cddb7df1ddc9e4861011c1770ed7115e4e8d98535db4bb24fb3264bceReporting1
+func (t *Wire3674eb0cddb7df1ddc9e4861011c1770ed7115e4e8d98535db4bb24fb3264bce_Reporting) MergeWire3674eb0cddb7df1ddc9e4861011c1770ed7115e4e8d98535db4bb24fb3264bceReporting1(v Wire3674eb0cddb7df1ddc9e4861011c1770ed7115e4e8d98535db4bb24fb3264bceReporting1) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+func (t Wire3674eb0cddb7df1ddc9e4861011c1770ed7115e4e8d98535db4bb24fb3264bce_Reporting) MarshalJSON() ([]byte, error) {
+	b, err := t.union.MarshalJSON()
+	return b, err
+}
+
+func (t *Wire3674eb0cddb7df1ddc9e4861011c1770ed7115e4e8d98535db4bb24fb3264bce_Reporting) UnmarshalJSON(b []byte) error {
 	err := t.union.UnmarshalJSON(b)
 	return err
 }
@@ -13937,6 +14253,68 @@ func (t WireC4facae1d7de805700fd614d7869128040212f41ac67951ed63113923ea516c1_Ent
 }
 
 func (t *WireC4facae1d7de805700fd614d7869128040212f41ac67951ed63113923ea516c1_Entity) UnmarshalJSON(b []byte) error {
+	err := t.union.UnmarshalJSON(b)
+	return err
+}
+
+// AsWire9d6f851064fbacd1be02551551e2f6f62637f3e6805a2794dc74cb0ab296c660 returns the union data inside the WireC9c3daca338ca35bf3129e93e885ea3b84975d95cbde9b402fe7ef89e0ac22ca_Reporting as a Wire9d6f851064fbacd1be02551551e2f6f62637f3e6805a2794dc74cb0ab296c660
+func (t WireC9c3daca338ca35bf3129e93e885ea3b84975d95cbde9b402fe7ef89e0ac22ca_Reporting) AsWire9d6f851064fbacd1be02551551e2f6f62637f3e6805a2794dc74cb0ab296c660() (Wire9d6f851064fbacd1be02551551e2f6f62637f3e6805a2794dc74cb0ab296c660, error) {
+	var body Wire9d6f851064fbacd1be02551551e2f6f62637f3e6805a2794dc74cb0ab296c660
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromWire9d6f851064fbacd1be02551551e2f6f62637f3e6805a2794dc74cb0ab296c660 overwrites any union data inside the WireC9c3daca338ca35bf3129e93e885ea3b84975d95cbde9b402fe7ef89e0ac22ca_Reporting as the provided Wire9d6f851064fbacd1be02551551e2f6f62637f3e6805a2794dc74cb0ab296c660
+func (t *WireC9c3daca338ca35bf3129e93e885ea3b84975d95cbde9b402fe7ef89e0ac22ca_Reporting) FromWire9d6f851064fbacd1be02551551e2f6f62637f3e6805a2794dc74cb0ab296c660(v Wire9d6f851064fbacd1be02551551e2f6f62637f3e6805a2794dc74cb0ab296c660) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeWire9d6f851064fbacd1be02551551e2f6f62637f3e6805a2794dc74cb0ab296c660 performs a merge with any union data inside the WireC9c3daca338ca35bf3129e93e885ea3b84975d95cbde9b402fe7ef89e0ac22ca_Reporting, using the provided Wire9d6f851064fbacd1be02551551e2f6f62637f3e6805a2794dc74cb0ab296c660
+func (t *WireC9c3daca338ca35bf3129e93e885ea3b84975d95cbde9b402fe7ef89e0ac22ca_Reporting) MergeWire9d6f851064fbacd1be02551551e2f6f62637f3e6805a2794dc74cb0ab296c660(v Wire9d6f851064fbacd1be02551551e2f6f62637f3e6805a2794dc74cb0ab296c660) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+// AsWireC9c3daca338ca35bf3129e93e885ea3b84975d95cbde9b402fe7ef89e0ac22caReporting1 returns the union data inside the WireC9c3daca338ca35bf3129e93e885ea3b84975d95cbde9b402fe7ef89e0ac22ca_Reporting as a WireC9c3daca338ca35bf3129e93e885ea3b84975d95cbde9b402fe7ef89e0ac22caReporting1
+func (t WireC9c3daca338ca35bf3129e93e885ea3b84975d95cbde9b402fe7ef89e0ac22ca_Reporting) AsWireC9c3daca338ca35bf3129e93e885ea3b84975d95cbde9b402fe7ef89e0ac22caReporting1() (WireC9c3daca338ca35bf3129e93e885ea3b84975d95cbde9b402fe7ef89e0ac22caReporting1, error) {
+	var body WireC9c3daca338ca35bf3129e93e885ea3b84975d95cbde9b402fe7ef89e0ac22caReporting1
+	err := json.Unmarshal(t.union, &body)
+	return body, err
+}
+
+// FromWireC9c3daca338ca35bf3129e93e885ea3b84975d95cbde9b402fe7ef89e0ac22caReporting1 overwrites any union data inside the WireC9c3daca338ca35bf3129e93e885ea3b84975d95cbde9b402fe7ef89e0ac22ca_Reporting as the provided WireC9c3daca338ca35bf3129e93e885ea3b84975d95cbde9b402fe7ef89e0ac22caReporting1
+func (t *WireC9c3daca338ca35bf3129e93e885ea3b84975d95cbde9b402fe7ef89e0ac22ca_Reporting) FromWireC9c3daca338ca35bf3129e93e885ea3b84975d95cbde9b402fe7ef89e0ac22caReporting1(v WireC9c3daca338ca35bf3129e93e885ea3b84975d95cbde9b402fe7ef89e0ac22caReporting1) error {
+	b, err := json.Marshal(v)
+	t.union = b
+	return err
+}
+
+// MergeWireC9c3daca338ca35bf3129e93e885ea3b84975d95cbde9b402fe7ef89e0ac22caReporting1 performs a merge with any union data inside the WireC9c3daca338ca35bf3129e93e885ea3b84975d95cbde9b402fe7ef89e0ac22ca_Reporting, using the provided WireC9c3daca338ca35bf3129e93e885ea3b84975d95cbde9b402fe7ef89e0ac22caReporting1
+func (t *WireC9c3daca338ca35bf3129e93e885ea3b84975d95cbde9b402fe7ef89e0ac22ca_Reporting) MergeWireC9c3daca338ca35bf3129e93e885ea3b84975d95cbde9b402fe7ef89e0ac22caReporting1(v WireC9c3daca338ca35bf3129e93e885ea3b84975d95cbde9b402fe7ef89e0ac22caReporting1) error {
+	b, err := json.Marshal(v)
+	if err != nil {
+		return err
+	}
+
+	merged, err := runtime.JSONMerge(t.union, b)
+	t.union = merged
+	return err
+}
+
+func (t WireC9c3daca338ca35bf3129e93e885ea3b84975d95cbde9b402fe7ef89e0ac22ca_Reporting) MarshalJSON() ([]byte, error) {
+	b, err := t.union.MarshalJSON()
+	return b, err
+}
+
+func (t *WireC9c3daca338ca35bf3129e93e885ea3b84975d95cbde9b402fe7ef89e0ac22ca_Reporting) UnmarshalJSON(b []byte) error {
 	err := t.union.UnmarshalJSON(b)
 	return err
 }

@@ -12,7 +12,7 @@ Read `studio.sdk.namespaces.settings_get` for an authorized namespace administra
 {"name":"analytics"}
 ```
 
-The response contains `settings` and the namespace's current `etag`. Only the verified namespace-admin role can add, change or remove these settings.
+The response contains `settings` and the namespace's current `etag`. Verified administrators and assigned namespace managers may change settings when `canEdit` is true.
 Owners and delegated content managers do not receive that permission implicitly.
 There is no separate setting revision. Namespace settings persist independently of DQL and
 component specs, so ordinary source and namespace metadata edits retain them.
@@ -118,13 +118,26 @@ Missing, null and empty package lists select no external handlers; nothing is
 enabled by default. The setting does not download packages or compile Go code.
 Preserve the saved requirement and package selection when changing resource limits.
 
-Before component publication or release bundle creation, the server checks the
-component's compiled Datly metadata against its owning namespace's setting. A
-required input must declare an explicitly marked authorization handler from a selected package;
-explicit application when absent also qualifies. An import or a handler from a
-different namespace's package does not satisfy the requirement. The server
-rechecks even when the component was validated before the namespace flag changed.
-Other namespaces are unaffected by this namespace's requirement.
+Explicit reader validation checks the compiled metadata for a marked, required
+authorization predicate in a selected package. Application when absent also
+qualifies. The setting applies to the owning namespace.
+
+### Approve or remove a reader exception
+
+Only change exceptions on explicit request. Check `canEdit` and read the exact
+reader with `studio.sdk.versions.get` in its namespace. Use the returned
+`reportId` as `componentId` together with `versionNo` and `sourceRevision`.
+For example, one entry in `settings.security.predicateExceptions` is
+`{"componentId":"calendar","versionNo":2,"sourceRevision":7}`.
+
+Use `studio.sdk.namespaces.settings_update` with the current ETag and complete
+security group. Preserve all unrelated entries and other fields. Remove only
+the requested triple, sending an empty array to remove the last entry. Read
+the settings back and validate the exact source revision. Reconcile stale
+ETags before retrying. An exception cannot be passed as a validation or run
+argument. It does not disable an existing predicate, authorize execution,
+or extend to edits, clones or other namespaces. Removing it affects subsequent
+validation and leaves an accepted publication running.
 
 Use `studio.sdk.authorization_predicates.types` with the actual canonical
 `namespaceId` for the scoped handler choices. Unscoped discovery remains available

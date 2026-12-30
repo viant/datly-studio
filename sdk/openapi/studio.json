@@ -108,6 +108,23 @@
           }
         }
       },
+      "Input_176d65865787a43e3d3cd0a067a2332d1e23a6bb319b756d990c203896f15f71": {
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "handler": {
+            "type": "string"
+          },
+          "toolPrefix": {
+            "type": "string"
+          },
+          "tools": {
+            "$ref": "#/components/schemas/Input_6b98b30be5ecb88d47f46c8124182f27c4008bc4bae90fed8f48785c80c9f737"
+          }
+        }
+      },
       "Input_18be64dee76ccbb1b565145615d071eb94fd5ef5e084ad249271599e217706c8": {
         "type": "object",
         "properties": {
@@ -320,6 +337,13 @@
       "Input_36632603cb8f9d8ddbe5d431823ba899c271a23f41fc19386a348df6e584261f": {
         "type": "object",
         "properties": {
+          "predicateExceptions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Input_c0136bc7078f77712398e9c25d8c30e7a6558106a51c38b7ee942bc54ad87652"
+            },
+            "nullable": true
+          },
           "predicatePackages": {
             "type": "array",
             "items": {
@@ -338,6 +362,20 @@
       "Input_3964c20635e39005827a78b75abbae678d1d425d5e3783ee2cd62983d7fac49f": {
         "type": "object",
         "properties": {
+          "reporting": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Input_176d65865787a43e3d3cd0a067a2332d1e23a6bb319b756d990c203896f15f71"
+              },
+              {
+                "type": "object",
+                "nullable": true,
+                "enum": [
+                  null
+                ]
+              }
+            ]
+          },
           "resourceLimits": {
             "anyOf": [
               {
@@ -464,6 +502,23 @@
               "$ref": "#/components/schemas/Input_5f347683ef0d72c421f5a4c01ad3ad788d864b286ee54473499ecc7aaacee182"
             },
             "nullable": true
+          }
+        }
+      },
+      "Input_4657b2efe890700cb926ee744127ce27e5b9d1a3f73347d91994d19567f51783": {
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "handler": {
+            "type": "string"
+          },
+          "toolPrefix": {
+            "type": "string"
+          },
+          "tools": {
+            "$ref": "#/components/schemas/Input_e695b2d9202496b53fe668e89969c1e3ffad28d2e70191715c6593f73e68c6d4"
           }
         }
       },
@@ -850,6 +905,20 @@
           }
         }
       },
+      "Input_6b98b30be5ecb88d47f46c8124182f27c4008bc4bae90fed8f48785c80c9f737": {
+        "type": "object",
+        "properties": {
+          "describe": {
+            "type": "string"
+          },
+          "list": {
+            "type": "string"
+          },
+          "run": {
+            "type": "string"
+          }
+        }
+      },
       "Input_71f300e4492dfb2e7896f28bb40eda0284261da644ef97b9256cae2ba1742eee": {
         "type": "object",
         "properties": {
@@ -964,6 +1033,20 @@
       "Input_7a66c39dafd8a15705386f4de0f51f2f2b10bc8419b1eea6c9a305204f51717d": {
         "type": "object",
         "properties": {
+          "reporting": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Input_4657b2efe890700cb926ee744127ce27e5b9d1a3f73347d91994d19567f51783"
+              },
+              {
+                "type": "object",
+                "nullable": true,
+                "enum": [
+                  null
+                ]
+              }
+            ]
+          },
           "resourceLimits": {
             "anyOf": [
               {
@@ -1243,6 +1326,22 @@
           },
           "version": {
             "type": "string"
+          }
+        }
+      },
+      "Input_a066d410250478944e8fff4864a15368c9046450660c282efcae88e741a6de33": {
+        "type": "object",
+        "properties": {
+          "componentId": {
+            "type": "string"
+          },
+          "sourceRevision": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "versionNo": {
+            "type": "integer",
+            "format": "int64"
           }
         }
       },
@@ -1583,6 +1682,22 @@
           }
         }
       },
+      "Input_c0136bc7078f77712398e9c25d8c30e7a6558106a51c38b7ee942bc54ad87652": {
+        "type": "object",
+        "properties": {
+          "componentId": {
+            "type": "string"
+          },
+          "sourceRevision": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "versionNo": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
       "Input_c49089732f06e8921b5a8f056112206f0708224770d7a14440fb23d20d42cf48": {
         "type": "object",
         "properties": {
@@ -1712,6 +1827,13 @@
       "Input_cf9002b79d1ab4212391bf4b80d76e95e7ec2624efd732e6dc68f882b06fbc48": {
         "type": "object",
         "properties": {
+          "predicateExceptions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Input_a066d410250478944e8fff4864a15368c9046450660c282efcae88e741a6de33"
+            },
+            "nullable": true
+          },
           "predicatePackages": {
             "type": "array",
             "items": {
@@ -1894,6 +2016,20 @@
             "type": "integer",
             "format": "int64",
             "nullable": true
+          }
+        }
+      },
+      "Input_e695b2d9202496b53fe668e89969c1e3ffad28d2e70191715c6593f73e68c6d4": {
+        "type": "object",
+        "properties": {
+          "describe": {
+            "type": "string"
+          },
+          "list": {
+            "type": "string"
+          },
+          "run": {
+            "type": "string"
           }
         }
       },
@@ -5712,6 +5848,22 @@
           }
         }
       },
+      "Wire_1eecdb445c0dced9c8f33b58fb46d24ed83427843d31161efb4817ad41306603": {
+        "type": "object",
+        "properties": {
+          "componentId": {
+            "type": "string"
+          },
+          "sourceRevision": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "versionNo": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
       "Wire_1f5f473dc54ed2f6c617275d578b2307a69146cb2ce69ae058bffe57f5c226b4": {
         "type": "object",
         "properties": {
@@ -6743,6 +6895,20 @@
       "Wire_3674eb0cddb7df1ddc9e4861011c1770ed7115e4e8d98535db4bb24fb3264bce": {
         "type": "object",
         "properties": {
+          "reporting": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Wire_444b503b5598dfec8482c1867cbedfb91225c7b874e1728b2e53ee8bf57847fa"
+              },
+              {
+                "type": "object",
+                "nullable": true,
+                "enum": [
+                  null
+                ]
+              }
+            ]
+          },
           "resourceLimits": {
             "anyOf": [
               {
@@ -6891,6 +7057,13 @@
       "Wire_3ae1bf05288bf4ea8d62663e5d886a6a9b05c1660099c819a9979f1a2fe362de": {
         "type": "object",
         "properties": {
+          "predicateExceptions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Wire_925e7c27083939c1dd17802844a37b1c09f17e1e6a14a9fdfc525899ecbbf692"
+            },
+            "nullable": true
+          },
           "predicatePackages": {
             "type": "array",
             "items": {
@@ -7217,6 +7390,23 @@
           "revision": {
             "type": "integer",
             "format": "int64"
+          }
+        }
+      },
+      "Wire_444b503b5598dfec8482c1867cbedfb91225c7b874e1728b2e53ee8bf57847fa": {
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "handler": {
+            "type": "string"
+          },
+          "toolPrefix": {
+            "type": "string"
+          },
+          "tools": {
+            "$ref": "#/components/schemas/Wire_6e918d847e4e7e334a7563a5219a1d8a1ad3acdac28758e6b0ecb1d8f84ce723"
           }
         }
       },
@@ -7981,6 +8171,13 @@
       "Wire_60650a6f04edcea743087085a996dbd0928e83e4db2d4d201f65feede3ef338b": {
         "type": "object",
         "properties": {
+          "predicateExceptions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Wire_1eecdb445c0dced9c8f33b58fb46d24ed83427843d31161efb4817ad41306603"
+            },
+            "nullable": true
+          },
           "predicatePackages": {
             "type": "array",
             "items": {
@@ -8397,6 +8594,20 @@
           "versionNo": {
             "type": "integer",
             "format": "int64"
+          }
+        }
+      },
+      "Wire_6e918d847e4e7e334a7563a5219a1d8a1ad3acdac28758e6b0ecb1d8f84ce723": {
+        "type": "object",
+        "properties": {
+          "describe": {
+            "type": "string"
+          },
+          "list": {
+            "type": "string"
+          },
+          "run": {
+            "type": "string"
           }
         }
       },
@@ -9688,6 +9899,22 @@
           }
         }
       },
+      "Wire_925e7c27083939c1dd17802844a37b1c09f17e1e6a14a9fdfc525899ecbbf692": {
+        "type": "object",
+        "properties": {
+          "componentId": {
+            "type": "string"
+          },
+          "sourceRevision": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "versionNo": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
       "Wire_9354a215074630106ae925b0323dfe169d763d5b75fe24202ca25bd2fb36ab21": {
         "type": "object",
         "properties": {
@@ -9970,6 +10197,23 @@
           "updatedAt": {
             "type": "string",
             "format": "date-time"
+          }
+        }
+      },
+      "Wire_9d6f851064fbacd1be02551551e2f6f62637f3e6805a2794dc74cb0ab296c660": {
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean"
+          },
+          "handler": {
+            "type": "string"
+          },
+          "toolPrefix": {
+            "type": "string"
+          },
+          "tools": {
+            "$ref": "#/components/schemas/Wire_f86b613a0157266db32c6b6e586dd65279623b586307f607903a862e97fc032a"
           }
         }
       },
@@ -11079,6 +11323,20 @@
       "Wire_c9c3daca338ca35bf3129e93e885ea3b84975d95cbde9b402fe7ef89e0ac22ca": {
         "type": "object",
         "properties": {
+          "reporting": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Wire_9d6f851064fbacd1be02551551e2f6f62637f3e6805a2794dc74cb0ab296c660"
+              },
+              {
+                "type": "object",
+                "nullable": true,
+                "enum": [
+                  null
+                ]
+              }
+            ]
+          },
           "resourceLimits": {
             "anyOf": [
               {
@@ -11118,6 +11376,9 @@
           "etag": {
             "type": "integer",
             "format": "int64"
+          },
+          "reportingManaged": {
+            "type": "boolean"
           },
           "settings": {
             "anyOf": [
@@ -11562,6 +11823,9 @@
           "etag": {
             "type": "integer",
             "format": "int64"
+          },
+          "reportingManaged": {
+            "type": "boolean"
           },
           "settings": {
             "anyOf": [
@@ -12605,6 +12869,20 @@
             "nullable": true
           },
           "title": {
+            "type": "string"
+          }
+        }
+      },
+      "Wire_f86b613a0157266db32c6b6e586dd65279623b586307f607903a862e97fc032a": {
+        "type": "object",
+        "properties": {
+          "describe": {
+            "type": "string"
+          },
+          "list": {
+            "type": "string"
+          },
+          "run": {
             "type": "string"
           }
         }

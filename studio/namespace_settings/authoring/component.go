@@ -46,10 +46,10 @@ type Output struct {
 	ETag             int64               `parameter:"ETag,kind=output,in=body,dataType=int64" json:"etag"`
 }
 type GetComponent struct {
-	Contract xdatly.Component[Input, Output] `component:"settings_get,path=/v1/studio/sdk/namespaces.settings_get,method=POST,connector=studio,handler=NewGet" mcp:"[{\"kind\":\"tool\",\"name\":\"studio.sdk.namespaces.settings_get\",\"description\":\"Read namespace security and resource settings\"}]" caseFormat:"lc"`
+	Contract xdatly.Component[Input, Output] `component:"settings_get,path=/v1/studio/sdk/namespaces.settings_get,method=POST,connector=studio,handler=NewGet" mcp:"[{\"kind\":\"tool\",\"name\":\"studio.sdk.namespaces.settings_get\",\"description\":\"Read namespace security, exact reader predicate exceptions and resource settings with their ETag\"}]" caseFormat:"lc"`
 }
 type UpdateComponent struct {
-	Contract xdatly.Component[Input, Output] `component:"settings_update,path=/v1/studio/sdk/namespaces.settings_update,method=POST,connector=studio,handler=NewUpdate" mcp:"[{\"kind\":\"tool\",\"name\":\"studio.sdk.namespaces.settings_update\",\"description\":\"Update namespace settings at its expected ETag\"}]" caseFormat:"lc"`
+	Contract xdatly.Component[Input, Output] `component:"settings_update,path=/v1/studio/sdk/namespaces.settings_update,method=POST,connector=studio,handler=NewUpdate" mcp:"[{\"kind\":\"tool\",\"name\":\"studio.sdk.namespaces.settings_update\",\"description\":\"Update namespace settings at its expected ETag. Preserve other security fields when replacing security.predicateExceptions. Each entry requires componentId, versionNo and sourceRevision. An empty list removes exceptions. Only the declaration requirement is waived.\"}]" caseFormat:"lc"`
 }
 
 var GetLinkedType = reflect.TypeFor[GetComponent]()

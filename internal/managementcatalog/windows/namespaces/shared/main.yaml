@@ -199,6 +199,91 @@ window:
             dataField: requireSecurityPredicate
             type: checkbox
             readOnlyWhen: {selector: canEdit, equals: false}
+          - id: approvedReader
+            label: Reader exceptions (exact version and source revision)
+            dataField: approvedReader
+            visibleWhen: {selector: hasExceptions, equals: true}
+            type: select
+            optionsDataSourceRef: namespace_approved
+            optionValueField: id
+            optionLabelField: label
+            optionsFetchMode: never
+          - id: removeReaderException
+            label: Remove selected exception
+            type: button
+            visibleWhen:
+              all:
+                - {selector: canEdit, equals: true}
+                - {selector: hasExceptions, equals: true}
+            on: [{event: onClick, handler: management.removeReaderException}]
+          - id: readerSearch
+            label: Find a reader to exempt from the predicate requirement
+            dataField: readerSearch
+            type: text
+            visibleWhen:
+              all:
+                - {selector: canEdit, equals: true}
+                - {selector: requireSecurityPredicate, equals: true}
+          - id: findPolicyReaders
+            label: Find readers
+            type: button
+            visibleWhen:
+              all:
+                - {selector: canEdit, equals: true}
+                - {selector: requireSecurityPredicate, equals: true}
+            on: [{event: onClick, handler: management.findPolicyReaders}]
+          - id: readerId
+            label: Reader
+            dataField: readerId
+            type: select
+            optionsDataSourceRef: namespace_reader_options
+            optionValueField: id
+            optionLabelField: label
+            optionsFetchMode: never
+            visibleWhen:
+              all:
+                - {selector: canEdit, equals: true}
+                - {selector: requireSecurityPredicate, equals: true}
+                - {selector: hasReaderOptions, equals: true}
+            on: [{event: onChange, handler: management.clearReaderReview}]
+          - id: readerVersion
+            label: Reader version (blank for latest)
+            dataField: readerVersion
+            type: number
+            visibleWhen:
+              all:
+                - {selector: canEdit, equals: true}
+                - {selector: requireSecurityPredicate, equals: true}
+                - {selector: hasReaderOptions, equals: true}
+            on: [{event: onChange, handler: management.clearReaderReview}]
+          - id: reviewPolicyReader
+            label: Review reader revision
+            type: button
+            visibleWhen:
+              all:
+                - {selector: canEdit, equals: true}
+                - {selector: requireSecurityPredicate, equals: true}
+                - {selector: hasReaderOptions, equals: true}
+            on: [{event: onClick, handler: management.reviewPolicyReader}]
+          - id: readerSummary
+            label: Only this revision can validate without an authorization predicate
+            dataField: readerSummary
+            type: text
+            readOnly: true
+            visibleWhen:
+              all:
+                - {selector: canEdit, equals: true}
+                - {selector: requireSecurityPredicate, equals: true}
+                - {selector: readerSummary, notEmpty: true}
+          - id: addReaderException
+            label: Add reader exception
+            type: button
+            visibleWhen:
+              all:
+                - {selector: canEdit, equals: true}
+                - {selector: requireSecurityPredicate, equals: true}
+                - {selector: readerSummary, notEmpty: true}
+            on: [{event: onClick, handler: management.addReaderException}]
           - id: requireInternalComponents
             label: Require internal DQL components
             dataField: requireInternalComponents
@@ -530,3 +615,36 @@ dataSources:
       rows: []
     cache:
       enabled: false
+  namespace_reader_search:
+    id: namespace_reader_search
+    cardinality: object
+    backend:
+      kind: mcp_tool
+      method: studio.sdk.components.list
+    cache: {enabled: false}
+  namespace_reader_latest:
+    id: namespace_reader_latest
+    cardinality: object
+    backend:
+      kind: mcp_tool
+      method: studio.sdk.versions.list
+    cache: {enabled: false}
+  namespace_reader_get:
+    id: namespace_reader_get
+    cardinality: object
+    backend:
+      kind: mcp_tool
+      method: studio.sdk.versions.get
+    cache: {enabled: false}
+  namespace_reader_options:
+    id: namespace_reader_options
+    cardinality: collection
+    uniqueKey: [{field: id}]
+    backend: {kind: inline, rows: []}
+    cache: {enabled: false}
+  namespace_approved:
+    id: namespace_approved
+    cardinality: collection
+    uniqueKey: [{field: id}]
+    backend: {kind: inline, rows: []}
+    cache: {enabled: false}

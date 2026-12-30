@@ -596,7 +596,65 @@ pipeline:
     action: validator:assert
     actual: $predicateRestrictionReadback.StructuredContent.settings.security.requireSecurityPredicate
     expect: true
-  relaxPredicateRequirement:
+  unprivilegedApproval:
+    action: mcp/runner:call
+    url: $nativeMCP
+    bearerTokenSecret: $ownerToken
+    '@name': studio.sdk.namespaces.settings_update
+    arguments:
+      name: isolatedalpha
+      input:
+        etag: $predicateRestrictionReadback.StructuredContent.etag
+        settings:
+          security:
+            predicatePackages: [github.com/viant/datly-studio/e2e/predicates]
+            requireSecurityPredicate: true
+            requireInternalComponents: false
+            predicateExceptions:
+              - componentId: $alphacomponent.StructuredContent.id
+                versionNo: $alphaimport.StructuredContent.version.versionNo
+                sourceRevision: $alphaimport.StructuredContent.version.sourceRevision
+    allowToolError: true
+  approvalRequiresManager:
+    action: validator:assert
+    actual: $unprivilegedApproval.IsError
+    expect: true
+  findExceptionReader:
+    action: mcp/runner:call
+    url: $nativeMCP
+    bearerTokenSecret: $ownerToken
+    '@name': studio.sdk.components.list
+    arguments:
+      namespaceId: $alphanamespace.StructuredContent.namespaceId
+      namespace: isolatedalpha
+      status: active
+      query: isolatedalpha
+      limit: 25
+  readerInSelectedNamespace:
+    action: validator:assert
+    normalizeKVPairs: true
+    actual: $findExceptionReader.StructuredContent.items
+    expect:
+      - id: $alphacomponent.StructuredContent.id
+        namespace: isolatedalpha
+  latestReaderVersion:
+    action: mcp/runner:call
+    url: $nativeMCP
+    bearerTokenSecret: $ownerToken
+    '@name': studio.sdk.versions.list
+    arguments:
+      namespaceId: $alphanamespace.StructuredContent.namespaceId
+      reportId: $alphacomponent.StructuredContent.id
+      input: {limit: 1, offset: 0}
+  latestRevisionMatches:
+    action: validator:assert
+    normalizeKVPairs: true
+    actual: $latestReaderVersion.StructuredContent.items[0]
+    expect:
+      reportId: $alphacomponent.StructuredContent.id
+      versionNo: $alphaimport.StructuredContent.version.versionNo
+      sourceRevision: $alphaimport.StructuredContent.version.sourceRevision
+  approveExactReader:
     action: mcp/runner:call
     url: $nativeMCP
     bearerTokenSecret: ${runDir}/namespace-admin.token
@@ -605,6 +663,122 @@ pipeline:
       name: isolatedalpha
       input:
         etag: $predicateRestrictionReadback.StructuredContent.etag
+        settings:
+          security:
+            predicatePackages: [github.com/viant/datly-studio/e2e/predicates]
+            requireSecurityPredicate: true
+            requireInternalComponents: false
+            predicateExceptions:
+              - componentId: $alphacomponent.StructuredContent.id
+                versionNo: $alphaimport.StructuredContent.version.versionNo
+                sourceRevision: $alphaimport.StructuredContent.version.sourceRevision
+    allowToolError: false
+  approvedReaderSettings:
+    action: mcp/runner:call
+    url: $nativeMCP
+    bearerTokenSecret: $ownerToken
+    '@name': studio.sdk.namespaces.settings_get
+    arguments:
+      name: isolatedalpha
+  readerExceptionReadback:
+    action: validator:assert
+    normalizeKVPairs: true
+    actual: $approvedReaderSettings.StructuredContent.settings.security
+    expect:
+      requireSecurityPredicate: true
+      predicateExceptions:
+        - componentId: $alphacomponent.StructuredContent.id
+          versionNo: $alphaimport.StructuredContent.version.versionNo
+          sourceRevision: $alphaimport.StructuredContent.version.sourceRevision
+  validateApprovedRevision:
+    action: mcp/runner:call
+    url: $nativeMCP
+    bearerTokenSecret: $ownerToken
+    '@name': studio.sdk.versions.validate
+    arguments:
+      namespaceId: $alphanamespace.StructuredContent.namespaceId
+      reportId: $alphacomponent.StructuredContent.id
+      versionNo: $alphaimport.StructuredContent.version.versionNo
+      expectedSourceRevision: $alphaimport.StructuredContent.version.sourceRevision
+  matchingRevisionAccepted:
+    action: validator:assert
+    actual: $validateApprovedRevision.StructuredContent.valid
+    expect: true
+  cloneApprovedReader:
+    action: mcp/runner:call
+    url: $nativeMCP
+    bearerTokenSecret: $ownerToken
+    '@name': studio.sdk.versions.clone
+    arguments:
+      namespaceId: $alphanamespace.StructuredContent.namespaceId
+      reportId: $alphacomponent.StructuredContent.id
+      versionNo: $alphaimport.StructuredContent.version.versionNo
+      expectedSourceRevision: $alphaimport.StructuredContent.version.sourceRevision
+  validateUnapprovedClone:
+    action: mcp/runner:call
+    url: $nativeMCP
+    bearerTokenSecret: $ownerToken
+    '@name': studio.sdk.versions.validate
+    arguments:
+      namespaceId: $alphanamespace.StructuredContent.namespaceId
+      reportId: $alphacomponent.StructuredContent.id
+      versionNo: $cloneApprovedReader.StructuredContent.versionNo
+      expectedSourceRevision: $cloneApprovedReader.StructuredContent.sourceRevision
+  cloneRequiresPredicate:
+    action: validator:assert
+    normalizeKVPairs: true
+    actual: $validateUnapprovedClone
+    expect:
+      IsError: false
+      StructuredContent:
+        valid: false
+        diagnostics:
+          - code: namespace_security_predicate_required
+  removeReaderException:
+    action: mcp/runner:call
+    url: $nativeMCP
+    bearerTokenSecret: ${runDir}/namespace-admin.token
+    '@name': studio.sdk.namespaces.settings_update
+    arguments:
+      name: isolatedalpha
+      input:
+        etag: $approvedReaderSettings.StructuredContent.etag
+        settings:
+          security:
+            predicatePackages: [github.com/viant/datly-studio/e2e/predicates]
+            requireSecurityPredicate: true
+            requireInternalComponents: false
+            predicateExceptions: []
+    allowToolError: false
+  validateAfterRemoval:
+    action: mcp/runner:call
+    url: $nativeMCP
+    bearerTokenSecret: $ownerToken
+    '@name': studio.sdk.versions.validate
+    arguments:
+      namespaceId: $alphanamespace.StructuredContent.namespaceId
+      reportId: $alphacomponent.StructuredContent.id
+      versionNo: $alphaimport.StructuredContent.version.versionNo
+      expectedSourceRevision: $alphaimport.StructuredContent.version.sourceRevision
+  removalRestoresRequirement:
+    action: validator:assert
+    normalizeKVPairs: true
+    actual: $validateAfterRemoval
+    expect:
+      IsError: false
+      StructuredContent:
+        valid: false
+        diagnostics:
+          - code: namespace_security_predicate_required
+  relaxPredicateRequirement:
+    action: mcp/runner:call
+    url: $nativeMCP
+    bearerTokenSecret: ${runDir}/namespace-admin.token
+    '@name': studio.sdk.namespaces.settings_update
+    arguments:
+      name: isolatedalpha
+      input:
+        etag: $removeReaderException.StructuredContent.etag
         settings:
           security:
             requireSecurityPredicate: false

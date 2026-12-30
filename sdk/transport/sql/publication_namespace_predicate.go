@@ -29,6 +29,9 @@ func (t *Transport) checkNamespaceDeclarations(ctx context.Context, id string, v
 	if err != nil {
 		return err
 	}
+	if authoring && version != nil && version.ReportID == component.ID {
+		policy = policy.ForReader(component.ID, version.VersionNo, version.SourceRevision)
+	}
 	if policy.Security == nil || (!policy.Security.RequireInternalComponents && (!authoring || !policy.Security.RequireSecurityPredicate)) {
 		return nil
 	}

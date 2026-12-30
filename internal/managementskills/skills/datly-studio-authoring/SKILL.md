@@ -67,7 +67,11 @@ substitute them for component version operations.
 Resolve the requested namespace once; retain the returned namespace ID,
 component ID, draft version number and source revision throughout the task.
 Before authoring, read `studio.sdk.namespaces.settings_get` for the resolved
-namespace. If `security.requireSecurityPredicate` is true, check the configured
+namespace. An existing `security.predicateExceptions` entry waives the required
+declaration only for its exact component ID, version and source revision.
+Keep existing authorization predicates. Never add an exception without an
+explicit request from an authorized manager. For other revisions, if
+`security.requireSecurityPredicate` is true, check the configured
 `security.predicatePackages`, then discover allowed types with
 `studio.sdk.authorization_predicates.types(namespaceId=...)`. Bind a real
 installed authorization predicate from a selected package to its trusted
@@ -77,8 +81,7 @@ Keep it AND-connected to optional filters. An import,
 a client-provided ID filter, or a type listed only by unscoped discovery does
 not satisfy the requirement. If no selected package/type is usable, report the
 exact prerequisite and preserve the setting. Do not disable it to publish.
-Validate the exact draft and let the server enforce the compiled policy again
-at publication. Follow [Security and resource checks](references/security-and-resource-checks.md).
+Validate the exact draft against the current namespace policy before publishing. Follow [Security and resource checks](references/security-and-resource-checks.md).
 
 Read `references/dql.md` before writing source and the relevant portion of
 `references/workflow.md` before saving or publishing. Load only the references
