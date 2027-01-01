@@ -1,5 +1,4 @@
-SELECT namespace.* FROM  (SELECT n.namespace_id, n.visibility, n.allowed_roles_json, n.mcp_enabled, n.mcp_port, n.owner_id, n.name, n.title, n.description, n.status, n.etag,
-       n.created_at, n.updated_at
+SELECT namespace.* FROM  (SELECT n.*
 FROM namespaces n
 WHERE n.deleted_at IS NULL
  AND ($McpOnly = FALSE OR n.mcp_enabled = TRUE)

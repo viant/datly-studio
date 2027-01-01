@@ -20,6 +20,9 @@ import (
 )
 
 type Definition struct {
+	// RowID distinguishes successive instances in installations that supply row_id.
+	RowID        uint64    `json:"-"`
+	CreatedAt    time.Time `json:"-"`
 	ETag         int64
 	UpdatedAt    time.Time
 	Name         string
@@ -109,7 +112,7 @@ func (source SQLDefinitions) load(ctx context.Context, namespaceID string) ([]De
 				return nil, err
 			}
 			roles := append(append([]string{}, grants.View...), grants.Manage...)
-			result = append(result, Definition{ETag: row.Etag, UpdatedAt: row.UpdatedAt, Name: row.Name, NamespaceID: row.NamespaceId, OwnerID: row.OwnerId, Visibility: row.Visibility, AllowedRoles: roles, Active: row.Status == "active", Enabled: row.McpEnabled && row.Status == "active", Port: port})
+			result = append(result, Definition{RowID: row.RowId, CreatedAt: row.CreatedAt, ETag: row.Etag, UpdatedAt: row.UpdatedAt, Name: row.Name, NamespaceID: row.NamespaceId, OwnerID: row.OwnerId, Visibility: row.Visibility, AllowedRoles: roles, Active: row.Status == "active", Enabled: row.McpEnabled && row.Status == "active", Port: port})
 		}
 		if len(output.Namespaces) < pageSize {
 			break

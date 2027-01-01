@@ -5,11 +5,13 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
 	"time"
 
+	nschange "github.com/viant/datly-studio/studio/namespaces/change"
 	dexec "github.com/viant/datly/exec"
 	druntime "github.com/viant/datly/runtime"
 )
@@ -23,6 +25,9 @@ type Change struct {
 }
 
 type Reconciler struct {
+	// Last complete poll, independent of the directory refreshed by local writes.
+	// Only Apply owns this snapshot, serialized by mu.
+	previous       map[string]Definition
 	assetRuntime   *druntime.Runtime
 	assetTarget    dexec.ComponentTarget
 	assetInterval  time.Duration
@@ -31,6 +36,7 @@ type Reconciler struct {
 	Definitions    Definitions
 	Index          *DefinitionIndex
 	mu             sync.Mutex
+	pending        map[string]nschange.Identity
 }
 
 // Apply reads a complete persisted snapshot before changing any listeners.
@@ -62,6 +68,7 @@ func (r *Reconciler) Apply(ctx context.Context) ([]Change, error) {
 		if _, exists := desired[definition.NamespaceID]; exists {
 			return nil, fmt.Errorf("duplicate persisted namespace identity")
 		}
+		definition.AllowedRoles = slices.Clone(definition.AllowedRoles)
 		desired[definition.NamespaceID] = definition
 	}
 	r.Manager.mu.Lock()
@@ -74,8 +81,12 @@ func (r *Reconciler) Apply(ctx context.Context) ([]Change, error) {
 			break
 		}
 	}
-	if currentSnapshot && r.Index != nil {
-		r.Index.Replace(definitions)
+	var prior map[string]Definition
+	if currentSnapshot {
+		prior, r.previous = r.previous, desired
+		if r.Index != nil {
+			r.Index.Replace(definitions)
+		}
 	}
 	current := map[string]int{}
 	checkAssets := r.assetRuntime != nil && !time.Now().Before(r.nextAssetCheck)
@@ -92,16 +103,65 @@ func (r *Reconciler) Apply(ctx context.Context) ([]Change, error) {
 		}
 	}
 	r.Manager.mu.Unlock()
+	// Observe only confirmed snapshots,
+	// including disabled namespaces, and never invoke host code under the manager lock.
+	if prior != nil {
+		for id, old := range prior {
+			next, ok := desired[id]
+			if !ok || !sameDefinition(old, next) {
+				r.queueNamespace(old)
+			}
+		}
+		for id, next := range desired {
+			if _, ok := prior[id]; !ok {
+				r.queueNamespace(next)
+			}
+		}
+	}
 	var refresh map[string]bool
 	var failures error
+	// A replacement must drop the entire handler, including sessions, even
+	// when the port and every published version number are reused.
+	for id, old := range prior {
+		next, ok := desired[id]
+		if !ok || !next.Enabled || sameInstance(old, next) {
+			continue
+		}
+		if _, running := current[id]; !running {
+			continue
+		}
+		expected := revisions[id]
+		err := r.Manager.stopManaged(ctx, id, nil, &expected)
+		if errors.Is(err, errSnapshotSuperseded) {
+			continue
+		}
+		if err != nil {
+			failures = errors.Join(failures, fmt.Errorf("drain replaced namespace %s: %w", id, err))
+		}
+		revisions[id]++
+		delete(current, id)
+		delete(sources, id)
+	}
+	if len(r.pending) > 0 {
+		batch := make([]nschange.Identity, 0, len(r.pending))
+		for _, item := range r.pending {
+			batch = append(batch, item)
+		}
+		sort.Slice(batch, func(i, j int) bool { return batch[i].NamespaceID < batch[j].NamespaceID })
+		if err := nschange.Notify(ctx, batch); err != nil {
+			failures = errors.Join(failures, err)
+		} else {
+			r.pending = nil
+		}
+	}
 	if checkAssets {
 		heads, loadErr := r.publishedAssetHeads(ctx, checkIDs)
 		if loadErr != nil {
-			failures = loadErr
+			failures = errors.Join(failures, loadErr)
 		} else {
 			refresh = make(map[string]bool)
 			for _, id := range checkIDs {
-				if desiredHead, ok := heads[id]; ok && !sources[id](desiredHead) {
+				if desiredHead, ok := heads[id]; ok && sources[id] != nil && !sources[id](desiredHead) {
 					refresh[id] = true
 				}
 			}
@@ -126,7 +186,7 @@ func (r *Reconciler) Apply(ctx context.Context) ([]Change, error) {
 		oldPort, running := current[id]
 		change := Change{NamespaceID: id}
 		revision := revisions[id]
-		if !present || !definition.Enabled {
+		if _, pending := r.pending[id]; !present || !definition.Enabled || pending {
 			if !running {
 				continue
 			}
@@ -165,4 +225,21 @@ func (r *Reconciler) Apply(ctx context.Context) ([]Change, error) {
 		changes = append(changes, change)
 	}
 	return changes, failures
+}
+
+func (r *Reconciler) queueNamespace(d Definition) {
+	if r.pending == nil {
+		r.pending = make(map[string]nschange.Identity)
+	}
+	r.pending[d.NamespaceID] = nschange.Identity{NamespaceID: d.NamespaceID, OwnerID: d.OwnerID, Name: d.Name}
+}
+
+func sameInstance(a, b Definition) bool {
+	return a.RowID == b.RowID && a.CreatedAt.Equal(b.CreatedAt) && a.Name == b.Name && a.OwnerID == b.OwnerID
+}
+
+func sameDefinition(a, b Definition) bool {
+	return sameInstance(a, b) && a.ETag == b.ETag && a.UpdatedAt.Equal(b.UpdatedAt) &&
+		a.Active == b.Active && a.Enabled == b.Enabled && a.Port == b.Port &&
+		a.Visibility == b.Visibility && slices.Equal(a.AllowedRoles, b.AllowedRoles)
 }
