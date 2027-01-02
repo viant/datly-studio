@@ -26,6 +26,7 @@ import (
 )
 
 type HandlerReader = handlercontrol.Reader
+type HandlerReaderRoute = handlercontrol.ReaderRoute
 
 // HandlerPackage opts an exact linked package into management. The embedding
 // host supplies immutable build identity, tested reader pins, and the existing
@@ -35,6 +36,7 @@ type HandlerPackage struct {
 	OwnerID, Namespace, Package, Fingerprint string
 	Revision                                 uint64
 	Readers                                  map[string][]HandlerReader
+	ReaderRoutes                             map[string][]HandlerReaderRoute
 	Authorize                                func(context.Context, authz.NamedReference, string, string) error
 	// Verify checks the producer's required reader types and dependencies before activation.
 	Verify func(context.Context, string, []*registry.RegisteredComponent) error
@@ -50,18 +52,19 @@ type registeredHandlerRevision struct {
 	verify    func(context.Context, string, []*registry.RegisteredComponent) error
 }
 type handlerCatalog struct {
-	scope  value.Scope
-	store  *nativeruntime.Runtime
-	byName map[string]map[uint64]*registeredHandlerRevision
-	names  []string
-	checks map[string]string
+	routePaths map[string]bool
+	scope      value.Scope
+	store      *nativeruntime.Runtime
+	byName     map[string]map[uint64]*registeredHandlerRevision
+	names      []string
+	checks     map[string]string
 }
 
 func (s *Service) discoverHandlers(ctx context.Context, packages []HandlerPackage) (*handlerCatalog, error) {
 	if len(packages) == 0 {
 		return nil, nil
 	}
-	h := &handlerCatalog{byName: map[string]map[uint64]*registeredHandlerRevision{}, checks: map[string]string{}}
+	h := &handlerCatalog{routePaths: map[string]bool{}, byName: map[string]map[uint64]*registeredHandlerRevision{}, checks: map[string]string{}}
 	reflections := map[string]*bootstrap.ReflectedPackages{}
 	for _, pkg := range packages {
 		if !pkg.Policy.Valid() || (s.config.Access != nil && s.config.Access.Tenant != pkg.Policy.Resource.Tenant) ||
@@ -108,7 +111,18 @@ func (s *Service) discoverHandlers(ctx context.Context, packages []HandlerPackag
 					}
 					seen[r.ComponentID] = true
 				}
-				rev := handlercontrol.Revision{Revision: pkg.Revision, Package: pkg.Package, Fingerprint: pkg.Fingerprint, Readers: readers}
+				routes := slices.Clone(pkg.ReaderRoutes[name])
+				if len(readers) > 0 && len(routes) > 0 {
+					return nil, fmt.Errorf("handler %s declares pinned and published readers: %w", name, release.ErrInvalid)
+				}
+				slices.SortFunc(routes, func(a, b HandlerReaderRoute) int { return strings.Compare(a.Path, b.Path) })
+				for i, r := range routes {
+					if !strings.HasPrefix(r.Path, "/") || strings.ContainsAny(r.Path, "?#*") || strings.TrimSpace(r.OutputType) == "" || (i > 0 && routes[i-1].Path == r.Path) {
+						return nil, fmt.Errorf("invalid reader route for %s: %w", name, release.ErrInvalid)
+					}
+					h.routePaths[r.Path] = true
+				}
+				rev := handlercontrol.Revision{ReaderRoutes: routes, Revision: pkg.Revision, Package: pkg.Package, Fingerprint: pkg.Fingerprint, Readers: readers}
 				data, err := json.Marshal(struct {
 					Revision handlercontrol.Revision
 					Policy   authz.NamedReference
@@ -150,6 +164,11 @@ func (s *Service) discoverHandlers(ctx context.Context, packages []HandlerPackag
 		if len(found) == 0 {
 			return nil, fmt.Errorf("no linked custom MCP tools in %s: %w", pkg.Package, release.ErrInvalid)
 		}
+		for name := range pkg.ReaderRoutes {
+			if !found[name] {
+				return nil, fmt.Errorf("unknown linked handler %s: %w", name, release.ErrInvalid)
+			}
+		}
 		for name := range pkg.Readers {
 			if !found[name] {
 				return nil, fmt.Errorf("unknown linked handler %s: %w", name, release.ErrInvalid)
@@ -164,7 +183,7 @@ func (s *Service) discoverHandlers(ctx context.Context, packages []HandlerPackag
 
 // A selected custom tool gets a private generation with just its tested
 // readers. Its reader registrations never enter the public tool registry.
-func (s *Service) prepareHandler(ctx context.Context, h *registeredHandlerRevision) (*application.Manager, error) {
+func (s *Service) prepareHandler(ctx context.Context, h *registeredHandlerRevision, published []definition) (*application.Manager, error) {
 	types, err := (studiohost.Config{PredicatePackages: s.config.PredicatePackages, CodecPackages: s.config.CodecPackages}).RuntimeTypes()
 	if err != nil {
 		return nil, err
@@ -174,7 +193,7 @@ func (s *Service) prepareHandler(ctx context.Context, h *registeredHandlerRevisi
 		return nil, err
 	}
 	err = manager.Reload(ctx, application.Request{Revision: h.info.Revision, Compile: func(ctx context.Context, seed *typecatalog.Catalog) (result *application.Build, err error) {
-		defs := make([]definition, 0, len(h.info.Readers))
+		defs := slices.Clone(published)
 		for _, pin := range h.info.Readers {
 			d, e := s.exactDefinition(ctx, pin.ComponentID, pin.Version)
 			if e != nil {

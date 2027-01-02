@@ -5150,6 +5150,25 @@
           }
         }
       },
+      "Wire_096b3cd7f88ceaf01a663dbd3e782927d98f861c97e0f1bf2c06751dae32b9ec": {
+        "type": "object",
+        "properties": {
+          "componentId": {
+            "type": "string"
+          },
+          "sourceRevision": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "specHash": {
+            "type": "string"
+          },
+          "version": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
       "Wire_09df33dcbf2664a7a55ef590811d92c59af059f56498ed2e491a1182fd8d8b07": {
         "type": "object",
         "properties": {
@@ -5795,6 +5814,13 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/Wire_8a043645de2f428fe2098514a847d0dd64d7163a329967dc6b25b26a1a8c939e"
+            },
+            "nullable": true
+          },
+          "servingReaders": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Wire_7645059a259de21a27c488c1c0112e2ac0fa96e8a56b74abbce1c40dbfd40b05"
             },
             "nullable": true
           },
@@ -7337,6 +7363,17 @@
           }
         }
       },
+      "Wire_3cd85b784f2c3502e129ac705feb454c606c94410965375e5762ced13873233a": {
+        "type": "object",
+        "properties": {
+          "outputType": {
+            "type": "string"
+          },
+          "path": {
+            "type": "string"
+          }
+        }
+      },
       "Wire_4005354453da2a3b21d88c48a90831cfd66f9382e7b23092aff074c99385dad7": {
         "type": "object",
         "properties": {
@@ -7344,6 +7381,25 @@
             "$ref": "#/components/schemas/Wire_5f3729574877d8503a4dec333774588fe1c7a2ed2ff47c9b7076fcd0f551abe7"
           },
           "revision": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
+      "Wire_400f6b9c5c1c3eb278ef0d56823d670b30a7a266ff55cd84942590cb046929b4": {
+        "type": "object",
+        "properties": {
+          "componentId": {
+            "type": "string"
+          },
+          "sourceRevision": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "specHash": {
+            "type": "string"
+          },
+          "version": {
             "type": "integer",
             "format": "int64"
           }
@@ -8659,6 +8715,25 @@
           }
         }
       },
+      "Wire_6db61a96ae7dc27be6c71a83c099ce8d86239259db86c93d03a5e6d9f513c5c8": {
+        "type": "object",
+        "properties": {
+          "componentId": {
+            "type": "string"
+          },
+          "sourceRevision": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "specHash": {
+            "type": "string"
+          },
+          "version": {
+            "type": "integer",
+            "format": "int64"
+          }
+        }
+      },
       "Wire_6e57275ee6e6e1b65e583eed6459bd78d0642e1645c5d8207588a42c34b4171d": {
         "type": "object",
         "properties": {
@@ -8976,6 +9051,13 @@
             },
             "nullable": true
           },
+          "servingReaders": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Wire_400f6b9c5c1c3eb278ef0d56823d670b30a7a266ff55cd84942590cb046929b4"
+            },
+            "nullable": true
+          },
           "servingRevision": {
             "type": "integer",
             "minimum": 0
@@ -9032,6 +9114,25 @@
           "updatedAt": {
             "type": "string",
             "format": "date-time"
+          }
+        }
+      },
+      "Wire_7645059a259de21a27c488c1c0112e2ac0fa96e8a56b74abbce1c40dbfd40b05": {
+        "type": "object",
+        "properties": {
+          "componentId": {
+            "type": "string"
+          },
+          "sourceRevision": {
+            "type": "integer",
+            "format": "int64"
+          },
+          "specHash": {
+            "type": "string"
+          },
+          "version": {
+            "type": "integer",
+            "format": "int64"
           }
         }
       },
@@ -9797,6 +9898,13 @@
           "package": {
             "type": "string"
           },
+          "readerRoutes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Wire_3cd85b784f2c3502e129ac705feb454c606c94410965375e5762ced13873233a"
+            },
+            "nullable": true
+          },
           "readers": {
             "type": "array",
             "items": {
@@ -10033,6 +10141,13 @@
           },
           "package": {
             "type": "string"
+          },
+          "readerRoutes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Wire_e0850994bd185bf9781ec1a188761c0be783fce7862dbcd5b1bfaa1da8d01a5f"
+            },
+            "nullable": true
           },
           "readers": {
             "type": "array",
@@ -10333,6 +10448,13 @@
           },
           "package": {
             "type": "string"
+          },
+          "readerRoutes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Wire_c22496f285aa24ef64b2022b9d81e685b09f4fe69f626dc1782511c1f73e0d89"
+            },
+            "nullable": true
           },
           "readers": {
             "type": "array",
@@ -10817,6 +10939,17 @@
           }
         }
       },
+      "Wire_b011726b85a4672d990dce7bd3fb1835675ea767103b2eed794a756b9e852e2a": {
+        "type": "object",
+        "properties": {
+          "outputType": {
+            "type": "string"
+          },
+          "path": {
+            "type": "string"
+          }
+        }
+      },
       "Wire_b202a27129afca41f80f68ed94bc40b9a93d92d84de82126bac7e1e2ec9433fe": {
         "type": "object",
         "properties": {
@@ -11056,6 +11189,13 @@
             "type": "array",
             "items": {
               "$ref": "#/components/schemas/Wire_8f7fad9dd8b6abd3e6b80bf74322af5d300cff624ef4201d2945e5138df48d67"
+            },
+            "nullable": true
+          },
+          "servingReaders": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Wire_6db61a96ae7dc27be6c71a83c099ce8d86239259db86c93d03a5e6d9f513c5c8"
             },
             "nullable": true
           },
@@ -11367,6 +11507,17 @@
           "versionNo": {
             "type": "integer",
             "format": "int64"
+          }
+        }
+      },
+      "Wire_c22496f285aa24ef64b2022b9d81e685b09f4fe69f626dc1782511c1f73e0d89": {
+        "type": "object",
+        "properties": {
+          "outputType": {
+            "type": "string"
+          },
+          "path": {
+            "type": "string"
           }
         }
       },
@@ -11863,6 +12014,13 @@
             },
             "nullable": true
           },
+          "servingReaders": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Wire_096b3cd7f88ceaf01a663dbd3e782927d98f861c97e0f1bf2c06751dae32b9ec"
+            },
+            "nullable": true
+          },
           "servingRevision": {
             "type": "integer",
             "minimum": 0
@@ -12225,6 +12383,13 @@
           "package": {
             "type": "string"
           },
+          "readerRoutes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Wire_b011726b85a4672d990dce7bd3fb1835675ea767103b2eed794a756b9e852e2a"
+            },
+            "nullable": true
+          },
           "readers": {
             "type": "array",
             "items": {
@@ -12428,6 +12593,17 @@
               "$ref": "#/components/schemas/Wire_74351763c29950c961051e50aeb24952aa30d1e581ca2304e7e19733fb4dbf03"
             },
             "nullable": true
+          }
+        }
+      },
+      "Wire_e0850994bd185bf9781ec1a188761c0be783fce7862dbcd5b1bfaa1da8d01a5f": {
+        "type": "object",
+        "properties": {
+          "outputType": {
+            "type": "string"
+          },
+          "path": {
+            "type": "string"
           }
         }
       },

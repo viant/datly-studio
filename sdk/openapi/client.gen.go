@@ -2154,6 +2154,14 @@ type Wire091194e49085cc2a27986a3bd316bf3e4363141dfbb99ab4b2fa18370c6cdb88 struct
 	Total              *int64                                                                  `json:"total,omitempty"`
 }
 
+// Wire096b3cd7f88ceaf01a663dbd3e782927d98f861c97e0f1bf2c06751dae32b9ec defines model for Wire_096b3cd7f88ceaf01a663dbd3e782927d98f861c97e0f1bf2c06751dae32b9ec.
+type Wire096b3cd7f88ceaf01a663dbd3e782927d98f861c97e0f1bf2c06751dae32b9ec struct {
+	ComponentId    *string `json:"componentId,omitempty"`
+	SourceRevision *int64  `json:"sourceRevision,omitempty"`
+	SpecHash       *string `json:"specHash,omitempty"`
+	Version        *int64  `json:"version,omitempty"`
+}
+
 // Wire09df33dcbf2664a7a55ef590811d92c59af059f56498ed2e491a1182fd8d8b07 defines model for Wire_09df33dcbf2664a7a55ef590811d92c59af059f56498ed2e491a1182fd8d8b07.
 type Wire09df33dcbf2664a7a55ef590811d92c59af059f56498ed2e491a1182fd8d8b07 struct {
 	ExcludeDefault *bool   `json:"excludeDefault,omitempty"`
@@ -2427,6 +2435,7 @@ type Wire1b4d65d84681c5d69240195c89d7453c5500d8eae74709fec9383814ed2cfda9 struct
 	ChannelRevision   *int                                                                    `json:"channelRevision,omitempty"`
 	Name              *string                                                                 `json:"name,omitempty"`
 	Revisions         *[]Wire8a043645de2f428fe2098514a847d0dd64d7163a329967dc6b25b26a1a8c939e `json:"revisions,omitempty"`
+	ServingReaders    *[]Wire7645059a259de21a27c488c1c0112e2ac0fa96e8a56b74abbce1c40dbfd40b05 `json:"servingReaders,omitempty"`
 	ServingRevision   *int                                                                    `json:"servingRevision,omitempty"`
 	Verification      *string                                                                 `json:"verification,omitempty"`
 }
@@ -3084,10 +3093,24 @@ type Wire3cd464989c150f4ca0b00b3d8d3628d2b1fe67ab85b72705ab0e70f949f86c37 struct
 	Policies    *map[string]Wire2814de9651d34fb853f6a86b2936b81947b070cd306c8f39e5a036a9a3e140d6 `json:"policies,omitempty"`
 }
 
+// Wire3cd85b784f2c3502e129ac705feb454c606c94410965375e5762ced13873233a defines model for Wire_3cd85b784f2c3502e129ac705feb454c606c94410965375e5762ced13873233a.
+type Wire3cd85b784f2c3502e129ac705feb454c606c94410965375e5762ced13873233a struct {
+	OutputType *string `json:"outputType,omitempty"`
+	Path       *string `json:"path,omitempty"`
+}
+
 // Wire4005354453da2a3b21d88c48a90831cfd66f9382e7b23092aff074c99385dad7 defines model for Wire_4005354453da2a3b21d88c48a90831cfd66f9382e7b23092aff074c99385dad7.
 type Wire4005354453da2a3b21d88c48a90831cfd66f9382e7b23092aff074c99385dad7 struct {
 	Resource *Wire5f3729574877d8503a4dec333774588fe1c7a2ed2ff47c9b7076fcd0f551abe7 `json:"resource,omitempty"`
 	Revision *int64                                                                `json:"revision,omitempty"`
+}
+
+// Wire400f6b9c5c1c3eb278ef0d56823d670b30a7a266ff55cd84942590cb046929b4 defines model for Wire_400f6b9c5c1c3eb278ef0d56823d670b30a7a266ff55cd84942590cb046929b4.
+type Wire400f6b9c5c1c3eb278ef0d56823d670b30a7a266ff55cd84942590cb046929b4 struct {
+	ComponentId    *string `json:"componentId,omitempty"`
+	SourceRevision *int64  `json:"sourceRevision,omitempty"`
+	SpecHash       *string `json:"specHash,omitempty"`
+	Version        *int64  `json:"version,omitempty"`
 }
 
 // Wire40408f0a0b8acd6d878be4326076378aa96079592be6ec18a7919fc73b6ee6cb defines model for Wire_40408f0a0b8acd6d878be4326076378aa96079592be6ec18a7919fc73b6ee6cb.
@@ -3643,6 +3666,14 @@ type Wire6bdc906e5944153cacf17027ff97fe2e0524311a1c332c218e05c2fb3a05012d struct
 	ParentColumn *string `json:"parentColumn,omitempty"`
 }
 
+// Wire6db61a96ae7dc27be6c71a83c099ce8d86239259db86c93d03a5e6d9f513c5c8 defines model for Wire_6db61a96ae7dc27be6c71a83c099ce8d86239259db86c93d03a5e6d9f513c5c8.
+type Wire6db61a96ae7dc27be6c71a83c099ce8d86239259db86c93d03a5e6d9f513c5c8 struct {
+	ComponentId    *string `json:"componentId,omitempty"`
+	SourceRevision *int64  `json:"sourceRevision,omitempty"`
+	SpecHash       *string `json:"specHash,omitempty"`
+	Version        *int64  `json:"version,omitempty"`
+}
+
 // Wire6e57275ee6e6e1b65e583eed6459bd78d0642e1645c5d8207588a42c34b4171d defines model for Wire_6e57275ee6e6e1b65e583eed6459bd78d0642e1645c5d8207588a42c34b4171d.
 type Wire6e57275ee6e6e1b65e583eed6459bd78d0642e1645c5d8207588a42c34b4171d struct {
 	Content                *string `json:"content,omitempty"`
@@ -3794,6 +3825,7 @@ type Wire74351763c29950c961051e50aeb24952aa30d1e581ca2304e7e19733fb4dbf03 struct
 	ChannelRevision   *int                                                                    `json:"channelRevision,omitempty"`
 	Name              *string                                                                 `json:"name,omitempty"`
 	Revisions         *[]Wire9b7e8fc79133edf39667e4b58cf4e8a34d464268334f4958a1e67945ff008d8a `json:"revisions,omitempty"`
+	ServingReaders    *[]Wire400f6b9c5c1c3eb278ef0d56823d670b30a7a266ff55cd84942590cb046929b4 `json:"servingReaders,omitempty"`
 	ServingRevision   *int                                                                    `json:"servingRevision,omitempty"`
 	Verification      *string                                                                 `json:"verification,omitempty"`
 }
@@ -3814,6 +3846,14 @@ type Wire7500b9317030713f187b24a1e5fdc5a3b126e5bb2b5fb59f60d5b9d5be652a23 struct
 	SecretConfigured  *bool       `json:"secretConfigured,omitempty"`
 	Status            *string     `json:"status,omitempty"`
 	UpdatedAt         *time.Time  `json:"updatedAt,omitempty"`
+}
+
+// Wire7645059a259de21a27c488c1c0112e2ac0fa96e8a56b74abbce1c40dbfd40b05 defines model for Wire_7645059a259de21a27c488c1c0112e2ac0fa96e8a56b74abbce1c40dbfd40b05.
+type Wire7645059a259de21a27c488c1c0112e2ac0fa96e8a56b74abbce1c40dbfd40b05 struct {
+	ComponentId    *string `json:"componentId,omitempty"`
+	SourceRevision *int64  `json:"sourceRevision,omitempty"`
+	SpecHash       *string `json:"specHash,omitempty"`
+	Version        *int64  `json:"version,omitempty"`
 }
 
 // Wire77752153da43bb0addc9d671944e117883dbc02c23b23f9dead496b805929938 defines model for Wire_77752153da43bb0addc9d671944e117883dbc02c23b23f9dead496b805929938.
@@ -4120,10 +4160,11 @@ type Wire898c903bc4eef9b996d8948010fb2ca3d9389d10ce499b1be1015bbbba75993c_Versio
 
 // Wire8a043645de2f428fe2098514a847d0dd64d7163a329967dc6b25b26a1a8c939e defines model for Wire_8a043645de2f428fe2098514a847d0dd64d7163a329967dc6b25b26a1a8c939e.
 type Wire8a043645de2f428fe2098514a847d0dd64d7163a329967dc6b25b26a1a8c939e struct {
-	Fingerprint *string                                                                 `json:"fingerprint,omitempty"`
-	Package     *string                                                                 `json:"package,omitempty"`
-	Readers     *[]Wire3735e967b914b1ddf1f4746644b5868414535bb1a5517fe95f045fdc4a5422ef `json:"readers,omitempty"`
-	Revision    *int                                                                    `json:"revision,omitempty"`
+	Fingerprint  *string                                                                 `json:"fingerprint,omitempty"`
+	Package      *string                                                                 `json:"package,omitempty"`
+	ReaderRoutes *[]Wire3cd85b784f2c3502e129ac705feb454c606c94410965375e5762ced13873233a `json:"readerRoutes,omitempty"`
+	Readers      *[]Wire3735e967b914b1ddf1f4746644b5868414535bb1a5517fe95f045fdc4a5422ef `json:"readers,omitempty"`
+	Revision     *int                                                                    `json:"revision,omitempty"`
 }
 
 // Wire8a4c5788a2cf03a1e9aa38c97c22d5a352f6091ad7274cee621e3739a342c0f4 defines model for Wire_8a4c5788a2cf03a1e9aa38c97c22d5a352f6091ad7274cee621e3739a342c0f4.
@@ -4232,10 +4273,11 @@ type Wire8e91903699babbed9e7ba5df80407c5e4ba8d274d534089cde3a462c51f42580_Rule s
 
 // Wire8f7fad9dd8b6abd3e6b80bf74322af5d300cff624ef4201d2945e5138df48d67 defines model for Wire_8f7fad9dd8b6abd3e6b80bf74322af5d300cff624ef4201d2945e5138df48d67.
 type Wire8f7fad9dd8b6abd3e6b80bf74322af5d300cff624ef4201d2945e5138df48d67 struct {
-	Fingerprint *string                                                                 `json:"fingerprint,omitempty"`
-	Package     *string                                                                 `json:"package,omitempty"`
-	Readers     *[]Wire1ada910aaeea053904c0a64de88635468ff797a23aca85312c91df6297962ead `json:"readers,omitempty"`
-	Revision    *int                                                                    `json:"revision,omitempty"`
+	Fingerprint  *string                                                                 `json:"fingerprint,omitempty"`
+	Package      *string                                                                 `json:"package,omitempty"`
+	ReaderRoutes *[]WireE0850994bd185bf9781ec1a188761c0be783fce7862dbcd5b1bfaa1da8d01a5f `json:"readerRoutes,omitempty"`
+	Readers      *[]Wire1ada910aaeea053904c0a64de88635468ff797a23aca85312c91df6297962ead `json:"readers,omitempty"`
+	Revision     *int                                                                    `json:"revision,omitempty"`
 }
 
 // Wire923fe393829758a49477a04947afbca35d7c7c9dd0516e29fffeac7678b90e3b defines model for Wire_923fe393829758a49477a04947afbca35d7c7c9dd0516e29fffeac7678b90e3b.
@@ -4369,10 +4411,11 @@ type Wire98e1917fed0114d8322acbb4ce7aef016a21bb0c76a0b80282b9a64ae495be9c struct
 
 // Wire9b7e8fc79133edf39667e4b58cf4e8a34d464268334f4958a1e67945ff008d8a defines model for Wire_9b7e8fc79133edf39667e4b58cf4e8a34d464268334f4958a1e67945ff008d8a.
 type Wire9b7e8fc79133edf39667e4b58cf4e8a34d464268334f4958a1e67945ff008d8a struct {
-	Fingerprint *string                                                                 `json:"fingerprint,omitempty"`
-	Package     *string                                                                 `json:"package,omitempty"`
-	Readers     *[]Wire39b0c9ce9b17429b4b463f85a1d2929afc6f504b9f165c31abb47a8c6ef94b42 `json:"readers,omitempty"`
-	Revision    *int                                                                    `json:"revision,omitempty"`
+	Fingerprint  *string                                                                 `json:"fingerprint,omitempty"`
+	Package      *string                                                                 `json:"package,omitempty"`
+	ReaderRoutes *[]WireC22496f285aa24ef64b2022b9d81e685b09f4fe69f626dc1782511c1f73e0d89 `json:"readerRoutes,omitempty"`
+	Readers      *[]Wire39b0c9ce9b17429b4b463f85a1d2929afc6f504b9f165c31abb47a8c6ef94b42 `json:"readers,omitempty"`
+	Revision     *int                                                                    `json:"revision,omitempty"`
 }
 
 // Wire9b9625c5bec32646decbda4f9d3e2d367c5b2ccc04c411e68f25c2e19cfc951e defines model for Wire_9b9625c5bec32646decbda4f9d3e2d367c5b2ccc04c411e68f25c2e19cfc951e.
@@ -4578,6 +4621,12 @@ type WireAffe7195b4b994e2bc73c2eafa9399e8aa7e19dc564d21b68f89ebdea0b9ea19_Versio
 	union json.RawMessage
 }
 
+// WireB011726b85a4672d990dce7bd3fb1835675ea767103b2eed794a756b9e852e2a defines model for Wire_b011726b85a4672d990dce7bd3fb1835675ea767103b2eed794a756b9e852e2a.
+type WireB011726b85a4672d990dce7bd3fb1835675ea767103b2eed794a756b9e852e2a struct {
+	OutputType *string `json:"outputType,omitempty"`
+	Path       *string `json:"path,omitempty"`
+}
+
 // WireB202a27129afca41f80f68ed94bc40b9a93d92d84de82126bac7e1e2ec9433fe defines model for Wire_b202a27129afca41f80f68ed94bc40b9a93d92d84de82126bac7e1e2ec9433fe.
 type WireB202a27129afca41f80f68ed94bc40b9a93d92d84de82126bac7e1e2ec9433fe struct {
 	Bundle        *Wire9d8264983bf04cffa36aaebff7ed30c4e0090d3061c007830e518f3633d58fb8 `json:"bundle,omitempty"`
@@ -4682,6 +4731,7 @@ type WireBa39f11c51abace6731198caf2c8e87c3aaf7caaca2ac03f0f17ef92514c5481 struct
 	ChannelRevision   *int                                                                    `json:"channelRevision,omitempty"`
 	Name              *string                                                                 `json:"name,omitempty"`
 	Revisions         *[]Wire8f7fad9dd8b6abd3e6b80bf74322af5d300cff624ef4201d2945e5138df48d67 `json:"revisions,omitempty"`
+	ServingReaders    *[]Wire6db61a96ae7dc27be6c71a83c099ce8d86239259db86c93d03a5e6d9f513c5c8 `json:"servingReaders,omitempty"`
 	ServingRevision   *int                                                                    `json:"servingRevision,omitempty"`
 	Verification      *string                                                                 `json:"verification,omitempty"`
 }
@@ -4797,6 +4847,12 @@ type WireBf3995c764f467c660824a6600a7149dc689d4778f0ef6b160e197a2ae0b7016 struct
 	ResourceId             *string `json:"resourceId,omitempty"`
 	ResourcePath           *string `json:"resourcePath,omitempty"`
 	VersionNo              *int64  `json:"versionNo,omitempty"`
+}
+
+// WireC22496f285aa24ef64b2022b9d81e685b09f4fe69f626dc1782511c1f73e0d89 defines model for Wire_c22496f285aa24ef64b2022b9d81e685b09f4fe69f626dc1782511c1f73e0d89.
+type WireC22496f285aa24ef64b2022b9d81e685b09f4fe69f626dc1782511c1f73e0d89 struct {
+	OutputType *string `json:"outputType,omitempty"`
+	Path       *string `json:"path,omitempty"`
 }
 
 // WireC3165cf4a873913ce00d191695cde0c9734357c8a456041fe80521b5e82ab089 defines model for Wire_c3165cf4a873913ce00d191695cde0c9734357c8a456041fe80521b5e82ab089.
@@ -5037,6 +5093,7 @@ type WireD43e0185a622598aa849bd5ea80b3d0f519ce8cca8f0ede567ba2cbbfd22661e struct
 	ChannelRevision   *int                                                                    `json:"channelRevision,omitempty"`
 	Name              *string                                                                 `json:"name,omitempty"`
 	Revisions         *[]WireDa370e79d604394158473354ff43aa044f31a82561872ede2566566a485536ea `json:"revisions,omitempty"`
+	ServingReaders    *[]Wire096b3cd7f88ceaf01a663dbd3e782927d98f861c97e0f1bf2c06751dae32b9ec `json:"servingReaders,omitempty"`
 	ServingRevision   *int                                                                    `json:"servingRevision,omitempty"`
 	Verification      *string                                                                 `json:"verification,omitempty"`
 }
@@ -5185,10 +5242,11 @@ type WireD96f9f6e74952b34f1e493521a586f731028cc293d50a0439ca0ba97d376ca3c struct
 
 // WireDa370e79d604394158473354ff43aa044f31a82561872ede2566566a485536ea defines model for Wire_da370e79d604394158473354ff43aa044f31a82561872ede2566566a485536ea.
 type WireDa370e79d604394158473354ff43aa044f31a82561872ede2566566a485536ea struct {
-	Fingerprint *string                                                                 `json:"fingerprint,omitempty"`
-	Package     *string                                                                 `json:"package,omitempty"`
-	Readers     *[]Wire9d0c0799b8045148d41961aba2001ede0fe0abb47ad2b1d33d51fb75187b54d7 `json:"readers,omitempty"`
-	Revision    *int                                                                    `json:"revision,omitempty"`
+	Fingerprint  *string                                                                 `json:"fingerprint,omitempty"`
+	Package      *string                                                                 `json:"package,omitempty"`
+	ReaderRoutes *[]WireB011726b85a4672d990dce7bd3fb1835675ea767103b2eed794a756b9e852e2a `json:"readerRoutes,omitempty"`
+	Readers      *[]Wire9d0c0799b8045148d41961aba2001ede0fe0abb47ad2b1d33d51fb75187b54d7 `json:"readers,omitempty"`
+	Revision     *int                                                                    `json:"revision,omitempty"`
 }
 
 // WireDc7d19b963043f09d2349eb8f581a65f7e20e3be2a6bce59a4837debdae7a8b2 defines model for Wire_dc7d19b963043f09d2349eb8f581a65f7e20e3be2a6bce59a4837debdae7a8b2.
@@ -5261,6 +5319,12 @@ type WireDf12dfa59799793038c477f45c5acb6ce486b84479f8df9c47f1698fc478a940 struct
 // WireDf5c4ac0bec9a028918415186366b6759337d2e194fe2bca769ecef360232fde defines model for Wire_df5c4ac0bec9a028918415186366b6759337d2e194fe2bca769ecef360232fde.
 type WireDf5c4ac0bec9a028918415186366b6759337d2e194fe2bca769ecef360232fde struct {
 	Items *[]Wire74351763c29950c961051e50aeb24952aa30d1e581ca2304e7e19733fb4dbf03 `json:"items,omitempty"`
+}
+
+// WireE0850994bd185bf9781ec1a188761c0be783fce7862dbcd5b1bfaa1da8d01a5f defines model for Wire_e0850994bd185bf9781ec1a188761c0be783fce7862dbcd5b1bfaa1da8d01a5f.
+type WireE0850994bd185bf9781ec1a188761c0be783fce7862dbcd5b1bfaa1da8d01a5f struct {
+	OutputType *string `json:"outputType,omitempty"`
+	Path       *string `json:"path,omitempty"`
 }
 
 // WireE0b9d64ac7d2034342d226cd5a657956619fb94bfab0f429f31d295bbee568fb defines model for Wire_e0b9d64ac7d2034342d226cd5a657956619fb94bfab0f429f31d295bbee568fb.

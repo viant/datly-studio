@@ -218,11 +218,18 @@ func (s *Service) Reload(ctx context.Context, generation int64) error {
 	return s.reload(ctx, &generation)
 }
 
-func (s *Service) reload(ctx context.Context, candidate *int64) error {
+func (s *Service) reload(ctx context.Context, candidate *int64) (resultErr error) {
 	s.reloadMu.Lock()
 	defer s.reloadMu.Unlock()
+	p := s.componentTools
+	follows := p != nil && p.followsReaders()
+	if follows {
+		p.refreshMu.Lock()
+		defer p.refreshMu.Unlock()
+	}
 	var failures []sdk.Diagnostic
 	var reports reportBuild
+	defer func() { resultErr = errors.Join(resultErr, reports.discardStagedHandlers(ctx)) }()
 	assets := namespacemcp.AssetHeads{Skills: make(map[string]int)}
 	if s.config.namespaceDefinitions != nil {
 		if ns, ok := s.config.namespaceDefinitions.Lookup(s.config.NamespaceID); ok {
@@ -234,14 +241,25 @@ func (s *Service) reload(ctx context.Context, candidate *int64) error {
 		revision = uint64(*candidate)
 	}
 	err := s.manager.Reload(ctx, application.Request{Revision: revision, Compile: func(ctx context.Context, seed *typecatalog.Catalog) (*application.Build, error) {
-		return s.compileObserved(ctx, seed, candidate, &failures, &reports, &assets)
+		build, err := s.compileObserved(ctx, seed, candidate, &failures, &reports, &assets)
+		if err == nil && follows {
+			err = p.stagePublishedHandlers(ctx, &reports, candidate != nil)
+			if err != nil && build.Shutdown != nil {
+				err = errors.Join(err, build.Shutdown(context.WithoutCancel(ctx)))
+			}
+		}
+		return build, err
 	}})
 	if err == nil {
 		s.diagnosticMu.Lock()
 		s.readerDiagnostics = failures
 		s.publishedAssetHeads = assets
 		s.diagnosticMu.Unlock()
-		err = s.componentTools.refresh(ctx, &reports)
+		if follows {
+			err = p.refreshLocked(ctx, &reports)
+		} else {
+			err = s.componentTools.refresh(ctx, &reports)
+		}
 	} else if candidate == nil && s.componentTools != nil {
 		// A failed refresh must never keep serving previously enabled reports.
 		s.componentTools.mu.Lock()
@@ -286,6 +304,16 @@ func (s *Service) compileObserved(ctx context.Context, seed *typecatalog.Catalog
 			return nil, err
 		}
 		inspectors = append(inspectors, reports.capture)
+		if p := s.componentTools; p.followsReaders() {
+			reports.publishedReaders = make(map[string]definition)
+			if assets != nil {
+				reports.namespaceETag = assets.ETag
+				reports.componentHeads = assets.Components
+			}
+			inspectors = append(inspectors, func(d definition, r *registry.RegisteredComponent, _ *studiors.Loaded) error {
+				return reports.capturePublishedReader(d, r, p.handlers.routePaths)
+			})
+		}
 	}
 	build, err := s.compileDefinitionsObserved(ctx, seed, definitions, failures, skillHeads, inspectors...)
 	if err != nil {
@@ -697,6 +725,12 @@ func (s *Service) compileDefinitionsObserved(ctx context.Context, seed *typecata
 		outputType := contract.OutputType
 		identity := ReaderIdentity{Owner: definition.owner, Namespace: definition.namespace, ReportID: definition.reportID}
 		binding := s.config.ReaderOutputTypes[identity]
+		if definition.handlerOutput != "" {
+			if binding != "" && binding != definition.handlerOutput {
+				return nil, fmt.Errorf("conflicting output type for %s", definition.reportID)
+			}
+			binding = definition.handlerOutput
+		}
 		if binding != "" {
 			linked, found, resolveErr := contract.Types.ResolveRuntimeType(typecatalog.PackageAuthority, binding)
 			if resolveErr == nil && !found {
@@ -788,6 +822,9 @@ func (s *Service) compileDefinitionsObserved(ctx context.Context, seed *typecata
 			slog.InfoContext(ctx, "Studio linked reader prepared", "componentId", definition.reportID, "version", definition.versionNo, "outputType", outputType.PkgPath()+"."+outputType.Name())
 		}
 		registrations = append(registrations, compiledRegistrations...)
+		if len(inspect) > 0 && s.componentTools != nil && s.componentTools.followsReaders() {
+			definition.bindingIdentity = compiledartifact.DataIdentity(definition.namespaceID, pools[definition.namespaceID].captured[definition.reportID])
+		}
 		for _, registered := range compiledRegistrations {
 			for _, capture := range inspect {
 				if err = capture(definition, registered, loadedResources); err != nil {
@@ -1112,6 +1149,8 @@ func reportForResourceURI(prefixes map[string]string, uri string) string {
 }
 
 type definition struct {
+	handlerOutput                                                 string
+	bindingIdentity                                               string
 	specHash                                                      string
 	sourceRevision                                                int64
 	authoredDQL                                                   string

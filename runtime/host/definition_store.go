@@ -117,7 +117,7 @@ func (s *publishedDefinitionStore) Definitions(ctx context.Context, generation *
 			}
 			mapped.namespaceID = item.NamespaceId
 			mapped.owner, mapped.namespace, mapped.resourceCheck = item.OwnerId, item.Namespace, item.ResourceCheckEnabled
-			mapped.sourceRevision, mapped.authoredDQL = item.SourceRevision, item.AuthoredDql
+			mapped.sourceRevision, mapped.authoredDQL, mapped.specHash = item.SourceRevision, item.AuthoredDql, item.SpecHash
 			rows = append(rows, mapped)
 		}
 		return rows, nil
@@ -148,7 +148,7 @@ func (s *publishedDefinitionStore) Definitions(ctx context.Context, generation *
 		}
 		mapped.namespaceID = item.NamespaceId
 		mapped.owner, mapped.namespace, mapped.resourceCheck = item.OwnerId, item.Namespace, item.ResourceCheckEnabled
-		mapped.sourceRevision, mapped.authoredDQL = item.SourceRevision, item.AuthoredDql
+		mapped.sourceRevision, mapped.authoredDQL, mapped.specHash = item.SourceRevision, item.AuthoredDql, item.SpecHash
 		rows = append(rows, mapped)
 	}
 	return rows, nil

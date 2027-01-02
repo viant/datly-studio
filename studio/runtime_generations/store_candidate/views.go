@@ -9,6 +9,7 @@ type PublishedDefinition struct {
 	Namespace            string  `json:"namespace" sqlx:"namespace"`
 	NamespaceId          string  `json:"namespaceId" sqlx:"namespace_id"`
 	ResourceCheckEnabled bool    `json:"resourceCheckEnabled" sqlx:"resource_check_enabled"`
+	SpecHash             string  `json:"specHash" sqlx:"spec_hash"`
 	SourceRevision       int64   `json:"sourceRevision" sqlx:"source_revision"`
 	VersionNo            int     `json:"versionNo" sqlx:"version_no"`
 	ComponentScope       string  `json:"componentScope" sqlx:"component_scope"`

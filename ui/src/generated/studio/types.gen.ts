@@ -1654,6 +1654,13 @@ export type Wire091194E49085Cc2A27986A3Bd316Bf3E4363141Dfbb99Ab4B2Fa18370C6Cdb88
     total?: number;
 };
 
+export type Wire096B3Cd7F88Ceaf01A663Dbd3E782927D98F861C97E0F1Bf2C06751Dae32B9Ec = {
+    componentId?: string;
+    sourceRevision?: number;
+    specHash?: string;
+    version?: number;
+};
+
 export type Wire09Df33Dcbf2664A7A55Ef590811D92C59Af059F56498Ed2E491A1182Fd8D8B07 = {
     excludeDefault?: boolean;
     name?: string;
@@ -1828,6 +1835,7 @@ export type Wire1B4D65D84681C5D69240195C89D7453C5500D8Eae74709Fec9383814Ed2Cfda9
     channelRevision?: number;
     name?: string;
     revisions?: Array<Wire8A043645De2F428Fe2098514A847D0Dd64D7163A329967Dc6B25B26A1A8C939e> | null;
+    servingReaders?: Array<Wire7645059A259De21A27C488C1C0112E2Ac0Fa96E8A56B74Abbce1C40Dbfd40B05> | null;
     servingRevision?: number;
     verification?: string;
 };
@@ -2285,9 +2293,21 @@ export type Wire3Cd464989C150F4Ca0B00B3D8D3628D2B1Fe67Ab85B72705Ab0E70F949F86C37
     } | null;
 };
 
+export type Wire3Cd85B784F2C3502E129Ac705Feb454C606C94410965375E5762Ced13873233a = {
+    outputType?: string;
+    path?: string;
+};
+
 export type Wire4005354453Da2A3B21D88C48A90831Cfd66F9382E7B23092Aff074C99385Dad7 = {
     resource?: Wire5F3729574877D8503A4Dec333774588Fe1C7A2Ed2Ff47C9B7076Fcd0F551Abe7;
     revision?: number;
+};
+
+export type Wire400F6B9C5C1C3Eb278Ef0D56823D670B30A7A266Ff55Cd84942590Cb046929B4 = {
+    componentId?: string;
+    sourceRevision?: number;
+    specHash?: string;
+    version?: number;
 };
 
 export type Wire40408F0A0B8Acd6D878Be4326076378Aa96079592Be6Ec18A7919Fc73B6Ee6Cb = {
@@ -2715,6 +2735,13 @@ export type Wire6Bdc906E5944153Cacf17027Ff97Fe2E0524311A1C332C218E05C2Fb3A05012d
     parentColumn?: string;
 };
 
+export type Wire6Db61A96Ae7Dc27Be6C71A83C099Ce8D86239259Db86C93D03A5E6D9F513C5C8 = {
+    componentId?: string;
+    sourceRevision?: number;
+    specHash?: string;
+    version?: number;
+};
+
 export type Wire6E57275Ee6E6E1B65E583Eed6459Bd78D0642E1645C5D8207588A42C34B4171d = {
     content?: string;
     contentSha256?: string;
@@ -2793,6 +2820,7 @@ export type Wire74351763C29950C961051E50Aeb24952Aa30D1E581Ca2304E7E19733Fb4Dbf03
     channelRevision?: number;
     name?: string;
     revisions?: Array<Wire9B7E8Fc79133Edf39667E4B58Cf4E8A34D464268334F4958A1E67945Ff008D8a> | null;
+    servingReaders?: Array<Wire400F6B9C5C1C3Eb278Ef0D56823D670B30A7A266Ff55Cd84942590Cb046929B4> | null;
     servingRevision?: number;
     verification?: string;
 };
@@ -2812,6 +2840,13 @@ export type Wire7500B9317030713F187B24A1E5Fdc5A3B126E5Bb2B5Fb59F60D5B9D5Be652A23
     secretConfigured?: boolean;
     status?: string;
     updatedAt?: string;
+};
+
+export type Wire7645059A259De21A27C488C1C0112E2Ac0Fa96E8A56B74Abbce1C40Dbfd40B05 = {
+    componentId?: string;
+    sourceRevision?: number;
+    specHash?: string;
+    version?: number;
 };
 
 export type Wire77752153Da43Bb0Addc9D671944E117883Dbc02C23B23F9Dead496B805929938 = {
@@ -3063,6 +3098,7 @@ export type Wire898C903Bc4Eef9B996D8948010Fb2Ca3D9389D10Ce499B1Be1015Bbbba75993c
 export type Wire8A043645De2F428Fe2098514A847D0Dd64D7163A329967Dc6B25B26A1A8C939e = {
     fingerprint?: string;
     package?: string;
+    readerRoutes?: Array<Wire3Cd85B784F2C3502E129Ac705Feb454C606C94410965375E5762Ced13873233a> | null;
     readers?: Array<Wire3735E967B914B1Ddf1F4746644B5868414535Bb1A5517Fe95F045Fdc4A5422Ef> | null;
     revision?: number;
 };
@@ -3122,6 +3158,7 @@ export type Wire8E91903699Babbed9E7Ba5Df80407C5E4Ba8D274D534089Cde3A462C51F42580
 export type Wire8F7Fad9Dd8B6Abd3E6B80Bf74322Af5D300Cff624Ef4201D2945E5138Df48D67 = {
     fingerprint?: string;
     package?: string;
+    readerRoutes?: Array<WireE0850994Bd185Bf9781Ec1A188761C0Be783Fce7862Dbcd5B1Bfaa1Da8D01A5f> | null;
     readers?: Array<Wire1Ada910Aaeea053904C0A64De88635468Ff797A23Aca85312C91Df6297962Ead> | null;
     revision?: number;
 };
@@ -3216,6 +3253,7 @@ export type Wire98E1917Fed0114D8322Acbb4Ce7Aef016A21Bb0C76A0B80282B9A64Ae495Be9c
 export type Wire9B7E8Fc79133Edf39667E4B58Cf4E8A34D464268334F4958A1E67945Ff008D8a = {
     fingerprint?: string;
     package?: string;
+    readerRoutes?: Array<WireC22496F285Aa24Ef64B2022B9D81E685B09F4Fe69F626Dc1782511C1F73E0D89> | null;
     readers?: Array<Wire39B0C9Ce9B17429B4B463F85A1D2929Afc6F504B9F165C31Abb47A8C6Ef94B42> | null;
     revision?: number;
 };
@@ -3345,6 +3383,11 @@ export type WireAffe7195B4B994E2Bc73C2Eafa9399E8Aa7E19Dc564D21B68F89Ebdea0B9Ea19
     version?: WireC3165Cf4A873913Ce00D191695Cde0C9734357C8A456041Fe80521B5E82Ab089 | null;
 };
 
+export type WireB011726B85A4672D990Dce7Bd3Fb1835675Ea767103B2Eed794A756B9E852E2a = {
+    outputType?: string;
+    path?: string;
+};
+
 export type WireB202A27129Afca41F80F68Ed94Bc40B9A93D92D84De82126Bac7E1E2Ec9433Fe = {
     bundle?: Wire9D8264983Bf04Cffa36Aaebff7Ed30C4E0090D3061C007830E518F3633D58Fb8;
     contentSha256?: string;
@@ -3416,6 +3459,7 @@ export type WireBa39F11C51Abace6731198Caf2C8E87C3Aaf7Caaca2Ac03F0F17Ef92514C5481
     channelRevision?: number;
     name?: string;
     revisions?: Array<Wire8F7Fad9Dd8B6Abd3E6B80Bf74322Af5D300Cff624Ef4201D2945E5138Df48D67> | null;
+    servingReaders?: Array<Wire6Db61A96Ae7Dc27Be6C71A83C099Ce8D86239259Db86C93D03A5E6D9F513C5C8> | null;
     servingRevision?: number;
     verification?: string;
 };
@@ -3514,6 +3558,11 @@ export type WireBf3995C764F467C660824A6600A7149Dc689D4778F0Ef6B160E197A2Ae0B7016
     resourceId?: string;
     resourcePath?: string;
     versionNo?: number;
+};
+
+export type WireC22496F285Aa24Ef64B2022B9D81E685B09F4Fe69F626Dc1782511C1F73E0D89 = {
+    outputType?: string;
+    path?: string;
 };
 
 export type WireC3165Cf4A873913Ce00D191695Cde0C9734357C8A456041Fe80521B5E82Ab089 = {
@@ -3648,6 +3697,7 @@ export type WireD43E0185A622598Aa849Bd5Ea80B3D0F519Ce8Cca8F0Ede567Ba2Cbbfd22661e
     channelRevision?: number;
     name?: string;
     revisions?: Array<WireDa370E79D604394158473354Ff43Aa044F31A82561872Ede2566566A485536Ea> | null;
+    servingReaders?: Array<Wire096B3Cd7F88Ceaf01A663Dbd3E782927D98F861C97E0F1Bf2C06751Dae32B9Ec> | null;
     servingRevision?: number;
     verification?: string;
 };
@@ -3772,6 +3822,7 @@ export type WireD96F9F6E74952B34F1E493521A586F731028Cc293D50A0439Ca0Ba97D376Ca3c
 export type WireDa370E79D604394158473354Ff43Aa044F31A82561872Ede2566566A485536Ea = {
     fingerprint?: string;
     package?: string;
+    readerRoutes?: Array<WireB011726B85A4672D990Dce7Bd3Fb1835675Ea767103B2Eed794A756B9E852E2a> | null;
     readers?: Array<Wire9D0C0799B8045148D41961Aba2001Ede0Fe0Abb47Ad2B1D33D51Fb75187B54D7> | null;
     revision?: number;
 };
@@ -3835,6 +3886,11 @@ export type WireDf12Dfa59799793038C477F45C5Acb6Ce486B84479F8Df9C47F1698Fc478A940
 
 export type WireDf5C4Ac0Bec9A028918415186366B6759337D2E194Fe2Bca769Ecef360232Fde = {
     items?: Array<Wire74351763C29950C961051E50Aeb24952Aa30D1E581Ca2304E7E19733Fb4Dbf03> | null;
+};
+
+export type WireE0850994Bd185Bf9781Ec1A188761C0Be783Fce7862Dbcd5B1Bfaa1Da8D01A5f = {
+    outputType?: string;
+    path?: string;
 };
 
 export type WireE0B9D64Ac7D2034342D226Cd5A657956619Fb94Bfab0F429F31D295Bbee568Fb = {

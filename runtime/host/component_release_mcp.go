@@ -144,6 +144,9 @@ func (p *componentTools) refresh(ctx context.Context, reports *reportBuild) (err
 	}
 	p.refreshMu.Lock()
 	defer p.refreshMu.Unlock()
+	return p.refreshLocked(ctx, reports)
+}
+func (p *componentTools) refreshLocked(ctx context.Context, reports *reportBuild) (err error) {
 	if p.closed {
 		return application.ErrClosed
 	}

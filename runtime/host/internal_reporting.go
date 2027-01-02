@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/viant/datly-studio/runtime/namespacemcp"
 	"sort"
 	"strconv"
 	"strings"
@@ -30,11 +31,15 @@ import (
 // Only an explicitly marked, source-owned native reader can enter the private
 // catalog. Generated companions and host extensions are never considered.
 type reportBuild struct {
-	namespace string
-	config    settings.Reporting
-	sources   map[string]string
-	readers   []*registry.RegisteredComponent
-	private   *mcp.Service
+	publishedReaders map[string]definition
+	componentHeads   map[string]namespacemcp.ComponentHead
+	namespaceETag    int64
+	stagedHandlers   map[string]*activeHandler
+	namespace        string
+	config           settings.Reporting
+	sources          map[string]string
+	readers          []*registry.RegisteredComponent
+	private          *mcp.Service
 }
 
 func (b *reportBuild) capture(d definition, r *registry.RegisteredComponent, _ *studiors.Loaded) error {

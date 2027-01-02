@@ -20,8 +20,10 @@ import (
 )
 
 type activeHandler struct {
-	source  *registeredHandlerRevision
-	manager *application.Manager
+	definitions   []definition
+	namespaceETag int64
+	source        *registeredHandlerRevision
+	manager       *application.Manager
 }
 
 func (g *componentToolGeneration) composeHandlers(ctx context.Context, strict bool) error {
@@ -95,6 +97,7 @@ func (h *handlerCatalog) list(selected map[string]value.ActiveSelection, current
 		for _, candidate := range h.byName[name] {
 			info := candidate.info
 			info.Readers = slices.Clone(info.Readers)
+			info.ReaderRoutes = slices.Clone(info.ReaderRoutes)
 			row.Revisions = append(row.Revisions, info)
 			row.AvailableRevision = max(row.AvailableRevision, info.Revision)
 		}
@@ -109,6 +112,9 @@ func (h *handlerCatalog) list(selected map[string]value.ActiveSelection, current
 		})
 		if item := current.handlers[name]; item != nil {
 			row.ServingRevision = item.source.info.Revision
+			for _, reader := range item.definitions {
+				row.ServingReaders = append(row.ServingReaders, reader.handlerPin())
+			}
 		}
 		if row.Verification == "" {
 			row.Verification = "Not verified"
@@ -265,11 +271,11 @@ func (p *componentTools) withHandler(ctx context.Context, name string, target *r
 	}
 	delete(next.handlers, name)
 	if target != nil {
-		manager, err := p.service.prepareHandler(ctx, target)
+		item, err := p.prepareSelectedHandler(ctx, target, next.baseReports)
 		if err != nil {
 			return nil, err
 		}
-		next.handlers[name] = &activeHandler{target, manager}
+		next.handlers[name] = item
 	}
 	next.byName = map[string]string{}
 	next.reports = reportIndex{}
@@ -334,6 +340,14 @@ func (p *componentTools) finishComposition(ctx context.Context, next, old *compo
 	}
 	if old != nil {
 		next.handlers = maps.Clone(old.handlers)
+		for name, item := range next.baseReports.stagedHandlers {
+			if item == nil {
+				delete(next.handlers, name)
+			} else {
+				next.handlers[name] = item
+			}
+		}
+		next.baseReports.stagedHandlers = nil
 	} else {
 		store, err := p.handlers.releaseStore("")
 		if err != nil {
@@ -356,12 +370,12 @@ func (p *componentTools) finishComposition(ctx context.Context, next, old *compo
 					p.handlers.checks[name] = "Unavailable on this host"
 					continue
 				}
-				manager, e := p.service.prepareHandler(ctx, target)
+				item, e := p.prepareSelectedHandler(ctx, target, next.baseReports)
 				if e != nil {
 					p.handlers.checks[name] = "Verification failed"
 					continue
 				}
-				next.handlers[name] = &activeHandler{target, manager}
+				next.handlers[name] = item
 				p.handlers.checks[name] = "Verified"
 			}
 		}
@@ -371,11 +385,9 @@ func (p *componentTools) finishComposition(ctx context.Context, next, old *compo
 	}
 	before := maps.Clone(next.handlers)
 	err := next.composeHandlers(ctx, false)
-	if old == nil {
-		for name, item := range before {
-			if next.handlers[name] == nil {
-				err = errors.Join(err, item.manager.Shutdown(context.WithoutCancel(ctx)))
-			}
+	for name, item := range before {
+		if next.handlers[name] == nil && (old == nil || old.handlers[name] != item) {
+			err = errors.Join(err, item.manager.Shutdown(context.WithoutCancel(ctx)))
 		}
 	}
 	return err

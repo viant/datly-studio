@@ -12,13 +12,21 @@ type Reader struct {
 	SourceRevision int64  `json:"sourceRevision"`
 	SpecHash       string `json:"specHash"`
 }
+
+// ReaderRoute is the native GET route and package-qualified output consumed by a linked handler.
+type ReaderRoute struct {
+	Path       string `json:"path"`
+	OutputType string `json:"outputType"`
+}
 type Revision struct {
-	Revision    uint64   `json:"revision"`
-	Package     string   `json:"package"`
-	Fingerprint string   `json:"fingerprint"`
-	Readers     []Reader `json:"readers"`
+	ReaderRoutes []ReaderRoute `json:"readerRoutes,omitempty"`
+	Revision     uint64        `json:"revision"`
+	Package      string        `json:"package"`
+	Fingerprint  string        `json:"fingerprint"`
+	Readers      []Reader      `json:"readers"`
 }
 type Row struct {
+	ServingReaders    []Reader   `json:"servingReaders,omitempty"`
 	Name              string     `json:"name"`
 	AvailableRevision uint64     `json:"availableRevision"`
 	ActiveRevision    uint64     `json:"activeRevision"`
